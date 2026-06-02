@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<IModelKitService, ModelKitService>();
         services.AddSingleton<IKitLookupService, KitLookupService>();
+        services.AddSingleton<ILookupManagementService, LookupManagementService>();
 
         return services;
     }
