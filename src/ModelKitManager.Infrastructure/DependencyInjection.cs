@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ModelKitManager.Application.Persistence;
 using ModelKitManager.Infrastructure.Persistence;
 
 namespace ModelKitManager.Infrastructure;
@@ -13,11 +14,14 @@ public static class DependencyInjection
         var configuredPath = ModelKitManagerDatabase.EnsureDatabaseDirectory(databasePath);
 
         services.AddSingleton(new ModelKitDatabaseOptions(configuredPath));
-        services.AddDbContext<ModelKitManagerDbContext>((serviceProvider, options) =>
+        services.AddDbContextFactory<ModelKitManagerDbContext>((serviceProvider, options) =>
         {
             var databaseOptions = serviceProvider.GetRequiredService<ModelKitDatabaseOptions>();
             options.UseSqlite(ModelKitManagerDatabase.CreateConnectionString(databaseOptions.DatabasePath));
         });
+        services.AddSingleton<ModelKitManagerDatabaseInitializer>();
+        services.AddSingleton<IModelKitStore, EfModelKitStore>();
+        services.AddSingleton(typeof(ILookupStore<>), typeof(EfLookupStore<>));
 
         return services;
     }

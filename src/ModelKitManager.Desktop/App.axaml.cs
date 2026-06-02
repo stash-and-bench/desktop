@@ -29,7 +29,7 @@ public sealed partial class App : Avalonia.Application
 
         using (var scope = _serviceProvider.CreateScope())
         {
-            _ = scope.ServiceProvider.GetRequiredService<ModelKitManagerDbContext>();
+            scope.ServiceProvider.GetRequiredService<ModelKitManagerDatabaseInitializer>().Initialize();
         }
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
