@@ -1,0 +1,140 @@
+using ModelKitManager.Domain.ValueObjects;
+
+namespace ModelKitManager.Application.Currencies;
+
+public sealed class CurrencyConversionService(
+    IExchangeRateProvider exchangeRateProvider,
+    CurrencyOptions options)
+    : ICurrencyConversionService
+{
+    public async Task<CurrencyConversionResult> ConvertAsync(
+        decimal amount,
+        string sourceCurrencyCode,
+        CancellationToken cancellationToken)
+    {
+        CurrencyOptionsValidator.ValidateAndNormalize(options);
+
+        if (amount < 0)
+        {
+            return Failure("Amount cannot be negative.");
+        }
+
+        if (!CurrencyCode.TryCreate(sourceCurrencyCode, out var sourceCurrency))
+        {
+            return Failure("Original cost currency is not valid.");
+        }
+
+        var supportedCurrencyCodes = CurrencyOptionsValidator.GetSupportedCurrencyCodes(options);
+        if (!supportedCurrencyCodes.Contains(sourceCurrency.Value, StringComparer.Ordinal))
+        {
+            return Failure($"Original cost currency must be USD, EUR, or {options.LocalCurrency}.");
+        }
+
+        try
+        {
+            var rates = await exchangeRateProvider.GetCurrentRatesAsync(cancellationToken);
+            if (!CurrencyCode.TryCreate(rates.BaseCurrencyCode, out var baseCurrency))
+            {
+                return Failure("Exchange-rate provider returned an invalid base currency.");
+            }
+
+            var costUsd = Convert(amount, sourceCurrency.Value, "USD", baseCurrency.Value, rates.Rates, out var usdError);
+            var costEur = Convert(amount, sourceCurrency.Value, "EUR", baseCurrency.Value, rates.Rates, out var eurError);
+            var costLocal = Convert(amount, sourceCurrency.Value, options.LocalCurrency, baseCurrency.Value, rates.Rates, out var localError);
+
+            var error = usdError ?? eurError ?? localError;
+            if (error is not null)
+            {
+                return Failure(error);
+            }
+
+            return new CurrencyConversionResult
+            {
+                Success = true,
+                CostUsd = costUsd,
+                CostEur = costEur,
+                CostLocal = costLocal,
+                LocalCurrencyCode = options.LocalCurrency,
+                ExchangeRateUpdatedAt = rates.RetrievedAt
+            };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Failure($"Could not fetch exchange rates: {ex.Message}");
+        }
+    }
+
+    private CurrencyConversionResult Failure(string message)
+    {
+        CurrencyOptionsValidator.ValidateAndNormalize(options);
+
+        return new CurrencyConversionResult
+        {
+            Success = false,
+            LocalCurrencyCode = options.LocalCurrency,
+            ErrorMessage = message
+        };
+    }
+
+    private static decimal? Convert(
+        decimal amount,
+        string sourceCurrencyCode,
+        string targetCurrencyCode,
+        string baseCurrencyCode,
+        IReadOnlyDictionary<string, decimal> rates,
+        out string? error)
+    {
+        error = null;
+
+        if (!TryGetRate(sourceCurrencyCode, baseCurrencyCode, rates, out var sourceRate))
+        {
+            error = $"Exchange rate for {sourceCurrencyCode} is unavailable.";
+            return null;
+        }
+
+        if (!TryGetRate(targetCurrencyCode, baseCurrencyCode, rates, out var targetRate))
+        {
+            error = $"Exchange rate for {targetCurrencyCode} is unavailable.";
+            return null;
+        }
+
+        if (sourceRate <= 0 || targetRate <= 0)
+        {
+            error = "Exchange-rate provider returned a non-positive rate.";
+            return null;
+        }
+
+        var amountInBaseCurrency = amount / sourceRate;
+        var converted = amountInBaseCurrency * targetRate;
+
+        return decimal.Round(converted, 2, MidpointRounding.AwayFromZero);
+    }
+
+    private static bool TryGetRate(
+        string currencyCode,
+        string baseCurrencyCode,
+        IReadOnlyDictionary<string, decimal> rates,
+        out decimal rate)
+    {
+        if (string.Equals(currencyCode, baseCurrencyCode, StringComparison.Ordinal))
+        {
+            rate = 1.00m;
+            return true;
+        }
+
+        if (rates.TryGetValue(currencyCode, out rate))
+        {
+            return true;
+        }
+
+        var match = rates.FirstOrDefault(pair => string.Equals(pair.Key, currencyCode, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(match.Key))
+        {
+            rate = match.Value;
+            return true;
+        }
+
+        rate = 0;
+        return false;
+    }
+}

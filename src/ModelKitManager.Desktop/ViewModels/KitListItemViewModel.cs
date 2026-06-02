@@ -1,6 +1,7 @@
 using System.Globalization;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
@@ -26,7 +27,7 @@ public sealed class KitListItemViewModel
         OriginalCostText = FormatOriginalCost(modelKit.OriginalCostAmount, modelKit.OriginalCostCurrency);
         CostUsdText = FormatAmount(modelKit.CostUsd);
         CostEurText = FormatAmount(modelKit.CostEur);
-        CostUahText = FormatAmount(modelKit.CostUah);
+        CostLocalText = FormatAmount(modelKit.CostLocal);
         ExternalUrl = modelKit.ExternalUrl;
         HasExternalUrl = !string.IsNullOrWhiteSpace(modelKit.ExternalUrl);
         ExternalLinkText = HasExternalUrl ? "Open" : EmptyValue;
@@ -64,7 +65,7 @@ public sealed class KitListItemViewModel
 
     public string CostEurText { get; }
 
-    public string CostUahText { get; }
+    public string CostLocalText { get; }
 
     public string? ExternalUrl { get; }
 

@@ -9,7 +9,7 @@
         <StackPanel Spacing="14">
           <TextBlock Text="Basic Information" Classes="section-title" />
 
-          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
             <StackPanel Spacing="5">
               <TextBlock Text="Name" Classes="field-label" />
               <TextBox Text="{Binding Name}" MaxLength="200" />
@@ -129,23 +129,30 @@
               <TextBlock Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding HasOriginalCostValidationMessage}" />
             </StackPanel>
 
-            <StackPanel Grid.Row="2" Spacing="5">
+            <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="5">
+              <Button
+                  Content="Recalculate currencies"
+                  HorizontalAlignment="Left"
+                  Command="{Binding RecalculateCurrenciesCommand}" />
+              <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Spacing="5">
               <TextBlock Text="Cost USD" Classes="field-label" />
               <TextBox Text="{Binding CostUsdText}" />
             </StackPanel>
 
-            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="5">
+            <StackPanel Grid.Row="3" Grid.Column="1" Spacing="5">
               <TextBlock Text="Cost EUR" Classes="field-label" />
               <TextBox Text="{Binding CostEurText}" />
             </StackPanel>
 
-            <StackPanel Grid.Row="3" Spacing="5">
-              <TextBlock Text="Cost UAH" Classes="field-label" />
-              <TextBox Text="{Binding CostUahText}" />
-              <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
+            <StackPanel Grid.Row="4" Spacing="5">
+              <TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" />
+              <TextBox Text="{Binding CostLocalText}" />
             </StackPanel>
 
-            <StackPanel Grid.Row="3" Grid.Column="1" Spacing="5">
+            <StackPanel Grid.Row="4" Grid.Column="1" Spacing="5">
               <TextBlock Text="Exchange Rate Updated At" Classes="field-label" />
               <DatePicker SelectedDate="{Binding ExchangeRateUpdatedAt}" HorizontalAlignment="Left" />
             </StackPanel>

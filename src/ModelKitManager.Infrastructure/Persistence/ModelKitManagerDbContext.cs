@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
@@ -18,6 +19,10 @@ public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbC
     private static readonly ValueConverter<decimal?, string?> NullableDecimalToStringConverter = new(
         amount => amount.HasValue ? amount.Value.ToString("0.#############################", CultureInfo.InvariantCulture) : null,
         value => string.IsNullOrWhiteSpace(value) ? null : decimal.Parse(value, CultureInfo.InvariantCulture));
+
+    private static readonly ValueConverter<CurrencyCode?, string?> NullableCurrencyCodeToStringConverter = new(
+        currencyCode => currencyCode.HasValue ? currencyCode.Value.Value : null,
+        value => string.IsNullOrWhiteSpace(value) ? null : CurrencyCode.Parse(value));
 
     public DbSet<ModelKit> ModelKits => Set<ModelKit>();
 
@@ -77,10 +82,15 @@ public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbC
             ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.OriginalCostAmount));
             ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.CostUsd));
             ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.CostEur));
-            ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.CostUah));
+            ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.CostLocal));
 
             entity.Property(modelKit => modelKit.OriginalCostCurrency)
-                .HasConversion<string>()
+                .HasConversion(NullableCurrencyCodeToStringConverter)
+                .HasColumnType("TEXT")
+                .HasMaxLength(3);
+
+            entity.Property(modelKit => modelKit.LocalCurrencyCode)
+                .HasColumnType("TEXT")
                 .HasMaxLength(3);
 
             entity.Property(modelKit => modelKit.ExternalUrl)

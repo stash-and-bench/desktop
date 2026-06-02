@@ -2,10 +2,12 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
@@ -17,9 +19,12 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private const int MaxExternalUrlLength = 2048;
 
     private readonly IUserDialogService _dialogs;
+    private readonly ICurrencyConversionService _currencyConversionService;
+    private readonly CurrencyOptions _currencyOptions;
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
     private bool _lookupsLoaded;
+    private string? _currentLocalCurrencyCode;
 
     [ObservableProperty]
     private bool isBusy;
@@ -64,7 +69,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private string? costEurText;
 
     [ObservableProperty]
-    private string? costUahText;
+    private string? costLocalText;
 
     [ObservableProperty]
     private DateTimeOffset? exchangeRateUpdatedAt;
@@ -105,24 +110,31 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     public KitEditViewModel(
         IModelKitService modelKitService,
         IKitLookupService lookups,
-        IUserDialogService dialogs)
+        IUserDialogService dialogs,
+        ICurrencyConversionService currencyConversionService,
+        CurrencyOptions currencyOptions)
         : base("Add Kit", "New kit entry")
     {
         _modelKitService = modelKitService;
         _lookups = lookups;
         _dialogs = dialogs;
+        _currencyConversionService = currencyConversionService;
+        _currencyOptions = currencyOptions;
+        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
+        _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;
 
         foreach (var status in _lookups.ListKitStatuses())
         {
             Statuses.Add(status);
         }
 
-        foreach (var currency in Enum.GetValues<CurrencyCode>())
+        foreach (var currencyCode in CurrencyOptionsValidator.GetSupportedCurrencyCodes(_currencyOptions))
         {
-            Currencies.Add(new CurrencyOption(currency.ToString(), currency));
+            Currencies.Add(new CurrencyOption(currencyCode, CurrencyCode.Parse(currencyCode)));
         }
 
         SelectedStatus = Statuses.FirstOrDefault(status => status.Status == KitStatus.Wishlist);
+        SelectedOriginalCostCurrency = FindCurrency(_currencyOptions.DefaultOriginalCurrency);
     }
 
     public event EventHandler<int>? Saved;
@@ -162,6 +174,8 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     public bool HasNotesValidationMessage => HasMessage(NotesValidationMessage);
 
     public bool HasFormValidationMessage => HasMessage(FormValidationMessage);
+
+    public string LocalCurrencyCostLabel => $"Cost {_currencyOptions.LocalCurrency}";
 
     public async Task StartNewAsync(CancellationToken cancellationToken = default)
     {
@@ -308,6 +322,68 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         SelectedOriginalCostCurrency = null;
     }
 
+    [RelayCommand]
+    private async Task RecalculateCurrenciesAsync(CancellationToken cancellationToken)
+    {
+        OriginalCostValidationMessage = null;
+        ConvertedCostValidationMessage = null;
+
+        if (!TryReadAmount(OriginalCostAmountText, "Original cost amount", out var originalCostAmount, out var originalCostMessage))
+        {
+            OriginalCostValidationMessage = originalCostMessage;
+            StatusText = "Fix validation errors";
+            return;
+        }
+
+        if (!originalCostAmount.HasValue)
+        {
+            OriginalCostValidationMessage = "Original cost amount is required before recalculating currencies.";
+            StatusText = "Fix validation errors";
+            return;
+        }
+
+        if (SelectedOriginalCostCurrency is null)
+        {
+            OriginalCostValidationMessage = "Original cost currency is required before recalculating currencies.";
+            StatusText = "Fix validation errors";
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Recalculating currencies";
+
+        try
+        {
+            var result = await _currencyConversionService.ConvertAsync(
+                originalCostAmount.Value,
+                SelectedOriginalCostCurrency.Currency.Value,
+                cancellationToken);
+
+            if (!result.Success)
+            {
+                ConvertedCostValidationMessage = result.ErrorMessage ?? "Currency conversion failed.";
+                StatusText = "Currency conversion failed";
+                return;
+            }
+
+            CostUsdText = FormatAmount(result.CostUsd);
+            CostEurText = FormatAmount(result.CostEur);
+            CostLocalText = FormatAmount(result.CostLocal);
+            _currentLocalCurrencyCode = result.LocalCurrencyCode;
+            ExchangeRateUpdatedAt = result.ExchangeRateUpdatedAt;
+            StatusText = "Currencies recalculated";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ConvertedCostValidationMessage = ex.Message;
+            StatusText = "Currency conversion failed";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     private async Task EnsureLookupsLoadedAsync(
         CancellationToken cancellationToken,
         bool forceReload = false)
@@ -350,11 +426,12 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         BoughtDate = ToDateTimeOffset(details.BoughtDate);
         OriginalCostAmountText = FormatAmount(details.OriginalCostAmount);
         SelectedOriginalCostCurrency = details.OriginalCostCurrency.HasValue
-            ? Currencies.FirstOrDefault(currency => currency.Currency == details.OriginalCostCurrency.Value)
+            ? FindOrAddCurrency(details.OriginalCostCurrency.Value)
             : null;
         CostUsdText = FormatAmount(details.CostUsd);
         CostEurText = FormatAmount(details.CostEur);
-        CostUahText = FormatAmount(details.CostUah);
+        CostLocalText = FormatAmount(details.CostLocal);
+        _currentLocalCurrencyCode = GetValidLocalCurrencyCode(details.LocalCurrencyCode);
         ExchangeRateUpdatedAt = details.ExchangeRateUpdatedAt;
         ExternalUrl = details.ExternalUrl;
         Notes = details.Notes;
@@ -375,10 +452,11 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         SelectedStatus = Statuses.FirstOrDefault(status => status.Status == KitStatus.Wishlist);
         BoughtDate = null;
         OriginalCostAmountText = null;
-        SelectedOriginalCostCurrency = null;
+        SelectedOriginalCostCurrency = FindCurrency(_currencyOptions.DefaultOriginalCurrency);
         CostUsdText = null;
         CostEurText = null;
-        CostUahText = null;
+        CostLocalText = null;
+        _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;
         ExchangeRateUpdatedAt = null;
         ExternalUrl = null;
         Notes = null;
@@ -431,11 +509,11 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
         var hasValidCostUsd = TryReadAmount(CostUsdText, "Cost USD", out var costUsd, out var costUsdMessage);
         var hasValidCostEur = TryReadAmount(CostEurText, "Cost EUR", out var costEur, out var costEurMessage);
-        var hasValidCostUah = TryReadAmount(CostUahText, "Cost UAH", out var costUah, out var costUahMessage);
+        var hasValidCostLocal = TryReadAmount(CostLocalText, LocalCurrencyCostLabel, out var costLocal, out var costLocalMessage);
 
-        if (!hasValidCostUsd || !hasValidCostEur || !hasValidCostUah)
+        if (!hasValidCostUsd || !hasValidCostEur || !hasValidCostLocal)
         {
-            ConvertedCostValidationMessage = costUsdMessage ?? costEurMessage ?? costUahMessage;
+            ConvertedCostValidationMessage = costUsdMessage ?? costEurMessage ?? costLocalMessage;
             isValid = false;
         }
 
@@ -473,7 +551,8 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             OriginalCostCurrency = SelectedOriginalCostCurrency?.Currency,
             CostUsd = costUsd,
             CostEur = costEur,
-            CostUah = costUah,
+            CostLocal = costLocal,
+            LocalCurrencyCode = GetCurrentLocalCurrencyCode(),
             ExchangeRateUpdatedAt = ExchangeRateUpdatedAt,
             ExternalUrl = trimmedExternalUrl,
             Notes = ToNullIfWhiteSpace(Notes)
@@ -569,6 +648,39 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         lookups.Add(inactiveLookup);
 
         return inactiveLookup;
+    }
+
+    private CurrencyOption? FindCurrency(string? currencyCode)
+    {
+        return CurrencyCode.TryCreate(currencyCode, out var parsedCurrencyCode)
+            ? Currencies.FirstOrDefault(currency => currency.Currency == parsedCurrencyCode)
+            : null;
+    }
+
+    private CurrencyOption FindOrAddCurrency(CurrencyCode currencyCode)
+    {
+        var existing = Currencies.FirstOrDefault(currency => currency.Currency == currencyCode);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var savedCurrency = new CurrencyOption($"{currencyCode.Value} (saved)", currencyCode);
+        Currencies.Add(savedCurrency);
+
+        return savedCurrency;
+    }
+
+    private string GetCurrentLocalCurrencyCode()
+    {
+        return GetValidLocalCurrencyCode(_currentLocalCurrencyCode);
+    }
+
+    private string GetValidLocalCurrencyCode(string? localCurrencyCode)
+    {
+        return CurrencyCode.TryCreate(localCurrencyCode, out var parsedLocalCurrencyCode)
+            ? parsedLocalCurrencyCode.Value
+            : _currencyOptions.LocalCurrency;
     }
 
     private static async Task ReplaceAsync<T>(

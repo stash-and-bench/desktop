@@ -123,7 +123,8 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
         target.OriginalCostCurrency = source.OriginalCostCurrency;
         target.CostUsd = source.CostUsd;
         target.CostEur = source.CostEur;
-        target.CostUah = source.CostUah;
+        target.CostLocal = source.CostLocal;
+        target.LocalCurrencyCode = source.LocalCurrencyCode;
         target.ExchangeRateUpdatedAt = source.ExchangeRateUpdatedAt;
         target.ExternalUrl = source.ExternalUrl;
         target.Notes = source.Notes;
