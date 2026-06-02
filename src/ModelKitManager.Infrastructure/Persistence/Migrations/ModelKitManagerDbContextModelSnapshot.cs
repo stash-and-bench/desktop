@@ -105,14 +105,14 @@ namespace ModelKitManager.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("KitKindId")
+                    b.Property<int?>("KitKindId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("ManufacturerCode")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("ManufacturerId")
+                    b.Property<int?>("ManufacturerId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")
@@ -132,7 +132,7 @@ namespace ModelKitManager.Infrastructure.Persistence.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("ScaleId")
+                    b.Property<int?>("ScaleId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("SellerId")
@@ -220,20 +220,17 @@ namespace ModelKitManager.Infrastructure.Persistence.Migrations
                     b.HasOne("ModelKitManager.Domain.Entities.KitKind", "KitKind")
                         .WithMany("ModelKits")
                         .HasForeignKey("KitKindId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("ModelKitManager.Domain.Entities.Manufacturer", "Manufacturer")
                         .WithMany("ModelKits")
                         .HasForeignKey("ManufacturerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("ModelKitManager.Domain.Entities.Scale", "Scale")
                         .WithMany("ModelKits")
                         .HasForeignKey("ScaleId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("ModelKitManager.Domain.Entities.Seller", "Seller")
                         .WithMany("ModelKits")

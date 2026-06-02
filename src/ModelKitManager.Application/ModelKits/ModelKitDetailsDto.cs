@@ -8,17 +8,17 @@ public sealed record ModelKitDetailsDto
 
     public string Name { get; init; } = string.Empty;
 
-    public int ManufacturerId { get; init; }
+    public int? ManufacturerId { get; init; }
 
     public string Manufacturer { get; init; } = string.Empty;
 
     public string? ManufacturerCode { get; init; }
 
-    public int ScaleId { get; init; }
+    public int? ScaleId { get; init; }
 
     public string Scale { get; init; } = string.Empty;
 
-    public int KitKindId { get; init; }
+    public int? KitKindId { get; init; }
 
     public string KitKind { get; init; } = string.Empty;
 

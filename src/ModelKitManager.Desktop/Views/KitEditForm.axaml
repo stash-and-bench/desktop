@@ -1,0 +1,183 @@
+<UserControl
+    x:Class="ModelKitManager.Desktop.Views.KitEditForm"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="16">
+      <Border Classes="form-section">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Basic Information" Classes="section-title" />
+
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Name" Classes="field-label" />
+              <TextBox Text="{Binding Name}" MaxLength="200" />
+              <TextBlock Text="{Binding NameValidationMessage}" Classes="validation" IsVisible="{Binding HasNameValidationMessage}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Spacing="5">
+              <TextBlock Text="Status" Classes="field-label" />
+              <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding DisplayName}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Text="{Binding StatusValidationMessage}" Classes="validation" IsVisible="{Binding HasStatusValidationMessage}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Spacing="5">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Manufacturer (recommended)" Classes="field-label" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearManufacturerCommand}" />
+              </Grid>
+              <ComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturer}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
+              <TextBlock Text="Manufacturer Code" Classes="field-label" />
+              <TextBox Text="{Binding ManufacturerCode}" MaxLength="100" />
+              <TextBlock Text="{Binding ManufacturerCodeValidationMessage}" Classes="validation" IsVisible="{Binding HasManufacturerCodeValidationMessage}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Spacing="5">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Scale" Classes="field-label" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearScaleCommand}" />
+              </Grid>
+              <ComboBox ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScale}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="5">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Kit Type / Kind (recommended)" Classes="field-label" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearKitKindCommand}" />
+              </Grid>
+              <ComboBox ItemsSource="{Binding KitKinds}" SelectedItem="{Binding SelectedKitKind}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="5">
+              <TextBlock Text="External Link" Classes="field-label" />
+              <TextBox Text="{Binding ExternalUrl}" />
+              <TextBlock Text="{Binding ExternalUrlValidationMessage}" Classes="validation" IsVisible="{Binding HasExternalUrlValidationMessage}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="form-section">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Purchase Information" Classes="section-title" />
+
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Bought Date" Classes="field-label" />
+              <DatePicker SelectedDate="{Binding BoughtDate}" HorizontalAlignment="Left" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Spacing="5">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Seller" Classes="field-label" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearSellerCommand}" />
+              </Grid>
+              <ComboBox ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSeller}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Spacing="5">
+              <TextBlock Text="Original Cost Amount" Classes="field-label" />
+              <TextBox Text="{Binding OriginalCostAmountText}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Original Cost Currency" Classes="field-label" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearOriginalCostCurrencyCommand}" />
+              </Grid>
+              <ComboBox ItemsSource="{Binding Currencies}" SelectedItem="{Binding SelectedOriginalCostCurrency}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding DisplayName}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding HasOriginalCostValidationMessage}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Spacing="5">
+              <TextBlock Text="Cost USD" Classes="field-label" />
+              <TextBox Text="{Binding CostUsdText}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="5">
+              <TextBlock Text="Cost EUR" Classes="field-label" />
+              <TextBox Text="{Binding CostEurText}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Spacing="5">
+              <TextBlock Text="Cost UAH" Classes="field-label" />
+              <TextBox Text="{Binding CostUahText}" />
+              <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Grid.Column="1" Spacing="5">
+              <TextBlock Text="Exchange Rate Updated At" Classes="field-label" />
+              <DatePicker SelectedDate="{Binding ExchangeRateUpdatedAt}" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="form-section">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Additional Information" Classes="section-title" />
+          <StackPanel Spacing="5">
+            <TextBlock Text="Notes" Classes="field-label" />
+            <TextBox Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" MaxLength="4000" />
+            <TextBlock Text="{Binding NotesValidationMessage}" Classes="validation" IsVisible="{Binding HasNotesValidationMessage}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="form-actions">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding StatusText}" Classes="muted" />
+            <TextBlock Text="{Binding FormValidationMessage}" Classes="validation" IsVisible="{Binding HasFormValidationMessage}" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button Content="Cancel" Command="{Binding CancelCommand}" />
+            <Button Content="Reset" Command="{Binding ResetCommand}" />
+            <Button Content="{Binding SaveButtonText}" Classes="primary" Command="{Binding SaveCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using ModelKitManager.Application;
+using ModelKitManager.Desktop.Services;
 using ModelKitManager.Desktop.ViewModels;
 using ModelKitManager.Desktop.Views;
 using ModelKitManager.Infrastructure;
@@ -13,6 +14,9 @@ public static class DependencyInjection
     {
         services.AddApplication();
         services.AddInfrastructure(ModelKitManagerDatabase.GetDefaultDatabasePath());
+
+        services.AddSingleton<IUserDialogService, UserDialogService>();
+        services.AddSingleton<IExternalLinkService, ExternalLinkService>();
 
         services.AddSingleton<KitsListViewModel>();
         services.AddSingleton<KitEditViewModel>();

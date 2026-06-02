@@ -8,19 +8,19 @@ public sealed class ModelKit
 
     public string Name { get; set; } = string.Empty;
 
-    public int ManufacturerId { get; set; }
+    public int? ManufacturerId { get; set; }
 
-    public Manufacturer Manufacturer { get; set; } = null!;
+    public Manufacturer? Manufacturer { get; set; }
 
     public string? ManufacturerCode { get; set; }
 
-    public int ScaleId { get; set; }
+    public int? ScaleId { get; set; }
 
-    public Scale Scale { get; set; } = null!;
+    public Scale? Scale { get; set; }
 
-    public int KitKindId { get; set; }
+    public int? KitKindId { get; set; }
 
-    public KitKind KitKind { get; set; } = null!;
+    public KitKind? KitKind { get; set; }
 
     public KitStatus Status { get; set; } = KitStatus.Wishlist;
 

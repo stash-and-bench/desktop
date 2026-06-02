@@ -16,6 +16,8 @@ public sealed record ModelKitListQuery
 
     public KitStatus? Status { get; init; }
 
+    public bool? HasExternalUrl { get; init; }
+
     public bool IncludeTrashed { get; init; }
 
     public ModelKitSortField SortBy { get; init; } = ModelKitSortField.Name;
