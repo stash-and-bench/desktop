@@ -4,7 +4,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
-    <TextBlock Text="Lookup groups" Classes="section-title" />
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="Lookup groups" Classes="section-title" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshCommand}" />
+    </Grid>
 
     <ItemsControl Grid.Row="1" ItemsSource="{Binding LookupGroups}">
       <ItemsControl.ItemsPanel>
@@ -19,7 +22,7 @@
               <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
               <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Classes="muted" />
               <Border Height="1" Margin="0,8,0,0" Background="{StaticResource BorderBrush}" />
-              <TextBlock Text="0 entries" Classes="muted" />
+              <TextBlock Text="{Binding EntryCountText}" Classes="muted" />
             </StackPanel>
           </Border>
         </DataTemplate>

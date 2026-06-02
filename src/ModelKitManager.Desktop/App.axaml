@@ -7,19 +7,19 @@
     RequestedThemeVariant="Light">
 
   <Application.DataTemplates>
-    <DataTemplate DataType="{x:Type vm:KitsPageViewModel}">
+    <DataTemplate DataType="{x:Type vm:KitsListViewModel}">
       <views:KitsPage />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:AddKitPageViewModel}">
+    <DataTemplate DataType="{x:Type vm:KitEditViewModel}">
       <views:AddKitPage />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:LookupsPageViewModel}">
+    <DataTemplate DataType="{x:Type vm:LookupsViewModel}">
       <views:LookupsPage />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:ExportPageViewModel}">
+    <DataTemplate DataType="{x:Type vm:ExportViewModel}">
       <views:ExportPage />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:BackupPageViewModel}">
+    <DataTemplate DataType="{x:Type vm:BackupViewModel}">
       <views:BackupPage />
     </DataTemplate>
   </Application.DataTemplates>

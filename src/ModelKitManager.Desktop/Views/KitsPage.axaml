@@ -11,8 +11,9 @@
       </StackPanel>
 
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <TextBox Width="220" PlaceholderText="Search kits" IsEnabled="False" />
-        <Button Content="Add Kit" Classes="primary" IsEnabled="False" />
+        <TextBox Width="220" PlaceholderText="Search kits" Text="{Binding SearchText}" />
+        <CheckBox Content="Trashed" IsChecked="{Binding IncludeTrashed}" VerticalAlignment="Center" />
+        <Button Content="Refresh" Classes="primary" Command="{Binding RefreshCommand}" />
       </StackPanel>
     </Grid>
 
@@ -22,21 +23,21 @@
           <Border Classes="metric">
             <StackPanel>
               <TextBlock Text="Total kits" Classes="muted" />
-              <TextBlock Text="0" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding TotalKits}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
             </StackPanel>
           </Border>
 
           <Border Grid.Column="1" Classes="metric">
             <StackPanel>
               <TextBlock Text="In progress" Classes="muted" />
-              <TextBlock Text="0" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding InProgressCount}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
             </StackPanel>
           </Border>
 
           <Border Grid.Column="2" Classes="metric">
             <StackPanel>
               <TextBlock Text="Completed" Classes="muted" />
-              <TextBlock Text="0" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding CompletedCount}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
             </StackPanel>
           </Border>
         </Grid>
@@ -54,6 +55,7 @@
             <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*" />
             <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="*" />
             <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" Width="*" />
+            <DataGridTextColumn Header="Kind" Binding="{Binding KitKind}" Width="*" />
             <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*" />
           </DataGrid.Columns>
         </DataGrid>

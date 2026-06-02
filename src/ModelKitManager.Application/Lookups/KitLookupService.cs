@@ -1,0 +1,62 @@
+using ModelKitManager.Application.Persistence;
+using ModelKitManager.Domain.Entities;
+using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.Extensions;
+
+namespace ModelKitManager.Application.Lookups;
+
+public sealed class KitLookupService(
+    ILookupStore<Manufacturer> manufacturers,
+    ILookupStore<Scale> scales,
+    ILookupStore<Seller> sellers,
+    ILookupStore<KitKind> kitKinds)
+    : IKitLookupService
+{
+    public Task<IReadOnlyList<LookupItemDto>> ListManufacturersAsync(
+        bool activeOnly = true,
+        CancellationToken cancellationToken = default)
+    {
+        return ListLookupAsync(manufacturers, activeOnly, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<LookupItemDto>> ListScalesAsync(
+        bool activeOnly = true,
+        CancellationToken cancellationToken = default)
+    {
+        return ListLookupAsync(scales, activeOnly, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<LookupItemDto>> ListSellersAsync(
+        bool activeOnly = true,
+        CancellationToken cancellationToken = default)
+    {
+        return ListLookupAsync(sellers, activeOnly, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<LookupItemDto>> ListKitKindsAsync(
+        bool activeOnly = true,
+        CancellationToken cancellationToken = default)
+    {
+        return ListLookupAsync(kitKinds, activeOnly, cancellationToken);
+    }
+
+    public IReadOnlyList<KitStatusLookupItemDto> ListKitStatuses()
+    {
+        return Enum.GetValues<KitStatus>()
+            .Select(status => new KitStatusLookupItemDto(status, status.ToDisplayName()))
+            .ToArray();
+    }
+
+    private static async Task<IReadOnlyList<LookupItemDto>> ListLookupAsync<TLookup>(
+        ILookupStore<TLookup> store,
+        bool activeOnly,
+        CancellationToken cancellationToken)
+        where TLookup : LookupEntity
+    {
+        var lookups = await store.ListAsync(activeOnly, cancellationToken);
+
+        return lookups
+            .Select(lookup => new LookupItemDto(lookup.Id, lookup.Name, lookup.IsActive))
+            .ToArray();
+    }
+}

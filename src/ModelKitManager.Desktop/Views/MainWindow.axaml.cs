@@ -10,7 +10,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
     }
 
-    public MainWindow(MainViewModel viewModel)
+    public MainWindow(MainWindowViewModel viewModel)
         : this()
     {
         DataContext = viewModel;
