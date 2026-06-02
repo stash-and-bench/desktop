@@ -14,12 +14,14 @@ public static class DependencyInjection
         services.AddApplication();
         services.AddInfrastructure(ModelKitManagerDatabase.GetDefaultDatabasePath());
 
-        services.AddSingleton<KitsPageViewModel>();
-        services.AddSingleton<AddKitPageViewModel>();
-        services.AddSingleton<LookupsPageViewModel>();
-        services.AddSingleton<ExportPageViewModel>();
-        services.AddSingleton<BackupPageViewModel>();
-        services.AddSingleton<MainViewModel>();
+        services.AddSingleton<KitsListViewModel>();
+        services.AddSingleton<KitEditViewModel>();
+        services.AddSingleton<KitDetailsViewModel>();
+        services.AddSingleton<LookupsViewModel>();
+        services.AddSingleton<ExportViewModel>();
+        services.AddSingleton<BackupViewModel>();
+        services.AddSingleton<NavigationViewModel>();
+        services.AddSingleton<MainWindowViewModel>();
 
         services.AddSingleton<MainWindow>();
 

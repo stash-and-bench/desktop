@@ -14,7 +14,7 @@
               <TextBlock Text="Database backup" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
               <TextBlock Text="No backup destination configured" Margin="0,4,0,0" Classes="muted" />
             </StackPanel>
-            <Button Grid.Column="1" Content="Back Up Now" VerticalAlignment="Center" IsEnabled="False" />
+            <Button Grid.Column="1" Content="Back Up Now" VerticalAlignment="Center" Command="{Binding BackUpCommand}" />
           </Grid>
         </Border>
 

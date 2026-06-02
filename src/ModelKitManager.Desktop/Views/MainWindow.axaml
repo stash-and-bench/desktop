@@ -22,8 +22,8 @@
         <ListBox
             Grid.Row="1"
             Classes="navigation"
-            ItemsSource="{Binding NavigationItems}"
-            SelectedItem="{Binding SelectedNavigationItem}"
+            ItemsSource="{Binding Navigation.Items}"
+            SelectedItem="{Binding Navigation.SelectedItem}"
             Margin="12,0,12,16">
           <ListBox.ItemTemplate>
             <DataTemplate>

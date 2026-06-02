@@ -12,7 +12,7 @@
           <StackPanel Spacing="10">
             <TextBlock Text="Spreadsheet" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
             <TextBlock Text="CSV and workbook export contracts will attach here." TextWrapping="Wrap" Classes="muted" />
-            <Button Content="Export" HorizontalAlignment="Left" IsEnabled="False" />
+            <Button Content="Export" HorizontalAlignment="Left" Command="{Binding ExportCommand}" />
           </StackPanel>
         </Border>
 

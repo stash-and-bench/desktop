@@ -4,27 +4,32 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
-    <TextBlock Text="Kit details" Classes="section-title" />
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock Text="Kit details" Classes="section-title" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="Load Lookups" Command="{Binding LoadLookupsCommand}" />
+    </Grid>
 
     <Border Grid.Row="1" Classes="panel" Padding="18">
       <Grid ColumnDefinitions="2*,*" ColumnSpacing="18">
         <StackPanel Spacing="12">
-          <TextBox PlaceholderText="Kit name" IsEnabled="False" />
+          <TextBox PlaceholderText="Kit name" Text="{Binding Name}" />
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
             <TextBox PlaceholderText="Manufacturer" IsEnabled="False" />
             <TextBox Grid.Column="1" PlaceholderText="Scale" IsEnabled="False" />
           </Grid>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-            <TextBox PlaceholderText="Kit number" IsEnabled="False" />
+            <TextBox PlaceholderText="Kit number" Text="{Binding ManufacturerCode}" />
             <TextBox Grid.Column="1" PlaceholderText="Status" IsEnabled="False" />
           </Grid>
-          <TextBox PlaceholderText="Notes" AcceptsReturn="True" MinHeight="120" IsEnabled="False" />
+          <TextBox PlaceholderText="Notes" Text="{Binding Notes}" AcceptsReturn="True" MinHeight="120" />
         </StackPanel>
 
         <Border Grid.Column="1" Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16">
           <StackPanel Spacing="10">
             <TextBlock Text="Entry summary" Classes="section-title" />
-            <TextBlock Text="No kit selected" Classes="muted" />
+            <TextBlock Text="{Binding LookupSummary}" Classes="muted" />
+            <TextBlock Text="{Binding StatusText}" Classes="muted" />
+            <Button Content="Reset" Command="{Binding ResetCommand}" HorizontalAlignment="Left" />
           </StackPanel>
         </Border>
       </Grid>
