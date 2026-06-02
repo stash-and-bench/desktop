@@ -1,4 +1,5 @@
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Application.ModelKits;
 
@@ -28,7 +29,9 @@ public sealed record ModelKitSaveDto
 
     public decimal? CostEur { get; init; }
 
-    public decimal? CostUah { get; init; }
+    public decimal? CostLocal { get; init; }
+
+    public string? LocalCurrencyCode { get; init; }
 
     public DateTimeOffset? ExchangeRateUpdatedAt { get; init; }
 

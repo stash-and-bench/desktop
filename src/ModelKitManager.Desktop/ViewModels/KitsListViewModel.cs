@@ -2,10 +2,12 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
@@ -13,6 +15,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
 {
     private readonly IUserDialogService _dialogs;
     private readonly IExternalLinkService _externalLinks;
+    private readonly CurrencyOptions _currencyOptions;
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
     private CancellationTokenSource? _refreshDebounce;
@@ -62,13 +65,16 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         IModelKitService modelKitService,
         IKitLookupService lookups,
         IUserDialogService dialogs,
-        IExternalLinkService externalLinks)
+        IExternalLinkService externalLinks,
+        CurrencyOptions currencyOptions)
         : base("Kits", "Collection overview")
     {
         _modelKitService = modelKitService;
         _lookups = lookups;
         _dialogs = dialogs;
         _externalLinks = externalLinks;
+        _currencyOptions = currencyOptions;
+        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
 
         foreach (var status in _lookups.ListKitStatuses())
         {
@@ -126,6 +132,10 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     public bool HasSelectedKitDetails => SelectedKitDetails is not null;
 
     public bool HasNoSelectedKitDetails => SelectedKitDetails is null;
+
+    public string LocalCurrencyColumnHeader => _currencyOptions.LocalCurrency;
+
+    public string LocalCurrencyDetailsLabel => _currencyOptions.LocalCurrency;
 
     private bool HasActiveFilters =>
         !string.IsNullOrWhiteSpace(SearchText)
@@ -210,7 +220,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
                 return;
             }
 
-            SelectedKitDetails = new KitDetailsSummaryViewModel(details);
+            SelectedKitDetails = new KitDetailsSummaryViewModel(details, _currencyOptions);
             StatusText = "Ready";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -495,8 +505,10 @@ public sealed class KitDetailsSummaryViewModel
 {
     private const string EmptyValue = "-";
 
-    public KitDetailsSummaryViewModel(ModelKitDetailsDto kit)
+    public KitDetailsSummaryViewModel(ModelKitDetailsDto kit, CurrencyOptions currencyOptions)
     {
+        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
+
         Id = kit.Id;
         Name = kit.Name;
         Manufacturer = ToDisplayValue(kit.Manufacturer);
@@ -509,7 +521,8 @@ public sealed class KitDetailsSummaryViewModel
         OriginalCost = FormatOriginalCost(kit.OriginalCostAmount, kit.OriginalCostCurrency);
         CostUsd = FormatAmount(kit.CostUsd);
         CostEur = FormatAmount(kit.CostEur);
-        CostUah = FormatAmount(kit.CostUah);
+        CostLocal = FormatAmount(kit.CostLocal);
+        LocalCurrencyLabel = currencyOptions.LocalCurrency;
         ExchangeRateUpdatedAt = kit.ExchangeRateUpdatedAt?.ToString("yyyy-MM-dd", CultureInfo.CurrentCulture) ?? EmptyValue;
         ExternalUrl = kit.ExternalUrl;
         HasExternalUrl = !string.IsNullOrWhiteSpace(kit.ExternalUrl);
@@ -541,7 +554,9 @@ public sealed class KitDetailsSummaryViewModel
 
     public string CostEur { get; }
 
-    public string CostUah { get; }
+    public string CostLocal { get; }
+
+    public string LocalCurrencyLabel { get; }
 
     public string ExchangeRateUpdatedAt { get; }
 

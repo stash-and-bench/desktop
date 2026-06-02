@@ -1,6 +1,7 @@
 namespace ModelKitManager.Domain.Entities;
 
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
 
 public sealed class ModelKit
 {
@@ -38,7 +39,9 @@ public sealed class ModelKit
 
     public decimal? CostEur { get; set; }
 
-    public decimal? CostUah { get; set; }
+    public decimal? CostLocal { get; set; }
+
+    public string? LocalCurrencyCode { get; set; }
 
     public DateTimeOffset? ExchangeRateUpdatedAt { get; set; }
 

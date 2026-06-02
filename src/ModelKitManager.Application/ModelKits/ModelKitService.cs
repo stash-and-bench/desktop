@@ -1,8 +1,10 @@
+using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Persistence;
 using ModelKitManager.Application.Results;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
 using ModelKitManager.Domain.Extensions;
+using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Application.ModelKits;
 
@@ -11,7 +13,8 @@ public sealed class ModelKitService(
     ILookupStore<Manufacturer> manufacturers,
     ILookupStore<Scale> scales,
     ILookupStore<Seller> sellers,
-    ILookupStore<KitKind> kitKinds)
+    ILookupStore<KitKind> kitKinds,
+    CurrencyOptions currencyOptions)
     : IModelKitService
 {
     public async Task<IReadOnlyList<ModelKitListItemDto>> ListAsync(
@@ -253,11 +256,17 @@ public sealed class ModelKitService(
         AddNonNegativeError(errors, modelKit.OriginalCostAmount, nameof(modelKit.OriginalCostAmount));
         AddNonNegativeError(errors, modelKit.CostUsd, nameof(modelKit.CostUsd));
         AddNonNegativeError(errors, modelKit.CostEur, nameof(modelKit.CostEur));
-        AddNonNegativeError(errors, modelKit.CostUah, nameof(modelKit.CostUah));
+        AddNonNegativeError(errors, modelKit.CostLocal, nameof(modelKit.CostLocal));
 
         if (modelKit.OriginalCostAmount.HasValue && !modelKit.OriginalCostCurrency.HasValue)
         {
             errors.Add(new ValidationError(nameof(modelKit.OriginalCostCurrency), "Original cost currency is required when original cost amount is entered."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(modelKit.LocalCurrencyCode)
+            && !CurrencyCode.TryCreate(modelKit.LocalCurrencyCode, out _))
+        {
+            errors.Add(new ValidationError(nameof(modelKit.LocalCurrencyCode), "Local currency code must be a three-letter ISO 4217 currency code."));
         }
 
         if (modelKit.ManufacturerId.HasValue)
@@ -333,7 +342,8 @@ public sealed class ModelKitService(
             OriginalCostCurrency = source.OriginalCostCurrency,
             CostUsd = source.CostUsd,
             CostEur = source.CostEur,
-            CostUah = source.CostUah,
+            CostLocal = source.CostLocal,
+            LocalCurrencyCode = GetLocalCurrencyCode(source.LocalCurrencyCode),
             ExchangeRateUpdatedAt = source.ExchangeRateUpdatedAt,
             ExternalUrl = ToNullIfWhiteSpace(source.ExternalUrl),
             Notes = ToNullIfWhiteSpace(source.Notes)
@@ -363,7 +373,8 @@ public sealed class ModelKitService(
             OriginalCostCurrency = modelKit.OriginalCostCurrency,
             CostUsd = modelKit.CostUsd,
             CostEur = modelKit.CostEur,
-            CostUah = modelKit.CostUah,
+            CostLocal = modelKit.CostLocal,
+            LocalCurrencyCode = modelKit.LocalCurrencyCode,
             ExternalUrl = modelKit.ExternalUrl,
             UpdatedAt = modelKit.UpdatedAt
         };
@@ -391,12 +402,25 @@ public sealed class ModelKitService(
             OriginalCostCurrency = modelKit.OriginalCostCurrency,
             CostUsd = modelKit.CostUsd,
             CostEur = modelKit.CostEur,
-            CostUah = modelKit.CostUah,
+            CostLocal = modelKit.CostLocal,
+            LocalCurrencyCode = modelKit.LocalCurrencyCode,
             ExchangeRateUpdatedAt = modelKit.ExchangeRateUpdatedAt,
             ExternalUrl = modelKit.ExternalUrl,
             Notes = modelKit.Notes,
             CreatedAt = modelKit.CreatedAt,
             UpdatedAt = modelKit.UpdatedAt
         };
+    }
+
+    private string GetLocalCurrencyCode(string? localCurrencyCode)
+    {
+        if (CurrencyCode.TryCreate(localCurrencyCode, out var parsedLocalCurrencyCode))
+        {
+            return parsedLocalCurrencyCode.Value;
+        }
+
+        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
+
+        return currencyOptions.LocalCurrency;
     }
 }

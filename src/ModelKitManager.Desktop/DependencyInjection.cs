@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using ModelKitManager.Application;
+using ModelKitManager.Desktop.Configuration;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Desktop.ViewModels;
 using ModelKitManager.Desktop.Views;
@@ -12,6 +13,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddDesktop(this IServiceCollection services)
     {
+        services.AddSingleton(DesktopCurrencyConfiguration.Load());
         services.AddApplication();
         services.AddInfrastructure(ModelKitManagerDatabase.GetDefaultDatabasePath());
 
