@@ -1,0 +1,63 @@
+<UserControl
+    x:Class="ModelKitManager.Desktop.Views.KitsPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="16">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel>
+        <TextBlock Text="Collection" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+        <TextBlock Text="{Binding SummaryText}" Margin="0,3,0,0" Classes="muted" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <TextBox Width="220" PlaceholderText="Search kits" IsEnabled="False" />
+        <Button Content="Add Kit" Classes="primary" IsEnabled="False" />
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="1" Classes="panel">
+      <Grid RowDefinitions="Auto,*">
+        <Grid ColumnDefinitions="*,*,*" Margin="16,16,16,12" ColumnSpacing="12">
+          <Border Classes="metric">
+            <StackPanel>
+              <TextBlock Text="Total kits" Classes="muted" />
+              <TextBlock Text="0" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="1" Classes="metric">
+            <StackPanel>
+              <TextBlock Text="In progress" Classes="muted" />
+              <TextBlock Text="0" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="2" Classes="metric">
+            <StackPanel>
+              <TextBlock Text="Completed" Classes="muted" />
+              <TextBlock Text="0" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <DataGrid
+            Grid.Row="1"
+            ItemsSource="{Binding Kits}"
+            AutoGenerateColumns="False"
+            IsReadOnly="True"
+            GridLinesVisibility="Horizontal"
+            HeadersVisibility="Column"
+            BorderThickness="0"
+            Margin="1,0,1,1">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*" />
+            <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="*" />
+            <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" Width="*" />
+            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>
