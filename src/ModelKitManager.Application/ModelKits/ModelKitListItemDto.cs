@@ -24,5 +24,17 @@ public sealed record ModelKitListItemDto
 
     public DateOnly? BoughtDate { get; init; }
 
+    public decimal? OriginalCostAmount { get; init; }
+
+    public CurrencyCode? OriginalCostCurrency { get; init; }
+
+    public decimal? CostUsd { get; init; }
+
+    public decimal? CostEur { get; init; }
+
+    public decimal? CostUah { get; init; }
+
+    public string? ExternalUrl { get; init; }
+
     public DateTimeOffset UpdatedAt { get; init; }
 }

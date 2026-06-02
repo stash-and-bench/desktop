@@ -9,5 +9,6 @@ public enum ModelKitSortField
     Status = 4,
     Seller = 5,
     BoughtDate = 6,
-    UpdatedAt = 7
+    Cost = 7,
+    UpdatedAt = 8
 }

@@ -1,14 +1,18 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace ModelKitManager.Desktop.ViewModels;
 
 public abstract partial class PageViewModelBase : ViewModelBase
 {
     protected PageViewModelBase(string title, string subtitle)
     {
-        Title = title;
-        Subtitle = subtitle;
+        this.title = title;
+        this.subtitle = subtitle;
     }
 
-    public string Title { get; }
+    [ObservableProperty]
+    private string title;
 
-    public string Subtitle { get; }
+    [ObservableProperty]
+    private string subtitle;
 }

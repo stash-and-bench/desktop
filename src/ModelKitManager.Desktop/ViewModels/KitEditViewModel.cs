@@ -1,16 +1,25 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
+using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Enums;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
 public sealed partial class KitEditViewModel : PageViewModelBase
 {
+    private const int MaxNameLength = 200;
+    private const int MaxManufacturerCodeLength = 100;
+    private const int MaxNotesLength = 4000;
+    private const int MaxExternalUrlLength = 2048;
+
+    private readonly IUserDialogService _dialogs;
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
+    private bool _lookupsLoaded;
 
     [ObservableProperty]
     private bool isBusy;
@@ -25,19 +34,43 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private string? manufacturerCode;
 
     [ObservableProperty]
-    private int? selectedManufacturerId;
+    private LookupItemDto? selectedManufacturer;
 
     [ObservableProperty]
-    private int? selectedScaleId;
+    private LookupItemDto? selectedScale;
 
     [ObservableProperty]
-    private int? selectedKitKindId;
+    private LookupItemDto? selectedKitKind;
 
     [ObservableProperty]
-    private int? selectedSellerId;
+    private LookupItemDto? selectedSeller;
 
     [ObservableProperty]
-    private KitStatus selectedStatus = KitStatus.Wishlist;
+    private KitStatusLookupItemDto? selectedStatus;
+
+    [ObservableProperty]
+    private DateTimeOffset? boughtDate;
+
+    [ObservableProperty]
+    private string? originalCostAmountText;
+
+    [ObservableProperty]
+    private CurrencyOption? selectedOriginalCostCurrency;
+
+    [ObservableProperty]
+    private string? costUsdText;
+
+    [ObservableProperty]
+    private string? costEurText;
+
+    [ObservableProperty]
+    private string? costUahText;
+
+    [ObservableProperty]
+    private DateTimeOffset? exchangeRateUpdatedAt;
+
+    [ObservableProperty]
+    private string? externalUrl;
 
     [ObservableProperty]
     private string? notes;
@@ -45,19 +78,56 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     [ObservableProperty]
     private string statusText = "Ready";
 
+    [ObservableProperty]
+    private string? nameValidationMessage;
+
+    [ObservableProperty]
+    private string? manufacturerCodeValidationMessage;
+
+    [ObservableProperty]
+    private string? statusValidationMessage;
+
+    [ObservableProperty]
+    private string? originalCostValidationMessage;
+
+    [ObservableProperty]
+    private string? convertedCostValidationMessage;
+
+    [ObservableProperty]
+    private string? externalUrlValidationMessage;
+
+    [ObservableProperty]
+    private string? notesValidationMessage;
+
+    [ObservableProperty]
+    private string? formValidationMessage;
+
     public KitEditViewModel(
         IModelKitService modelKitService,
-        IKitLookupService lookups)
+        IKitLookupService lookups,
+        IUserDialogService dialogs)
         : base("Add Kit", "New kit entry")
     {
         _modelKitService = modelKitService;
         _lookups = lookups;
+        _dialogs = dialogs;
 
         foreach (var status in _lookups.ListKitStatuses())
         {
             Statuses.Add(status);
         }
+
+        foreach (var currency in Enum.GetValues<CurrencyCode>())
+        {
+            Currencies.Add(new CurrencyOption(currency.ToString(), currency));
+        }
+
+        SelectedStatus = Statuses.FirstOrDefault(status => status.Status == KitStatus.Wishlist);
     }
+
+    public event EventHandler<int>? Saved;
+
+    public event EventHandler? CancelRequested;
 
     public ObservableCollection<LookupItemDto> Manufacturers { get; } = new();
 
@@ -69,11 +139,184 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
     public ObservableCollection<KitStatusLookupItemDto> Statuses { get; } = new();
 
+    public ObservableCollection<CurrencyOption> Currencies { get; } = new();
+
+    public bool IsEditMode => KitId.HasValue;
+
+    public string SaveButtonText => IsEditMode ? "Save Changes" : "Create Kit";
+
     public string LookupSummary => $"{Manufacturers.Count} manufacturers, {Scales.Count} scales, {KitKinds.Count} kinds";
 
-    [RelayCommand]
-    private async Task LoadLookupsAsync(CancellationToken cancellationToken)
+    public bool HasNameValidationMessage => HasMessage(NameValidationMessage);
+
+    public bool HasManufacturerCodeValidationMessage => HasMessage(ManufacturerCodeValidationMessage);
+
+    public bool HasStatusValidationMessage => HasMessage(StatusValidationMessage);
+
+    public bool HasOriginalCostValidationMessage => HasMessage(OriginalCostValidationMessage);
+
+    public bool HasConvertedCostValidationMessage => HasMessage(ConvertedCostValidationMessage);
+
+    public bool HasExternalUrlValidationMessage => HasMessage(ExternalUrlValidationMessage);
+
+    public bool HasNotesValidationMessage => HasMessage(NotesValidationMessage);
+
+    public bool HasFormValidationMessage => HasMessage(FormValidationMessage);
+
+    public async Task StartNewAsync(CancellationToken cancellationToken = default)
     {
+        await EnsureLookupsLoadedAsync(cancellationToken);
+        ResetFields();
+
+        Title = "Add Kit";
+        Subtitle = "New kit entry";
+        StatusText = "Ready";
+    }
+
+    public async Task LoadForEditAsync(int kitId, CancellationToken cancellationToken = default)
+    {
+        IsBusy = true;
+        StatusText = "Loading kit";
+
+        try
+        {
+            await EnsureLookupsLoadedAsync(cancellationToken);
+
+            var details = await _modelKitService.GetDetailsAsync(kitId, cancellationToken);
+            if (details is null)
+            {
+                StatusText = "Kit was not found";
+                await _dialogs.ShowErrorAsync("Kit not found", "The selected kit no longer exists.");
+                return;
+            }
+
+            ApplyDetails(details);
+            Title = "Edit Kit";
+            Subtitle = details.Name;
+            StatusText = "Ready";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Failed to load kit";
+            await _dialogs.ShowErrorAsync("Failed to load kit", ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private Task LoadLookupsAsync(CancellationToken cancellationToken)
+    {
+        return EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (!TryCreateSaveDto(out var modelKit))
+        {
+            StatusText = "Fix validation errors";
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = IsEditMode ? "Saving changes" : "Creating kit";
+
+        try
+        {
+            var result = KitId.HasValue
+                ? await _modelKitService.UpdateAsync(KitId.Value, modelKit, cancellationToken)
+                : await _modelKitService.CreateAsync(modelKit, cancellationToken);
+
+            if (result.Succeeded && result.ModelKit is not null)
+            {
+                KitId = result.ModelKit.Id;
+                StatusText = "Saved";
+                OnModeChanged();
+                Saved?.Invoke(this, result.ModelKit.Id);
+                return;
+            }
+
+            if (result.NotFound)
+            {
+                StatusText = "Kit was not found";
+                await _dialogs.ShowErrorAsync("Could not save kit", "The selected kit no longer exists.");
+                return;
+            }
+
+            FormValidationMessage = string.Join(" ", result.Validation.Errors.Select(error => error.Message));
+            StatusText = "Fix validation errors";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Failed to save kit";
+            await _dialogs.ShowErrorAsync("Could not save kit", ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ResetAsync(CancellationToken cancellationToken)
+    {
+        if (IsEditMode && KitId.HasValue)
+        {
+            await LoadForEditAsync(KitId.Value, cancellationToken);
+            return;
+        }
+
+        await StartNewAsync(cancellationToken);
+    }
+
+    [RelayCommand]
+    private void Cancel()
+    {
+        CancelRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ClearManufacturer()
+    {
+        SelectedManufacturer = null;
+    }
+
+    [RelayCommand]
+    private void ClearScale()
+    {
+        SelectedScale = null;
+    }
+
+    [RelayCommand]
+    private void ClearKitKind()
+    {
+        SelectedKitKind = null;
+    }
+
+    [RelayCommand]
+    private void ClearSeller()
+    {
+        SelectedSeller = null;
+    }
+
+    [RelayCommand]
+    private void ClearOriginalCostCurrency()
+    {
+        SelectedOriginalCostCurrency = null;
+    }
+
+    private async Task EnsureLookupsLoadedAsync(
+        CancellationToken cancellationToken,
+        bool forceReload = false)
+    {
+        if (_lookupsLoaded && !forceReload)
+        {
+            return;
+        }
+
         IsBusy = true;
         StatusText = "Loading lookups";
 
@@ -84,6 +327,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken));
             await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken));
 
+            _lookupsLoaded = true;
             StatusText = "Ready";
             OnPropertyChanged(nameof(LookupSummary));
         }
@@ -93,60 +337,221 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         }
     }
 
-    [RelayCommand]
-    private async Task SaveAsync(CancellationToken cancellationToken)
+    private void ApplyDetails(ModelKitDetailsDto details)
     {
-        IsBusy = true;
-        StatusText = "Saving kit";
+        KitId = details.Id;
+        Name = details.Name;
+        ManufacturerCode = details.ManufacturerCode;
+        SelectedManufacturer = FindById(Manufacturers, details.ManufacturerId);
+        SelectedScale = FindById(Scales, details.ScaleId);
+        SelectedKitKind = FindById(KitKinds, details.KitKindId);
+        SelectedSeller = FindById(Sellers, details.SellerId);
+        SelectedStatus = Statuses.FirstOrDefault(status => status.Status == details.Status);
+        BoughtDate = ToDateTimeOffset(details.BoughtDate);
+        OriginalCostAmountText = FormatAmount(details.OriginalCostAmount);
+        SelectedOriginalCostCurrency = details.OriginalCostCurrency.HasValue
+            ? Currencies.FirstOrDefault(currency => currency.Currency == details.OriginalCostCurrency.Value)
+            : null;
+        CostUsdText = FormatAmount(details.CostUsd);
+        CostEurText = FormatAmount(details.CostEur);
+        CostUahText = FormatAmount(details.CostUah);
+        ExchangeRateUpdatedAt = details.ExchangeRateUpdatedAt;
+        ExternalUrl = details.ExternalUrl;
+        Notes = details.Notes;
 
-        try
-        {
-            var modelKit = new ModelKitSaveDto
-            {
-                Name = Name,
-                ManufacturerId = SelectedManufacturerId.GetValueOrDefault(),
-                ManufacturerCode = ManufacturerCode,
-                ScaleId = SelectedScaleId.GetValueOrDefault(),
-                KitKindId = SelectedKitKindId.GetValueOrDefault(),
-                SellerId = SelectedSellerId,
-                Status = SelectedStatus,
-                Notes = Notes
-            };
-
-            var result = KitId.HasValue
-                ? await _modelKitService.UpdateAsync(KitId.Value, modelKit, cancellationToken)
-                : await _modelKitService.CreateAsync(modelKit, cancellationToken);
-
-            if (result.Succeeded && result.ModelKit is not null)
-            {
-                KitId = result.ModelKit.Id;
-                StatusText = "Saved";
-                return;
-            }
-
-            StatusText = result.NotFound
-                ? "Kit was not found"
-                : string.Join(" ", result.Validation.Errors.Select(error => error.Message));
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        ClearValidationMessages();
+        OnModeChanged();
     }
 
-    [RelayCommand]
-    private void Reset()
+    private void ResetFields()
     {
         KitId = null;
         Name = string.Empty;
         ManufacturerCode = null;
-        SelectedManufacturerId = null;
-        SelectedScaleId = null;
-        SelectedKitKindId = null;
-        SelectedSellerId = null;
-        SelectedStatus = KitStatus.Wishlist;
+        SelectedManufacturer = null;
+        SelectedScale = null;
+        SelectedKitKind = null;
+        SelectedSeller = null;
+        SelectedStatus = Statuses.FirstOrDefault(status => status.Status == KitStatus.Wishlist);
+        BoughtDate = null;
+        OriginalCostAmountText = null;
+        SelectedOriginalCostCurrency = null;
+        CostUsdText = null;
+        CostEurText = null;
+        CostUahText = null;
+        ExchangeRateUpdatedAt = null;
+        ExternalUrl = null;
         Notes = null;
-        StatusText = "Ready";
+
+        ClearValidationMessages();
+        OnModeChanged();
+    }
+
+    private bool TryCreateSaveDto(out ModelKitSaveDto modelKit)
+    {
+        ClearValidationMessages();
+
+        var isValid = true;
+        var trimmedName = Name.Trim();
+
+        if (string.IsNullOrWhiteSpace(trimmedName))
+        {
+            NameValidationMessage = "Name is required.";
+            isValid = false;
+        }
+        else if (trimmedName.Length > MaxNameLength)
+        {
+            NameValidationMessage = $"Name must be {MaxNameLength} characters or fewer.";
+            isValid = false;
+        }
+
+        if (ManufacturerCode?.Trim().Length > MaxManufacturerCodeLength)
+        {
+            ManufacturerCodeValidationMessage = $"Manufacturer code must be {MaxManufacturerCodeLength} characters or fewer.";
+            isValid = false;
+        }
+
+        if (SelectedStatus is null)
+        {
+            StatusValidationMessage = "Status is required.";
+            isValid = false;
+        }
+
+        if (!TryReadAmount(OriginalCostAmountText, "Original cost amount", out var originalCostAmount, out var originalCostMessage))
+        {
+            OriginalCostValidationMessage = originalCostMessage;
+            isValid = false;
+        }
+
+        if (originalCostAmount.HasValue && SelectedOriginalCostCurrency is null)
+        {
+            OriginalCostValidationMessage = "Original cost currency is required when original cost amount is entered.";
+            isValid = false;
+        }
+
+        var hasValidCostUsd = TryReadAmount(CostUsdText, "Cost USD", out var costUsd, out var costUsdMessage);
+        var hasValidCostEur = TryReadAmount(CostEurText, "Cost EUR", out var costEur, out var costEurMessage);
+        var hasValidCostUah = TryReadAmount(CostUahText, "Cost UAH", out var costUah, out var costUahMessage);
+
+        if (!hasValidCostUsd || !hasValidCostEur || !hasValidCostUah)
+        {
+            ConvertedCostValidationMessage = costUsdMessage ?? costEurMessage ?? costUahMessage;
+            isValid = false;
+        }
+
+        var trimmedExternalUrl = string.IsNullOrWhiteSpace(ExternalUrl) ? null : ExternalUrl.Trim();
+        if (trimmedExternalUrl?.Length > MaxExternalUrlLength)
+        {
+            ExternalUrlValidationMessage = $"External link must be {MaxExternalUrlLength} characters or fewer.";
+            isValid = false;
+        }
+        else if (trimmedExternalUrl is not null
+            && (!Uri.TryCreate(trimmedExternalUrl, UriKind.Absolute, out var externalUri)
+                || externalUri.Scheme is not ("http" or "https")))
+        {
+            ExternalUrlValidationMessage = "External link must be a valid HTTP or HTTPS URL.";
+            isValid = false;
+        }
+
+        if (Notes?.Trim().Length > MaxNotesLength)
+        {
+            NotesValidationMessage = $"Notes must be {MaxNotesLength} characters or fewer.";
+            isValid = false;
+        }
+
+        modelKit = new ModelKitSaveDto
+        {
+            Name = trimmedName,
+            ManufacturerId = SelectedManufacturer?.Id,
+            ManufacturerCode = ToNullIfWhiteSpace(ManufacturerCode),
+            ScaleId = SelectedScale?.Id,
+            KitKindId = SelectedKitKind?.Id,
+            SellerId = SelectedSeller?.Id,
+            Status = SelectedStatus?.Status ?? KitStatus.Wishlist,
+            BoughtDate = ToDateOnly(BoughtDate),
+            OriginalCostAmount = originalCostAmount,
+            OriginalCostCurrency = SelectedOriginalCostCurrency?.Currency,
+            CostUsd = costUsd,
+            CostEur = costEur,
+            CostUah = costUah,
+            ExchangeRateUpdatedAt = ExchangeRateUpdatedAt,
+            ExternalUrl = trimmedExternalUrl,
+            Notes = ToNullIfWhiteSpace(Notes)
+        };
+
+        return isValid;
+    }
+
+    private void ClearValidationMessages()
+    {
+        NameValidationMessage = null;
+        ManufacturerCodeValidationMessage = null;
+        StatusValidationMessage = null;
+        OriginalCostValidationMessage = null;
+        ConvertedCostValidationMessage = null;
+        ExternalUrlValidationMessage = null;
+        NotesValidationMessage = null;
+        FormValidationMessage = null;
+    }
+
+    private void OnModeChanged()
+    {
+        OnPropertyChanged(nameof(IsEditMode));
+        OnPropertyChanged(nameof(SaveButtonText));
+    }
+
+    partial void OnKitIdChanged(int? value)
+    {
+        OnModeChanged();
+    }
+
+    partial void OnNameValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasNameValidationMessage));
+    }
+
+    partial void OnManufacturerCodeValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasManufacturerCodeValidationMessage));
+    }
+
+    partial void OnStatusValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasStatusValidationMessage));
+    }
+
+    partial void OnOriginalCostValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasOriginalCostValidationMessage));
+    }
+
+    partial void OnConvertedCostValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasConvertedCostValidationMessage));
+    }
+
+    partial void OnExternalUrlValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasExternalUrlValidationMessage));
+    }
+
+    partial void OnNotesValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasNotesValidationMessage));
+    }
+
+    partial void OnFormValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasFormValidationMessage));
+    }
+
+    private static LookupItemDto? FindById(
+        IEnumerable<LookupItemDto> lookups,
+        int? id)
+    {
+        return id.HasValue
+            ? lookups.FirstOrDefault(lookup => lookup.Id == id.Value)
+            : null;
     }
 
     private static async Task ReplaceAsync<T>(
@@ -162,4 +567,64 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             target.Add(item);
         }
     }
+
+    private static bool TryReadAmount(
+        string? text,
+        string fieldName,
+        out decimal? amount,
+        out string? message)
+    {
+        amount = null;
+        message = null;
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        if (!decimal.TryParse(text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out var parsed)
+            && !decimal.TryParse(text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out parsed))
+        {
+            message = $"{fieldName} must be a valid number.";
+            return false;
+        }
+
+        if (parsed < 0)
+        {
+            message = $"{fieldName} cannot be negative.";
+            return false;
+        }
+
+        amount = parsed;
+        return true;
+    }
+
+    private static string? FormatAmount(decimal? amount)
+    {
+        return amount?.ToString("0.##", CultureInfo.CurrentCulture);
+    }
+
+    private static DateTimeOffset? ToDateTimeOffset(DateOnly? date)
+    {
+        return date.HasValue
+            ? new DateTimeOffset(date.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+            : null;
+    }
+
+    private static DateOnly? ToDateOnly(DateTimeOffset? date)
+    {
+        return date.HasValue ? DateOnly.FromDateTime(date.Value.DateTime) : null;
+    }
+
+    private static string? ToNullIfWhiteSpace(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static bool HasMessage(string? message)
+    {
+        return !string.IsNullOrWhiteSpace(message);
+    }
 }
+
+public sealed record CurrencyOption(string DisplayName, CurrencyCode Currency);

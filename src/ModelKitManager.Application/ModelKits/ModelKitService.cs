@@ -147,6 +147,12 @@ public sealed class ModelKitService(
             filtered = filtered.Where(modelKit => modelKit.Status == query.Status.Value);
         }
 
+        if (query.HasExternalUrl.HasValue)
+        {
+            filtered = filtered.Where(modelKit =>
+                !string.IsNullOrWhiteSpace(modelKit.ExternalUrl) == query.HasExternalUrl.Value);
+        }
+
         return filtered;
     }
 
@@ -159,14 +165,14 @@ public sealed class ModelKitService(
         IOrderedEnumerable<ModelKit> ordered = query.SortBy switch
         {
             ModelKitSortField.Manufacturer => descending
-                ? kits.OrderByDescending(modelKit => modelKit.Manufacturer.Name)
-                : kits.OrderBy(modelKit => modelKit.Manufacturer.Name),
+                ? kits.OrderByDescending(modelKit => modelKit.Manufacturer == null ? null : modelKit.Manufacturer.Name)
+                : kits.OrderBy(modelKit => modelKit.Manufacturer == null ? null : modelKit.Manufacturer.Name),
             ModelKitSortField.Scale => descending
-                ? kits.OrderByDescending(modelKit => modelKit.Scale.Name)
-                : kits.OrderBy(modelKit => modelKit.Scale.Name),
+                ? kits.OrderByDescending(modelKit => modelKit.Scale == null ? null : modelKit.Scale.Name)
+                : kits.OrderBy(modelKit => modelKit.Scale == null ? null : modelKit.Scale.Name),
             ModelKitSortField.KitKind => descending
-                ? kits.OrderByDescending(modelKit => modelKit.KitKind.Name)
-                : kits.OrderBy(modelKit => modelKit.KitKind.Name),
+                ? kits.OrderByDescending(modelKit => modelKit.KitKind == null ? null : modelKit.KitKind.Name)
+                : kits.OrderBy(modelKit => modelKit.KitKind == null ? null : modelKit.KitKind.Name),
             ModelKitSortField.Status => descending
                 ? kits.OrderByDescending(modelKit => modelKit.Status.ToDisplayName())
                 : kits.OrderBy(modelKit => modelKit.Status.ToDisplayName()),
@@ -176,6 +182,9 @@ public sealed class ModelKitService(
             ModelKitSortField.BoughtDate => descending
                 ? kits.OrderByDescending(modelKit => modelKit.BoughtDate)
                 : kits.OrderBy(modelKit => modelKit.BoughtDate),
+            ModelKitSortField.Cost => descending
+                ? kits.OrderByDescending(modelKit => modelKit.OriginalCostAmount)
+                : kits.OrderBy(modelKit => modelKit.OriginalCostAmount),
             ModelKitSortField.UpdatedAt => descending
                 ? kits.OrderByDescending(modelKit => modelKit.UpdatedAt)
                 : kits.OrderBy(modelKit => modelKit.UpdatedAt),
@@ -191,13 +200,7 @@ public sealed class ModelKitService(
 
     private static bool MatchesSearch(ModelKit modelKit, string searchText)
     {
-        return Contains(modelKit.Name, searchText)
-            || Contains(modelKit.Manufacturer.Name, searchText)
-            || Contains(modelKit.ManufacturerCode, searchText)
-            || Contains(modelKit.Scale.Name, searchText)
-            || Contains(modelKit.KitKind.Name, searchText)
-            || Contains(modelKit.Seller?.Name, searchText)
-            || Contains(modelKit.Notes, searchText);
+        return Contains(modelKit.Name, searchText);
     }
 
     private static bool Contains(string? value, string searchText)
@@ -231,9 +234,10 @@ public sealed class ModelKitService(
             errors.Add(new ValidationError(nameof(modelKit.ExternalUrl), "External URL must be 2048 characters or fewer."));
         }
         else if (!string.IsNullOrWhiteSpace(modelKit.ExternalUrl)
-            && !Uri.TryCreate(modelKit.ExternalUrl.Trim(), UriKind.Absolute, out _))
+            && (!Uri.TryCreate(modelKit.ExternalUrl.Trim(), UriKind.Absolute, out var externalUri)
+                || externalUri.Scheme is not ("http" or "https")))
         {
-            errors.Add(new ValidationError(nameof(modelKit.ExternalUrl), "External URL must be an absolute URL."));
+            errors.Add(new ValidationError(nameof(modelKit.ExternalUrl), "External URL must be a valid HTTP or HTTPS URL."));
         }
 
         if (modelKit.Notes?.Trim().Length > 4000)
@@ -251,9 +255,25 @@ public sealed class ModelKitService(
         AddNonNegativeError(errors, modelKit.CostEur, nameof(modelKit.CostEur));
         AddNonNegativeError(errors, modelKit.CostUah, nameof(modelKit.CostUah));
 
-        await ValidateLookupAsync(manufacturers, modelKit.ManufacturerId, nameof(modelKit.ManufacturerId), "Manufacturer is required.", errors, cancellationToken);
-        await ValidateLookupAsync(scales, modelKit.ScaleId, nameof(modelKit.ScaleId), "Scale is required.", errors, cancellationToken);
-        await ValidateLookupAsync(kitKinds, modelKit.KitKindId, nameof(modelKit.KitKindId), "Kit kind is required.", errors, cancellationToken);
+        if (modelKit.OriginalCostAmount.HasValue && !modelKit.OriginalCostCurrency.HasValue)
+        {
+            errors.Add(new ValidationError(nameof(modelKit.OriginalCostCurrency), "Original cost currency is required when original cost amount is entered."));
+        }
+
+        if (modelKit.ManufacturerId.HasValue)
+        {
+            await ValidateOptionalLookupAsync(manufacturers, modelKit.ManufacturerId.Value, nameof(modelKit.ManufacturerId), errors, cancellationToken);
+        }
+
+        if (modelKit.ScaleId.HasValue)
+        {
+            await ValidateOptionalLookupAsync(scales, modelKit.ScaleId.Value, nameof(modelKit.ScaleId), errors, cancellationToken);
+        }
+
+        if (modelKit.KitKindId.HasValue)
+        {
+            await ValidateOptionalLookupAsync(kitKinds, modelKit.KitKindId.Value, nameof(modelKit.KitKindId), errors, cancellationToken);
+        }
 
         if (modelKit.SellerId.HasValue)
         {
@@ -263,28 +283,6 @@ public sealed class ModelKitService(
         return errors.Count == 0
             ? ValidationResult.Valid
             : ValidationResult.FromErrors(errors);
-    }
-
-    private static async Task ValidateLookupAsync<TLookup>(
-        ILookupStore<TLookup> store,
-        int id,
-        string field,
-        string requiredMessage,
-        ICollection<ValidationError> errors,
-        CancellationToken cancellationToken)
-        where TLookup : LookupEntity
-    {
-        if (id <= 0)
-        {
-            errors.Add(new ValidationError(field, requiredMessage));
-            return;
-        }
-
-        var lookup = await store.GetByIdAsync(id, cancellationToken);
-        if (lookup is null)
-        {
-            errors.Add(new ValidationError(field, "Selected value was not found."));
-        }
     }
 
     private static async Task ValidateOptionalLookupAsync<TLookup>(
@@ -353,14 +351,20 @@ public sealed class ModelKitService(
         {
             Id = modelKit.Id,
             Name = modelKit.Name,
-            Manufacturer = modelKit.Manufacturer.Name,
+            Manufacturer = modelKit.Manufacturer?.Name ?? string.Empty,
             ManufacturerCode = modelKit.ManufacturerCode,
-            Scale = modelKit.Scale.Name,
-            KitKind = modelKit.KitKind.Name,
+            Scale = modelKit.Scale?.Name ?? string.Empty,
+            KitKind = modelKit.KitKind?.Name ?? string.Empty,
             Status = modelKit.Status,
             StatusDisplayName = modelKit.Status.ToDisplayName(),
             Seller = modelKit.Seller?.Name,
             BoughtDate = modelKit.BoughtDate,
+            OriginalCostAmount = modelKit.OriginalCostAmount,
+            OriginalCostCurrency = modelKit.OriginalCostCurrency,
+            CostUsd = modelKit.CostUsd,
+            CostEur = modelKit.CostEur,
+            CostUah = modelKit.CostUah,
+            ExternalUrl = modelKit.ExternalUrl,
             UpdatedAt = modelKit.UpdatedAt
         };
     }
@@ -372,12 +376,12 @@ public sealed class ModelKitService(
             Id = modelKit.Id,
             Name = modelKit.Name,
             ManufacturerId = modelKit.ManufacturerId,
-            Manufacturer = modelKit.Manufacturer.Name,
+            Manufacturer = modelKit.Manufacturer?.Name ?? string.Empty,
             ManufacturerCode = modelKit.ManufacturerCode,
             ScaleId = modelKit.ScaleId,
-            Scale = modelKit.Scale.Name,
+            Scale = modelKit.Scale?.Name ?? string.Empty,
             KitKindId = modelKit.KitKindId,
-            KitKind = modelKit.KitKind.Name,
+            KitKind = modelKit.KitKind?.Name ?? string.Empty,
             Status = modelKit.Status,
             StatusDisplayName = modelKit.Status.ToDisplayName(),
             SellerId = modelKit.SellerId,

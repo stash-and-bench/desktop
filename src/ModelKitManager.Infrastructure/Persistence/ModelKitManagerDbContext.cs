@@ -98,20 +98,17 @@ public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbC
             entity.HasOne(modelKit => modelKit.Manufacturer)
                 .WithMany(manufacturer => manufacturer.ModelKits)
                 .HasForeignKey(modelKit => modelKit.ManufacturerId)
-                .OnDelete(DeleteBehavior.Restrict)
-                .IsRequired();
+                .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(modelKit => modelKit.Scale)
                 .WithMany(scale => scale.ModelKits)
                 .HasForeignKey(modelKit => modelKit.ScaleId)
-                .OnDelete(DeleteBehavior.Restrict)
-                .IsRequired();
+                .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(modelKit => modelKit.KitKind)
                 .WithMany(kitKind => kitKind.ModelKits)
                 .HasForeignKey(modelKit => modelKit.KitKindId)
-                .OnDelete(DeleteBehavior.Restrict)
-                .IsRequired();
+                .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(modelKit => modelKit.Seller)
                 .WithMany(seller => seller.ModelKits)

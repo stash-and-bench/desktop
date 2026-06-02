@@ -1,14 +1,23 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
+using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Enums;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
 public sealed partial class KitsListViewModel : PageViewModelBase
 {
+    private readonly IUserDialogService _dialogs;
+    private readonly IExternalLinkService _externalLinks;
+    private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
+    private CancellationTokenSource? _refreshDebounce;
+    private bool _isInitialized;
+    private bool _suppressRefresh;
 
     [ObservableProperty]
     private bool includeTrashed;
@@ -20,17 +29,89 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     private string? searchText;
 
     [ObservableProperty]
+    private LookupItemDto? selectedManufacturerFilter;
+
+    [ObservableProperty]
+    private KitStatusLookupItemDto? selectedStatusFilter;
+
+    [ObservableProperty]
+    private LookupItemDto? selectedScaleFilter;
+
+    [ObservableProperty]
+    private LookupItemDto? selectedKitKindFilter;
+
+    [ObservableProperty]
+    private LookupItemDto? selectedSellerFilter;
+
+    [ObservableProperty]
+    private ExternalLinkFilterOption? selectedExternalLinkFilter;
+
+    [ObservableProperty]
+    private ModelKitSortOption? selectedSortOption;
+
+    [ObservableProperty]
+    private bool sortDescending;
+
+    [ObservableProperty]
+    private KitDetailsSummaryViewModel? selectedKitDetails;
+
+    [ObservableProperty]
     private string statusText = "Ready";
 
-    public KitsListViewModel(IModelKitService modelKitService)
+    public KitsListViewModel(
+        IModelKitService modelKitService,
+        IKitLookupService lookups,
+        IUserDialogService dialogs,
+        IExternalLinkService externalLinks)
         : base("Kits", "Collection overview")
     {
         _modelKitService = modelKitService;
+        _lookups = lookups;
+        _dialogs = dialogs;
+        _externalLinks = externalLinks;
+
+        foreach (var status in _lookups.ListKitStatuses())
+        {
+            Statuses.Add(status);
+        }
+
+        SortOptions.Add(new ModelKitSortOption("Name", ModelKitSortField.Name));
+        SortOptions.Add(new ModelKitSortOption("Manufacturer", ModelKitSortField.Manufacturer));
+        SortOptions.Add(new ModelKitSortOption("Status", ModelKitSortField.Status));
+        SortOptions.Add(new ModelKitSortOption("Bought date", ModelKitSortField.BoughtDate));
+        SortOptions.Add(new ModelKitSortOption("Seller", ModelKitSortField.Seller));
+        SortOptions.Add(new ModelKitSortOption("Cost", ModelKitSortField.Cost));
+        SelectedSortOption = SortOptions[0];
+
+        ExternalLinkFilters.Add(new ExternalLinkFilterOption("Any link state", null));
+        ExternalLinkFilters.Add(new ExternalLinkFilterOption("With external link", true));
+        ExternalLinkFilters.Add(new ExternalLinkFilterOption("Without external link", false));
+        SelectedExternalLinkFilter = ExternalLinkFilters[0];
     }
+
+    public event EventHandler? NewKitRequested;
+
+    public event EventHandler<int>? EditKitRequested;
 
     public ObservableCollection<KitListItemViewModel> Kits { get; } = new();
 
-    public string SummaryText => $"{Kits.Count} kits tracked";
+    public ObservableCollection<LookupItemDto> Manufacturers { get; } = new();
+
+    public ObservableCollection<LookupItemDto> Scales { get; } = new();
+
+    public ObservableCollection<LookupItemDto> Sellers { get; } = new();
+
+    public ObservableCollection<LookupItemDto> KitKinds { get; } = new();
+
+    public ObservableCollection<KitStatusLookupItemDto> Statuses { get; } = new();
+
+    public ObservableCollection<ModelKitSortOption> SortOptions { get; } = new();
+
+    public ObservableCollection<ExternalLinkFilterOption> ExternalLinkFilters { get; } = new();
+
+    public string SummaryText => $"{Kits.Count} kits shown";
+
+    public string FilterSummaryText => HasActiveFilters ? "Filtered collection" : "All active kits";
 
     public int TotalKits => Kits.Count;
 
@@ -38,8 +119,214 @@ public sealed partial class KitsListViewModel : PageViewModelBase
 
     public int CompletedCount { get; private set; }
 
+    public bool HasKits => Kits.Count > 0;
+
+    public bool HasNoKits => Kits.Count == 0 && !IsBusy;
+
+    public bool HasSelectedKitDetails => SelectedKitDetails is not null;
+
+    public bool HasNoSelectedKitDetails => SelectedKitDetails is null;
+
+    private bool HasActiveFilters =>
+        !string.IsNullOrWhiteSpace(SearchText)
+        || IncludeTrashed
+        || SelectedManufacturerFilter is not null
+        || SelectedStatusFilter is not null
+        || SelectedScaleFilter is not null
+        || SelectedKitKindFilter is not null
+        || SelectedSellerFilter is not null
+        || SelectedExternalLinkFilter?.HasExternalUrl is not null;
+
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        if (_isInitialized)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Loading kits";
+
+        try
+        {
+            await LoadLookupsAsync(cancellationToken);
+            _isInitialized = true;
+            await RefreshCoreAsync(cancellationToken);
+        }
+        finally
+        {
+            IsBusy = false;
+            OnSummaryChanged();
+        }
+    }
+
+    public async Task ReloadAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_isInitialized)
+        {
+            await InitializeAsync(cancellationToken);
+            return;
+        }
+
+        await RefreshCoreAsync(cancellationToken);
+    }
+
     [RelayCommand]
     private async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        if (!_isInitialized)
+        {
+            await LoadLookupsAsync(cancellationToken);
+            _isInitialized = true;
+        }
+
+        await RefreshCoreAsync(cancellationToken);
+    }
+
+    [RelayCommand]
+    private void NewKit()
+    {
+        NewKitRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private async Task ViewDetailsAsync(KitListItemViewModel? kit, CancellationToken cancellationToken)
+    {
+        if (kit is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = $"Loading {kit.Name}";
+
+        try
+        {
+            var details = await _modelKitService.GetDetailsAsync(kit.Id, cancellationToken);
+            if (details is null)
+            {
+                StatusText = "Kit was not found";
+                await _dialogs.ShowErrorAsync("Kit not found", "The selected kit no longer exists.");
+                return;
+            }
+
+            SelectedKitDetails = new KitDetailsSummaryViewModel(details);
+            StatusText = "Ready";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Failed to load kit details";
+            await _dialogs.ShowErrorAsync("Failed to load kit", ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void Edit(KitListItemViewModel? kit)
+    {
+        if (kit is not null)
+        {
+            EditKitRequested?.Invoke(this, kit.Id);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteAsync(KitListItemViewModel? kit, CancellationToken cancellationToken)
+    {
+        if (kit is null)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Move kit to trash",
+            $"Move \"{kit.Name}\" to trashed kits? You can show trashed kits from the filter bar.",
+            "Move to trash");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = $"Moving {kit.Name} to trash";
+
+        try
+        {
+            var result = await _modelKitService.DeleteAsync(kit.Id, cancellationToken);
+            if (!result.Succeeded)
+            {
+                StatusText = "Kit was not found";
+                await _dialogs.ShowErrorAsync("Could not move kit", "The selected kit no longer exists.");
+                return;
+            }
+
+            SelectedKitDetails = null;
+            await RefreshCoreAsync(cancellationToken);
+            StatusText = "Kit moved to trash";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Failed to move kit";
+            await _dialogs.ShowErrorAsync("Could not move kit", ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenExternalLinkAsync(KitListItemViewModel? kit)
+    {
+        if (kit is null || string.IsNullOrWhiteSpace(kit.ExternalUrl))
+        {
+            return;
+        }
+
+        var opened = await _externalLinks.OpenAsync(kit.ExternalUrl);
+        if (!opened)
+        {
+            StatusText = "Could not open external link";
+            await _dialogs.ShowErrorAsync("Could not open link", "The external link is missing or is not a valid HTTP/HTTPS URL.");
+            return;
+        }
+
+        StatusText = "External link opened";
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        _suppressRefresh = true;
+
+        SearchText = null;
+        SelectedManufacturerFilter = null;
+        SelectedStatusFilter = null;
+        SelectedScaleFilter = null;
+        SelectedKitKindFilter = null;
+        SelectedSellerFilter = null;
+        SelectedExternalLinkFilter = ExternalLinkFilters.FirstOrDefault();
+        IncludeTrashed = false;
+        SortDescending = false;
+        SelectedSortOption = SortOptions.FirstOrDefault();
+
+        _suppressRefresh = false;
+        RequestRefresh();
+    }
+
+    private async Task LoadLookupsAsync(CancellationToken cancellationToken)
+    {
+        await ReplaceAsync(Manufacturers, _lookups.ListManufacturersAsync(cancellationToken: cancellationToken));
+        await ReplaceAsync(Scales, _lookups.ListScalesAsync(cancellationToken: cancellationToken));
+        await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken));
+        await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken));
+    }
+
+    private async Task RefreshCoreAsync(CancellationToken cancellationToken)
     {
         IsBusy = true;
         StatusText = "Loading kits";
@@ -50,8 +337,15 @@ public sealed partial class KitsListViewModel : PageViewModelBase
                 new ModelKitListQuery
                 {
                     SearchText = SearchText,
+                    ManufacturerId = SelectedManufacturerFilter?.Id,
+                    Status = SelectedStatusFilter?.Status,
+                    ScaleId = SelectedScaleFilter?.Id,
+                    KitKindId = SelectedKitKindFilter?.Id,
+                    SellerId = SelectedSellerFilter?.Id,
+                    HasExternalUrl = SelectedExternalLinkFilter?.HasExternalUrl,
                     IncludeTrashed = IncludeTrashed,
-                    SortBy = ModelKitSortField.Name
+                    SortBy = SelectedSortOption?.Field ?? ModelKitSortField.Name,
+                    SortDirection = SortDescending ? SortDirection.Descending : SortDirection.Ascending
                 },
                 cancellationToken);
 
@@ -67,27 +361,221 @@ public sealed partial class KitsListViewModel : PageViewModelBase
             StatusText = "Ready";
             OnSummaryChanged();
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Failed to load kits";
+            await _dialogs.ShowErrorAsync("Failed to load kits", ex.Message);
+        }
         finally
         {
             IsBusy = false;
+            OnSummaryChanged();
         }
     }
 
-    partial void OnIncludeTrashedChanged(bool value)
+    private void RequestRefresh()
     {
-        StatusText = "Filter changed";
+        if (!_isInitialized || _suppressRefresh)
+        {
+            OnSummaryChanged();
+            return;
+        }
+
+        _refreshDebounce?.Cancel();
+        _refreshDebounce = new CancellationTokenSource();
+        _ = RefreshAfterDelayAsync(_refreshDebounce.Token);
     }
 
-    partial void OnSearchTextChanged(string? value)
+    private async Task RefreshAfterDelayAsync(CancellationToken cancellationToken)
     {
-        StatusText = "Search changed";
+        try
+        {
+            await Task.Delay(250, cancellationToken);
+            await RefreshCoreAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private void OnSummaryChanged()
     {
         OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(FilterSummaryText));
         OnPropertyChanged(nameof(TotalKits));
         OnPropertyChanged(nameof(InProgressCount));
         OnPropertyChanged(nameof(CompletedCount));
+        OnPropertyChanged(nameof(HasKits));
+        OnPropertyChanged(nameof(HasNoKits));
+        OnPropertyChanged(nameof(HasSelectedKitDetails));
+        OnPropertyChanged(nameof(HasNoSelectedKitDetails));
+    }
+
+    partial void OnIncludeTrashedChanged(bool value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSearchTextChanged(string? value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSelectedManufacturerFilterChanged(LookupItemDto? value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSelectedStatusFilterChanged(KitStatusLookupItemDto? value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSelectedScaleFilterChanged(LookupItemDto? value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSelectedKitKindFilterChanged(LookupItemDto? value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSelectedSellerFilterChanged(LookupItemDto? value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSelectedExternalLinkFilterChanged(ExternalLinkFilterOption? value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSelectedSortOptionChanged(ModelKitSortOption? value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSortDescendingChanged(bool value)
+    {
+        RequestRefresh();
+    }
+
+    partial void OnSelectedKitDetailsChanged(KitDetailsSummaryViewModel? value)
+    {
+        OnPropertyChanged(nameof(HasSelectedKitDetails));
+        OnPropertyChanged(nameof(HasNoSelectedKitDetails));
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        OnSummaryChanged();
+    }
+
+    private static async Task ReplaceAsync<T>(
+        ObservableCollection<T> target,
+        Task<IReadOnlyList<T>> sourceTask)
+    {
+        var source = await sourceTask;
+
+        target.Clear();
+
+        foreach (var item in source)
+        {
+            target.Add(item);
+        }
+    }
+}
+
+public sealed record ModelKitSortOption(string DisplayName, ModelKitSortField Field);
+
+public sealed record ExternalLinkFilterOption(string DisplayName, bool? HasExternalUrl);
+
+public sealed class KitDetailsSummaryViewModel
+{
+    private const string EmptyValue = "-";
+
+    public KitDetailsSummaryViewModel(ModelKitDetailsDto kit)
+    {
+        Id = kit.Id;
+        Name = kit.Name;
+        Manufacturer = ToDisplayValue(kit.Manufacturer);
+        ManufacturerCode = ToDisplayValue(kit.ManufacturerCode);
+        Scale = ToDisplayValue(kit.Scale);
+        KitKind = ToDisplayValue(kit.KitKind);
+        Status = kit.StatusDisplayName;
+        BoughtDate = kit.BoughtDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? EmptyValue;
+        Seller = ToDisplayValue(kit.Seller);
+        OriginalCost = FormatOriginalCost(kit.OriginalCostAmount, kit.OriginalCostCurrency);
+        CostUsd = FormatAmount(kit.CostUsd);
+        CostEur = FormatAmount(kit.CostEur);
+        CostUah = FormatAmount(kit.CostUah);
+        ExchangeRateUpdatedAt = kit.ExchangeRateUpdatedAt?.ToString("yyyy-MM-dd", CultureInfo.CurrentCulture) ?? EmptyValue;
+        ExternalUrl = kit.ExternalUrl;
+        HasExternalUrl = !string.IsNullOrWhiteSpace(kit.ExternalUrl);
+        Notes = string.IsNullOrWhiteSpace(kit.Notes) ? "No notes." : kit.Notes;
+        UpdatedAt = kit.UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
+    }
+
+    public int Id { get; }
+
+    public string Name { get; }
+
+    public string Manufacturer { get; }
+
+    public string ManufacturerCode { get; }
+
+    public string Scale { get; }
+
+    public string KitKind { get; }
+
+    public string Status { get; }
+
+    public string BoughtDate { get; }
+
+    public string Seller { get; }
+
+    public string OriginalCost { get; }
+
+    public string CostUsd { get; }
+
+    public string CostEur { get; }
+
+    public string CostUah { get; }
+
+    public string ExchangeRateUpdatedAt { get; }
+
+    public string? ExternalUrl { get; }
+
+    public bool HasExternalUrl { get; }
+
+    public string Notes { get; }
+
+    public string UpdatedAt { get; }
+
+    private static string ToDisplayValue(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? EmptyValue : value;
+    }
+
+    private static string FormatOriginalCost(decimal? amount, CurrencyCode? currency)
+    {
+        if (!amount.HasValue)
+        {
+            return EmptyValue;
+        }
+
+        var formattedAmount = FormatAmount(amount);
+
+        return currency.HasValue
+            ? $"{formattedAmount} {currency.Value}"
+            : formattedAmount;
+    }
+
+    private static string FormatAmount(decimal? amount)
+    {
+        return amount.HasValue
+            ? amount.Value.ToString("0.##", CultureInfo.CurrentCulture)
+            : EmptyValue;
     }
 }

@@ -6,6 +6,10 @@ namespace ModelKitManager.Desktop.ViewModels;
 
 public sealed partial class NavigationViewModel : ViewModelBase
 {
+    private readonly KitEditViewModel _addKit;
+    private readonly KitsListViewModel _kits;
+    private bool _keepEditorStateOnNextSelection;
+
     [ObservableProperty]
     private PageViewModelBase? currentPage;
 
@@ -19,6 +23,14 @@ public sealed partial class NavigationViewModel : ViewModelBase
         ExportViewModel export,
         BackupViewModel backup)
     {
+        _kits = kits;
+        _addKit = addKit;
+
+        _kits.NewKitRequested += OnNewKitRequested;
+        _kits.EditKitRequested += OnEditKitRequested;
+        _addKit.Saved += OnKitSaved;
+        _addKit.CancelRequested += OnEditCanceled;
+
         Items = new ObservableCollection<NavigationItemViewModel>
         {
             new("Kits", NavigationPageKey.Kits, kits),
@@ -42,6 +54,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     [RelayCommand]
     private void NavigateToAddKit()
     {
+        _ = _addKit.StartNewAsync();
         NavigateTo(NavigationPageKey.AddKit);
     }
 
@@ -68,6 +81,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         if (value is not null)
         {
             CurrentPage = value.Page;
+            OnPageSelected(value.Page);
         }
     }
 
@@ -78,5 +92,46 @@ public sealed partial class NavigationViewModel : ViewModelBase
         {
             SelectedItem = item;
         }
+    }
+
+    private void OnPageSelected(PageViewModelBase page)
+    {
+        switch (page)
+        {
+            case KitsListViewModel:
+                _ = _kits.InitializeAsync();
+                break;
+            case KitEditViewModel when _keepEditorStateOnNextSelection:
+                _keepEditorStateOnNextSelection = false;
+                break;
+            case KitEditViewModel:
+                _ = _addKit.StartNewAsync();
+                break;
+        }
+    }
+
+    private async void OnNewKitRequested(object? sender, EventArgs e)
+    {
+        _keepEditorStateOnNextSelection = true;
+        await _addKit.StartNewAsync();
+        NavigateTo(NavigationPageKey.AddKit);
+    }
+
+    private async void OnEditKitRequested(object? sender, int kitId)
+    {
+        _keepEditorStateOnNextSelection = true;
+        await _addKit.LoadForEditAsync(kitId);
+        NavigateTo(NavigationPageKey.AddKit);
+    }
+
+    private async void OnKitSaved(object? sender, int kitId)
+    {
+        NavigateTo(NavigationPageKey.Kits);
+        await _kits.ReloadAsync();
+    }
+
+    private void OnEditCanceled(object? sender, EventArgs e)
+    {
+        NavigateTo(NavigationPageKey.Kits);
     }
 }
