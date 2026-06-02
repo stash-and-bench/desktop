@@ -101,6 +101,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
             case KitsListViewModel:
                 _ = _kits.InitializeAsync();
                 break;
+            case LookupsViewModel lookups:
+                _ = lookups.InitializeAsync();
+                break;
             case KitEditViewModel when _keepEditorStateOnNextSelection:
                 _keepEditorStateOnNextSelection = false;
                 break;

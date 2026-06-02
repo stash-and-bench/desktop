@@ -1,0 +1,238 @@
+using ModelKitManager.Application.Persistence;
+using ModelKitManager.Application.Results;
+using ModelKitManager.Domain.Entities;
+
+namespace ModelKitManager.Application.Lookups;
+
+public sealed class LookupManagementService(
+    ILookupStore<Manufacturer> manufacturers,
+    ILookupStore<Scale> scales,
+    ILookupStore<Seller> sellers,
+    ILookupStore<KitKind> kitKinds)
+    : ILookupManagementService
+{
+    private const int MaxNameLength = 100;
+
+    public Task<IReadOnlyList<LookupValueDto>> ListAsync(
+        LookupType lookupType,
+        bool activeOnly = false,
+        CancellationToken cancellationToken = default)
+    {
+        return lookupType switch
+        {
+            LookupType.Manufacturer => ListAsync(manufacturers, activeOnly, cancellationToken),
+            LookupType.Scale => ListAsync(scales, activeOnly, cancellationToken),
+            LookupType.Seller => ListAsync(sellers, activeOnly, cancellationToken),
+            LookupType.KitKind => ListAsync(kitKinds, activeOnly, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
+        };
+    }
+
+    public Task<SaveLookupResult> CreateAsync(
+        LookupType lookupType,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        return lookupType switch
+        {
+            LookupType.Manufacturer => CreateAsync(manufacturers, name, cancellationToken),
+            LookupType.Scale => CreateAsync(scales, name, cancellationToken),
+            LookupType.Seller => CreateAsync(sellers, name, cancellationToken),
+            LookupType.KitKind => CreateAsync(kitKinds, name, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
+        };
+    }
+
+    public Task<SaveLookupResult> UpdateAsync(
+        LookupType lookupType,
+        int id,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        return lookupType switch
+        {
+            LookupType.Manufacturer => UpdateAsync(manufacturers, id, name, cancellationToken),
+            LookupType.Scale => UpdateAsync(scales, id, name, cancellationToken),
+            LookupType.Seller => UpdateAsync(sellers, id, name, cancellationToken),
+            LookupType.KitKind => UpdateAsync(kitKinds, id, name, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
+        };
+    }
+
+    public Task<SetLookupActiveResult> SetActiveAsync(
+        LookupType lookupType,
+        int id,
+        bool isActive,
+        CancellationToken cancellationToken = default)
+    {
+        return lookupType switch
+        {
+            LookupType.Manufacturer => SetActiveAsync(manufacturers, id, isActive, cancellationToken),
+            LookupType.Scale => SetActiveAsync(scales, id, isActive, cancellationToken),
+            LookupType.Seller => SetActiveAsync(sellers, id, isActive, cancellationToken),
+            LookupType.KitKind => SetActiveAsync(kitKinds, id, isActive, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
+        };
+    }
+
+    private static async Task<IReadOnlyList<LookupValueDto>> ListAsync<TLookup>(
+        ILookupStore<TLookup> store,
+        bool activeOnly,
+        CancellationToken cancellationToken)
+        where TLookup : LookupEntity
+    {
+        var lookups = await store.ListAsync(activeOnly, cancellationToken);
+
+        return lookups.Select(Map).ToArray();
+    }
+
+    private static async Task<SaveLookupResult> CreateAsync<TLookup>(
+        ILookupStore<TLookup> store,
+        string name,
+        CancellationToken cancellationToken)
+        where TLookup : LookupEntity, new()
+    {
+        var validation = await ValidateNameAsync(store, name, null, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return SaveLookupResult.Invalid(validation);
+        }
+
+        var lookup = await store.AddAsync(
+            new TLookup
+            {
+                Name = name.Trim(),
+                IsActive = true
+            },
+            cancellationToken);
+
+        return SaveLookupResult.Success(Map(lookup));
+    }
+
+    private static async Task<SaveLookupResult> UpdateAsync<TLookup>(
+        ILookupStore<TLookup> store,
+        int id,
+        string name,
+        CancellationToken cancellationToken)
+        where TLookup : LookupEntity, new()
+    {
+        if (id <= 0)
+        {
+            return SaveLookupResult.Missing();
+        }
+
+        var existing = await store.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return SaveLookupResult.Missing();
+        }
+
+        var validation = await ValidateNameAsync(store, name, id, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return SaveLookupResult.Invalid(validation);
+        }
+
+        var updated = await store.UpdateAsync(
+            new TLookup
+            {
+                Id = id,
+                Name = name.Trim(),
+                IsActive = existing.IsActive
+            },
+            cancellationToken);
+
+        if (!updated)
+        {
+            return SaveLookupResult.Missing();
+        }
+
+        var saved = await store.GetByIdAsync(id, cancellationToken);
+
+        return saved is null
+            ? SaveLookupResult.Missing()
+            : SaveLookupResult.Success(Map(saved));
+    }
+
+    private static async Task<SetLookupActiveResult> SetActiveAsync<TLookup>(
+        ILookupStore<TLookup> store,
+        int id,
+        bool isActive,
+        CancellationToken cancellationToken)
+        where TLookup : LookupEntity, new()
+    {
+        if (id <= 0)
+        {
+            return SetLookupActiveResult.Missing();
+        }
+
+        var existing = await store.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return SetLookupActiveResult.Missing();
+        }
+
+        if (existing.IsActive == isActive)
+        {
+            return SetLookupActiveResult.Success(Map(existing));
+        }
+
+        var updated = await store.UpdateAsync(
+            new TLookup
+            {
+                Id = id,
+                Name = existing.Name,
+                IsActive = isActive
+            },
+            cancellationToken);
+
+        if (!updated)
+        {
+            return SetLookupActiveResult.Missing();
+        }
+
+        var saved = await store.GetByIdAsync(id, cancellationToken);
+
+        return saved is null
+            ? SetLookupActiveResult.Missing()
+            : SetLookupActiveResult.Success(Map(saved));
+    }
+
+    private static async Task<ValidationResult> ValidateNameAsync<TLookup>(
+        ILookupStore<TLookup> store,
+        string name,
+        int? excludingId,
+        CancellationToken cancellationToken)
+        where TLookup : LookupEntity
+    {
+        var errors = new List<ValidationError>();
+        var trimmedName = string.IsNullOrWhiteSpace(name) ? string.Empty : name.Trim();
+
+        if (string.IsNullOrWhiteSpace(trimmedName))
+        {
+            errors.Add(new ValidationError("Name", "Name is required."));
+        }
+        else if (trimmedName.Length > MaxNameLength)
+        {
+            errors.Add(new ValidationError("Name", $"Name must be {MaxNameLength} characters or fewer."));
+        }
+        else if (await store.NameExistsAsync(trimmedName, excludingId, cancellationToken))
+        {
+            errors.Add(new ValidationError("Name", "A value with this name already exists."));
+        }
+
+        return errors.Count == 0
+            ? ValidationResult.Valid
+            : ValidationResult.FromErrors(errors);
+    }
+
+    private static LookupValueDto Map(LookupEntity lookup)
+    {
+        return new LookupValueDto(
+            lookup.Id,
+            lookup.Name,
+            lookup.IsActive,
+            lookup.CreatedAt,
+            lookup.UpdatedAt);
+    }
+}

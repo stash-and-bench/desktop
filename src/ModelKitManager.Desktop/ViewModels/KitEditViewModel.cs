@@ -165,7 +165,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
     public async Task StartNewAsync(CancellationToken cancellationToken = default)
     {
-        await EnsureLookupsLoadedAsync(cancellationToken);
+        await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
         ResetFields();
 
         Title = "Add Kit";
@@ -180,7 +180,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
         try
         {
-            await EnsureLookupsLoadedAsync(cancellationToken);
+            await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
 
             var details = await _modelKitService.GetDetailsAsync(kitId, cancellationToken);
             if (details is null)
@@ -342,10 +342,10 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         KitId = details.Id;
         Name = details.Name;
         ManufacturerCode = details.ManufacturerCode;
-        SelectedManufacturer = FindById(Manufacturers, details.ManufacturerId);
-        SelectedScale = FindById(Scales, details.ScaleId);
-        SelectedKitKind = FindById(KitKinds, details.KitKindId);
-        SelectedSeller = FindById(Sellers, details.SellerId);
+        SelectedManufacturer = FindOrAddAssignedLookup(Manufacturers, details.ManufacturerId, details.Manufacturer);
+        SelectedScale = FindOrAddAssignedLookup(Scales, details.ScaleId, details.Scale);
+        SelectedKitKind = FindOrAddAssignedLookup(KitKinds, details.KitKindId, details.KitKind);
+        SelectedSeller = FindOrAddAssignedLookup(Sellers, details.SellerId, details.Seller);
         SelectedStatus = Statuses.FirstOrDefault(status => status.Status == details.Status);
         BoughtDate = ToDateTimeOffset(details.BoughtDate);
         OriginalCostAmountText = FormatAmount(details.OriginalCostAmount);
@@ -552,6 +552,23 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         return id.HasValue
             ? lookups.FirstOrDefault(lookup => lookup.Id == id.Value)
             : null;
+    }
+
+    private static LookupItemDto? FindOrAddAssignedLookup(
+        ObservableCollection<LookupItemDto> lookups,
+        int? id,
+        string? name)
+    {
+        var existing = FindById(lookups, id);
+        if (existing is not null || !id.HasValue || string.IsNullOrWhiteSpace(name))
+        {
+            return existing;
+        }
+
+        var inactiveLookup = new LookupItemDto(id.Value, name, false);
+        lookups.Add(inactiveLookup);
+
+        return inactiveLookup;
     }
 
     private static async Task ReplaceAsync<T>(

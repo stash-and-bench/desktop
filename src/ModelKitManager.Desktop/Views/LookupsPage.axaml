@@ -3,30 +3,99 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <Grid RowDefinitions="Auto,*" RowSpacing="16">
-    <Grid ColumnDefinitions="*,Auto">
-      <TextBlock Text="Lookup groups" Classes="section-title" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshCommand}" />
+  <Grid RowDefinitions="Auto,*" RowSpacing="14">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <StackPanel>
+        <TextBlock Text="Lookup Management" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+        <TextBlock Text="{Binding StatusText}" Margin="0,3,0,0" Classes="muted" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <CheckBox Content="Show inactive" IsChecked="{Binding ShowInactive}" VerticalAlignment="Center" />
+        <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+      </StackPanel>
     </Grid>
 
-    <ItemsControl Grid.Row="1" ItemsSource="{Binding LookupGroups}">
-      <ItemsControl.ItemsPanel>
-        <ItemsPanelTemplate>
-          <WrapPanel Orientation="Horizontal" />
-        </ItemsPanelTemplate>
-      </ItemsControl.ItemsPanel>
-      <ItemsControl.ItemTemplate>
-        <DataTemplate>
-          <Border Width="260" MinHeight="118" Margin="0,0,12,12" Classes="panel" Padding="16">
-            <StackPanel Spacing="8">
-              <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-              <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Classes="muted" />
-              <Border Height="1" Margin="0,8,0,0" Background="{StaticResource BorderBrush}" />
-              <TextBlock Text="{Binding EntryCountText}" Classes="muted" />
+    <Grid Grid.Row="1" ColumnDefinitions="250,*" ColumnSpacing="14">
+      <Border Classes="panel" Padding="10">
+        <ListBox
+            ItemsSource="{Binding LookupTypes}"
+            SelectedItem="{Binding SelectedLookupType}"
+            BorderThickness="0"
+            Background="Transparent"
+            Padding="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Spacing="4" Margin="4,2">
+                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                <TextBlock Text="{Binding CountText}" Classes="muted" FontSize="12" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+        <Border Classes="panel" Padding="14">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel>
+              <TextBlock Text="{Binding SelectedLookupType.DisplayName}" Classes="section-title" />
+              <TextBlock Text="{Binding SelectedLookupType.Description}" Margin="0,3,0,0" Classes="muted" />
             </StackPanel>
-          </Border>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBox Width="260" PlaceholderText="New value" Text="{Binding NewName}" />
+              <Button Content="{Binding AddButtonText}" Classes="primary" Command="{Binding AddCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Classes="panel">
+          <Grid>
+            <DataGrid
+                ItemsSource="{Binding LookupValues}"
+                SelectedItem="{Binding SelectedLookupValue}"
+                AutoGenerateColumns="False"
+                IsReadOnly="True"
+                GridLinesVisibility="Horizontal"
+                HeadersVisibility="Column"
+                BorderThickness="0"
+                Margin="1"
+                IsVisible="{Binding HasLookupValues}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="110" />
+                <DataGridTextColumn Header="Created" Binding="{Binding CreatedAtText}" Width="155" />
+                <DataGridTextColumn Header="Updated" Binding="{Binding UpdatedAtText}" Width="155" />
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <Border IsVisible="{Binding HasNoLookupValues}" Margin="18" Background="{StaticResource SubtleSurfaceBrush}" CornerRadius="6" Padding="24">
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                <TextBlock Text="No values found" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" />
+                <TextBlock Text="Add a value or enable inactive values." Classes="muted" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Classes="form-actions">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Selected Value" Classes="field-label" />
+              <TextBox Width="360" HorizontalAlignment="Left" Text="{Binding EditName}" IsEnabled="{Binding HasSelectedLookupValue}" />
+              <TextBlock Text="{Binding ErrorMessage}" Classes="validation" IsVisible="{Binding HasErrorMessage}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+              <Button Content="Clear" Command="{Binding ClearSelectionCommand}" IsEnabled="{Binding HasSelectedLookupValue}" />
+              <Button Content="Save" Classes="primary" Command="{Binding SaveSelectedCommand}" IsEnabled="{Binding HasSelectedLookupValue}" />
+              <Button Content="Deactivate" Classes="danger" Command="{Binding DeactivateSelectedCommand}" IsVisible="{Binding CanDeactivateSelected}" />
+              <Button Content="Reactivate" Command="{Binding ReactivateSelectedCommand}" IsVisible="{Binding CanReactivateSelected}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
   </Grid>
 </UserControl>
