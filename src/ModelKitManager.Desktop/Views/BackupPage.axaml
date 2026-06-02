@@ -1,0 +1,30 @@
+<UserControl
+    x:Class="ModelKitManager.Desktop.Views.BackupPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="16">
+    <TextBlock Text="Backup status" Classes="section-title" />
+
+    <Border Grid.Row="1" Classes="panel" Padding="18">
+      <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+        <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Database backup" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="No backup destination configured" Margin="0,4,0,0" Classes="muted" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Back Up Now" VerticalAlignment="Center" IsEnabled="False" />
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Restore" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            <TextBlock Text="Restore workflows will use the backup service contract in a later phase." TextWrapping="Wrap" Classes="muted" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

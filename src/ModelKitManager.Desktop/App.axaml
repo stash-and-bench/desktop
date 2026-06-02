@@ -1,0 +1,89 @@
+<Application
+    x:Class="ModelKitManager.Desktop.App"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:ModelKitManager.Desktop.Views"
+    xmlns:vm="using:ModelKitManager.Desktop.ViewModels"
+    RequestedThemeVariant="Light">
+
+  <Application.DataTemplates>
+    <DataTemplate DataType="{x:Type vm:KitsPageViewModel}">
+      <views:KitsPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:AddKitPageViewModel}">
+      <views:AddKitPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LookupsPageViewModel}">
+      <views:LookupsPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ExportPageViewModel}">
+      <views:ExportPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:BackupPageViewModel}">
+      <views:BackupPage />
+    </DataTemplate>
+  </Application.DataTemplates>
+
+  <Application.Resources>
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F4F6F5" />
+    <SolidColorBrush x:Key="NavigationBackgroundBrush" Color="#242726" />
+    <SolidColorBrush x:Key="NavigationForegroundBrush" Color="#ECEFED" />
+    <SolidColorBrush x:Key="NavigationMutedBrush" Color="#A9B0AD" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#EEF2F0" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#D9DFDC" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#2F6F5E" />
+    <SolidColorBrush x:Key="AccentStrongBrush" Color="#255849" />
+    <SolidColorBrush x:Key="TextBrush" Color="#1F2422" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#66706B" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+
+    <Style Selector="Border.metric">
+      <Setter Property="Background" Value="{StaticResource SubtleSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="14,12" />
+    </Style>
+
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.section-title">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentStrongBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Padding" Value="14,7" />
+    </Style>
+
+    <Style Selector="ListBox.navigation">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style Selector="ListBox.navigation ListBoxItem">
+      <Setter Property="Margin" Value="0,2" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="MinHeight" Value="40" />
+    </Style>
+  </Application.Styles>
+</Application>

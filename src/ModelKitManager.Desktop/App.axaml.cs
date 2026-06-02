@@ -1,0 +1,48 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Microsoft.Extensions.DependencyInjection;
+using ModelKitManager.Desktop.Views;
+using ModelKitManager.Infrastructure.Persistence;
+
+namespace ModelKitManager.Desktop;
+
+public sealed partial class App : Avalonia.Application
+{
+    private ServiceProvider? _serviceProvider;
+
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        var services = new ServiceCollection();
+        services.AddDesktop();
+
+        _serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
+
+        using (var scope = _serviceProvider.CreateScope())
+        {
+            _ = scope.ServiceProvider.GetRequiredService<ModelKitManagerDbContext>();
+        }
+
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.MainWindow = _serviceProvider.GetRequiredService<MainWindow>();
+            desktop.ShutdownRequested += OnShutdownRequested;
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
+    {
+        _serviceProvider?.Dispose();
+    }
+}
