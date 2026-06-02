@@ -1,24 +1,213 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ModelKitManager.Domain.Entities;
+using ModelKitManager.Domain.Enums;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
 public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbContext> options)
     : DbContext(options)
 {
+    private static readonly ValueConverter<DateOnly?, string?> NullableDateOnlyToStringConverter = new(
+        date => date.HasValue ? date.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null,
+        value => string.IsNullOrWhiteSpace(value) ? null : DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+    private static readonly ValueConverter<decimal?, string?> NullableDecimalToStringConverter = new(
+        amount => amount.HasValue ? amount.Value.ToString("0.#############################", CultureInfo.InvariantCulture) : null,
+        value => string.IsNullOrWhiteSpace(value) ? null : decimal.Parse(value, CultureInfo.InvariantCulture));
+
     public DbSet<ModelKit> ModelKits => Set<ModelKit>();
+
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+
+    public DbSet<Scale> Scales => Set<Scale>();
+
+    public DbSet<Seller> Sellers => Set<Seller>();
+
+    public DbSet<KitKind> KitKinds => Set<KitKind>();
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        UpdateTimestamps();
+
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        UpdateTimestamps();
+
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        ConfigureLookup<Manufacturer>(modelBuilder, "Manufacturers");
+        ConfigureLookup<Scale>(modelBuilder, "Scales");
+        ConfigureLookup<Seller>(modelBuilder, "Sellers");
+        ConfigureLookup<KitKind>(modelBuilder, "KitKinds");
+
         modelBuilder.Entity<ModelKit>(entity =>
         {
             entity.ToTable("ModelKits");
             entity.HasKey(modelKit => modelKit.Id);
+
             entity.Property(modelKit => modelKit.Name)
                 .HasMaxLength(200)
                 .IsRequired();
-            entity.Property(modelKit => modelKit.CreatedAtUtc)
+
+            entity.Property(modelKit => modelKit.ManufacturerCode)
+                .HasMaxLength(100);
+
+            entity.Property(modelKit => modelKit.Status)
+                .HasConversion<string>()
+                .HasMaxLength(32)
                 .IsRequired();
+
+            entity.Property(modelKit => modelKit.BoughtDate)
+                .HasConversion(NullableDateOnlyToStringConverter)
+                .HasColumnType("TEXT")
+                .HasMaxLength(10);
+
+            ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.OriginalCostAmount));
+            ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.CostUsd));
+            ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.CostEur));
+            ConfigureCurrencyAmount(entity.Property(modelKit => modelKit.CostUah));
+
+            entity.Property(modelKit => modelKit.OriginalCostCurrency)
+                .HasConversion<string>()
+                .HasMaxLength(3);
+
+            entity.Property(modelKit => modelKit.ExternalUrl)
+                .HasMaxLength(2048);
+
+            entity.Property(modelKit => modelKit.Notes)
+                .HasMaxLength(4000);
+
+            entity.Property(modelKit => modelKit.CreatedAt)
+                .IsRequired();
+
+            entity.Property(modelKit => modelKit.UpdatedAt)
+                .IsRequired();
+
+            entity.HasOne(modelKit => modelKit.Manufacturer)
+                .WithMany(manufacturer => manufacturer.ModelKits)
+                .HasForeignKey(modelKit => modelKit.ManufacturerId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .IsRequired();
+
+            entity.HasOne(modelKit => modelKit.Scale)
+                .WithMany(scale => scale.ModelKits)
+                .HasForeignKey(modelKit => modelKit.ScaleId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .IsRequired();
+
+            entity.HasOne(modelKit => modelKit.KitKind)
+                .WithMany(kitKind => kitKind.ModelKits)
+                .HasForeignKey(modelKit => modelKit.KitKindId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .IsRequired();
+
+            entity.HasOne(modelKit => modelKit.Seller)
+                .WithMany(seller => seller.ModelKits)
+                .HasForeignKey(modelKit => modelKit.SellerId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
+    }
+
+    private static void ConfigureLookup<TLookup>(ModelBuilder modelBuilder, string tableName)
+        where TLookup : LookupEntity
+    {
+        modelBuilder.Entity<TLookup>(entity =>
+        {
+            entity.ToTable(tableName);
+            entity.HasKey(lookup => lookup.Id);
+
+            entity.Property(lookup => lookup.Name)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(lookup => lookup.IsActive)
+                .IsRequired();
+
+            entity.Property(lookup => lookup.CreatedAt)
+                .IsRequired();
+
+            entity.Property(lookup => lookup.UpdatedAt)
+                .IsRequired();
+
+            entity.HasIndex(lookup => lookup.Name)
+                .IsUnique();
+        });
+    }
+
+    private static void ConfigureCurrencyAmount(PropertyBuilder<decimal?> propertyBuilder)
+    {
+        propertyBuilder
+            .HasConversion(NullableDecimalToStringConverter)
+            .HasColumnType("TEXT")
+            .HasMaxLength(32);
+    }
+
+    private void UpdateTimestamps()
+    {
+        var timestamp = DateTimeOffset.UtcNow;
+
+        foreach (var entry in ChangeTracker.Entries<LookupEntity>())
+        {
+            UpdateLookupTimestamps(entry, timestamp);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ModelKit>())
+        {
+            UpdateModelKitTimestamps(entry, timestamp);
+        }
+    }
+
+    private static void UpdateLookupTimestamps(EntityEntry<LookupEntity> entry, DateTimeOffset timestamp)
+    {
+        if (entry.State == EntityState.Added)
+        {
+            if (entry.Entity.CreatedAt == default)
+            {
+                entry.Entity.CreatedAt = timestamp;
+            }
+
+            if (entry.Entity.UpdatedAt == default)
+            {
+                entry.Entity.UpdatedAt = timestamp;
+            }
+        }
+        else if (entry.State == EntityState.Modified)
+        {
+            entry.Property(lookup => lookup.CreatedAt).IsModified = false;
+            entry.Entity.UpdatedAt = timestamp;
+        }
+    }
+
+    private static void UpdateModelKitTimestamps(EntityEntry<ModelKit> entry, DateTimeOffset timestamp)
+    {
+        if (entry.State == EntityState.Added)
+        {
+            if (entry.Entity.CreatedAt == default)
+            {
+                entry.Entity.CreatedAt = timestamp;
+            }
+
+            if (entry.Entity.UpdatedAt == default)
+            {
+                entry.Entity.UpdatedAt = timestamp;
+            }
+        }
+        else if (entry.State == EntityState.Modified)
+        {
+            entry.Property(modelKit => modelKit.CreatedAt).IsModified = false;
+            entry.Entity.UpdatedAt = timestamp;
+        }
     }
 }
