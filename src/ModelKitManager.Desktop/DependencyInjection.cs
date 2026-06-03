@@ -13,6 +13,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddDesktop(this IServiceCollection services)
     {
+        services.AddSingleton(DesktopBackupConfiguration.Load());
         services.AddSingleton(DesktopCurrencyConfiguration.Load());
         services.AddApplication();
         services.AddInfrastructure(ModelKitManagerDatabase.GetDefaultDatabasePath());
