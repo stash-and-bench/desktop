@@ -19,6 +19,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IUserDialogService, UserDialogService>();
         services.AddSingleton<IExternalLinkService, ExternalLinkService>();
+        services.AddSingleton<IExportFileSaveService, ExportFileSaveService>();
 
         services.AddSingleton<KitsListViewModel>();
         services.AddSingleton<KitEditViewModel>();

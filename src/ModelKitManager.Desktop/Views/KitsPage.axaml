@@ -160,7 +160,7 @@
                 <DataGridTextColumn Header="Original Cost" Binding="{Binding OriginalCostText}" Width="120" />
                 <DataGridTextColumn Header="USD" Binding="{Binding CostUsdText}" Width="80" />
                 <DataGridTextColumn Header="EUR" Binding="{Binding CostEurText}" Width="80" />
-                <DataGridTextColumn x:Name="LocalCurrencyColumn" Header="Local" Binding="{Binding CostLocalText}" Width="80" />
+                <DataGridTextColumn Header="Local" Binding="{Binding CostLocalText}" Width="80" />
                 <DataGridTemplateColumn Header="External" Width="90">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>

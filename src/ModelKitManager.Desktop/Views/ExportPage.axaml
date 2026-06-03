@@ -3,26 +3,41 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <Grid RowDefinitions="Auto,*" RowSpacing="16">
-    <TextBlock Text="Export options" Classes="section-title" />
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+    <StackPanel Spacing="6">
+      <TextBlock Text="Collection export" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+      <TextBlock
+          Text="Exports every saved model kit, including trashed kits, with lookup names, display status, dates, costs, external links, and notes."
+          TextWrapping="Wrap"
+          Classes="muted" />
+    </StackPanel>
 
     <Border Grid.Row="1" Classes="panel" Padding="18">
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
-        <Border Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16">
-          <StackPanel Spacing="10">
-            <TextBlock Text="Spreadsheet" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-            <TextBlock Text="CSV and workbook export contracts will attach here." TextWrapping="Wrap" Classes="muted" />
-            <Button Content="Export" HorizontalAlignment="Left" Command="{Binding ExportCommand}" />
-          </StackPanel>
-        </Border>
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="14">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Columns" Classes="section-title" />
+          <TextBlock
+              Text="Name, Manufacturer, Manufacturer Code, Scale, Kit Type / Kind, Status, Bought Date, Seller, Original Cost Amount, Original Cost Currency, Cost USD, Cost EUR, Cost UAH, Exchange Rate Updated At, External Link, Notes."
+              TextWrapping="Wrap"
+              Classes="muted" />
+        </StackPanel>
 
-        <Border Grid.Column="1" Background="{StaticResource SubtleSurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16">
-          <StackPanel Spacing="10">
-            <TextBlock Text="Snapshot" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-            <TextBlock Text="Collection snapshot export will attach here." TextWrapping="Wrap" Classes="muted" />
-            <Button Content="Create Snapshot" HorizontalAlignment="Left" IsEnabled="False" />
-          </StackPanel>
-        </Border>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+          <Button Content="Export to Excel" Classes="primary" Command="{Binding ExportExcelCommand}" />
+          <Button Content="Export to CSV" Command="{Binding ExportCsvCommand}" />
+        </StackPanel>
+
+        <ProgressBar
+            Grid.Row="2"
+            IsIndeterminate="True"
+            IsVisible="{Binding IsBusy}"
+            Height="4" />
+
+        <TextBlock
+            Grid.Row="3"
+            Text="{Binding StatusText}"
+            TextWrapping="Wrap"
+            Classes="muted" />
       </Grid>
     </Border>
   </Grid>
