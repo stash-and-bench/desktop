@@ -326,7 +326,7 @@ public sealed class ModelKitService(
         }
     }
 
-    private static ModelKit CreateEntity(ModelKitSaveDto source)
+    private ModelKit CreateEntity(ModelKitSaveDto source)
     {
         return new ModelKit
         {
