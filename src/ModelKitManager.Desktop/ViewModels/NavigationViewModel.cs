@@ -1,12 +1,14 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Desktop.Services;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
 public sealed partial class NavigationViewModel : ViewModelBase
 {
     private readonly KitEditViewModel _addKit;
+    private readonly IUserDialogService _dialogs;
     private readonly KitsListViewModel _kits;
     private bool _keepEditorStateOnNextSelection;
 
@@ -21,10 +23,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
         KitEditViewModel addKit,
         LookupsViewModel lookups,
         ExportViewModel export,
-        BackupViewModel backup)
+        BackupViewModel backup,
+        IUserDialogService dialogs)
     {
         _kits = kits;
         _addKit = addKit;
+        _dialogs = dialogs;
 
         _kits.NewKitRequested += OnNewKitRequested;
         _kits.EditKitRequested += OnEditKitRequested;
@@ -54,7 +58,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     [RelayCommand]
     private void NavigateToAddKit()
     {
-        _ = _addKit.StartNewAsync();
+        _keepEditorStateOnNextSelection = true;
+        RunNavigationTask(() => _addKit.StartNewAsync(), "Could not open kit editor");
         NavigateTo(NavigationPageKey.AddKit);
     }
 
@@ -99,45 +104,91 @@ public sealed partial class NavigationViewModel : ViewModelBase
         switch (page)
         {
             case KitsListViewModel:
-                _ = _kits.InitializeAsync();
+                RunNavigationTask(() => _kits.InitializeAsync(), "Could not load kits");
                 break;
             case LookupsViewModel lookups:
-                _ = lookups.InitializeAsync();
+                RunNavigationTask(() => lookups.InitializeAsync(), "Could not load lookups");
                 break;
             case BackupViewModel backup:
-                _ = backup.InitializeAsync();
+                RunNavigationTask(backup.InitializeAsync, "Could not load backups");
                 break;
             case KitEditViewModel when _keepEditorStateOnNextSelection:
                 _keepEditorStateOnNextSelection = false;
                 break;
             case KitEditViewModel:
-                _ = _addKit.StartNewAsync();
+                RunNavigationTask(() => _addKit.StartNewAsync(), "Could not open kit editor");
                 break;
         }
     }
 
     private async void OnNewKitRequested(object? sender, EventArgs e)
     {
-        _keepEditorStateOnNextSelection = true;
-        await _addKit.StartNewAsync();
-        NavigateTo(NavigationPageKey.AddKit);
+        try
+        {
+            _keepEditorStateOnNextSelection = true;
+            await _addKit.StartNewAsync();
+            NavigateTo(NavigationPageKey.AddKit);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not open kit editor", ex);
+        }
     }
 
     private async void OnEditKitRequested(object? sender, int kitId)
     {
-        _keepEditorStateOnNextSelection = true;
-        await _addKit.LoadForEditAsync(kitId);
-        NavigateTo(NavigationPageKey.AddKit);
+        try
+        {
+            _keepEditorStateOnNextSelection = true;
+            await _addKit.LoadForEditAsync(kitId);
+            NavigateTo(NavigationPageKey.AddKit);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not open kit editor", ex);
+        }
     }
 
     private async void OnKitSaved(object? sender, int kitId)
     {
-        NavigateTo(NavigationPageKey.Kits);
-        await _kits.ReloadAsync();
+        try
+        {
+            NavigateTo(NavigationPageKey.Kits);
+            await _kits.ReloadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not reload kits", ex);
+        }
     }
 
     private void OnEditCanceled(object? sender, EventArgs e)
     {
         NavigateTo(NavigationPageKey.Kits);
+    }
+
+    private void RunNavigationTask(Func<Task> action, string title)
+    {
+        _ = RunNavigationTaskAsync(action, title);
+    }
+
+    private async Task RunNavigationTaskAsync(Func<Task> action, string title)
+    {
+        try
+        {
+            await action();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            await ShowNavigationErrorAsync(title, ex);
+        }
+    }
+
+    private Task ShowNavigationErrorAsync(string title, Exception exception)
+    {
+        return _dialogs.ShowErrorAsync(title, exception.Message);
     }
 }

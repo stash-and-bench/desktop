@@ -1,8 +1,12 @@
 using ClosedXML.Excel;
+using ModelKitManager.Application.Currencies;
 
 namespace ModelKitManager.Application.Export;
 
-internal sealed class ModelKitExcelExporter(IModelKitExportRowProvider rows) : IModelKitExcelExporter
+internal sealed class ModelKitExcelExporter(
+    IModelKitExportRowProvider rows,
+    CurrencyOptions currencyOptions)
+    : IModelKitExcelExporter
 {
     private const string DateFormat = "yyyy-mm-dd";
     private const string DateTimeOffsetFormat = "yyyy-mm-dd hh:mm:ss";
@@ -11,6 +15,7 @@ internal sealed class ModelKitExcelExporter(IModelKitExportRowProvider rows) : I
 
     public async Task<byte[]> ExportAsync(CancellationToken cancellationToken)
     {
+        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
         var exportRows = await rows.ListAsync(cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -18,9 +23,11 @@ internal sealed class ModelKitExcelExporter(IModelKitExportRowProvider rows) : I
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add(WorksheetName);
 
-        WriteHeader(worksheet);
+        var headers = ModelKitExportColumns.CreateHeaders(currencyOptions.LocalCurrency);
+
+        WriteHeader(worksheet, headers);
         WriteRows(worksheet, exportRows, cancellationToken);
-        ApplyWorksheetFormatting(worksheet);
+        ApplyWorksheetFormatting(worksheet, headers.Length);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
@@ -28,14 +35,16 @@ internal sealed class ModelKitExcelExporter(IModelKitExportRowProvider rows) : I
         return stream.ToArray();
     }
 
-    private static void WriteHeader(IXLWorksheet worksheet)
+    private static void WriteHeader(
+        IXLWorksheet worksheet,
+        IReadOnlyList<string> headers)
     {
-        for (var index = 0; index < ModelKitExportColumns.Headers.Length; index++)
+        for (var index = 0; index < headers.Count; index++)
         {
-            worksheet.Cell(1, index + 1).Value = ModelKitExportColumns.Headers[index];
+            worksheet.Cell(1, index + 1).Value = headers[index];
         }
 
-        var headerRange = worksheet.Range(1, 1, 1, ModelKitExportColumns.Headers.Length);
+        var headerRange = worksheet.Range(1, 1, 1, headers.Count);
         headerRange.Style.Font.Bold = true;
         headerRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#EEF2F0");
     }
@@ -64,16 +73,17 @@ internal sealed class ModelKitExcelExporter(IModelKitExportRowProvider rows) : I
             worksheet.Cell(rowNumber, ModelKitExportColumns.OriginalCostCurrency).Value = row.OriginalCostCurrency;
             SetDecimal(worksheet.Cell(rowNumber, ModelKitExportColumns.CostUsd), row.CostUsd);
             SetDecimal(worksheet.Cell(rowNumber, ModelKitExportColumns.CostEur), row.CostEur);
-            SetDecimal(worksheet.Cell(rowNumber, ModelKitExportColumns.CostUah), row.CostUah);
+            SetDecimal(worksheet.Cell(rowNumber, ModelKitExportColumns.CostLocal), row.CostLocal);
             SetDateTimeOffset(worksheet.Cell(rowNumber, ModelKitExportColumns.ExchangeRateUpdatedAt), row.ExchangeRateUpdatedAt);
             SetExternalLink(worksheet.Cell(rowNumber, ModelKitExportColumns.ExternalUrl), row.ExternalUrl);
             worksheet.Cell(rowNumber, ModelKitExportColumns.Notes).Value = row.Notes;
         }
     }
 
-    private static void ApplyWorksheetFormatting(IXLWorksheet worksheet)
+    private static void ApplyWorksheetFormatting(
+        IXLWorksheet worksheet,
+        int columnCount)
     {
-        var columnCount = ModelKitExportColumns.Headers.Length;
         var rowCount = Math.Max(1, worksheet.LastRowUsed()?.RowNumber() ?? 1);
 
         worksheet.Range(1, 1, rowCount, columnCount).SetAutoFilter();

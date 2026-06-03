@@ -89,7 +89,7 @@
         <StackPanel Spacing="14">
           <TextBlock Text="Purchase Information" Classes="section-title" />
 
-          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
             <StackPanel Spacing="5">
               <TextBlock Text="Bought Date" Classes="field-label" />
               <DatePicker SelectedDate="{Binding BoughtDate}" HorizontalAlignment="Left" />

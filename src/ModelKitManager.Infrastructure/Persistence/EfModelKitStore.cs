@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Application.Persistence;
 using ModelKitManager.Domain.Entities;
+using ModelKitManager.Domain.Enums;
+using System.Text;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
@@ -12,6 +15,22 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         return await WithLookups(dbContext.ModelKits.AsNoTracking())
+            .OrderBy(modelKit => modelKit.Name)
+            .ThenBy(modelKit => modelKit.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ModelKit>> ListAsync(
+        ModelKitListQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await ApplyFilters(
+                WithLookups(dbContext.ModelKits.AsNoTracking()),
+                query)
             .OrderBy(modelKit => modelKit.Name)
             .ThenBy(modelKit => modelKit.Id)
             .ToListAsync(cancellationToken);
@@ -99,6 +118,79 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
             .Include(modelKit => modelKit.Scale)
             .Include(modelKit => modelKit.KitKind)
             .Include(modelKit => modelKit.Seller);
+    }
+
+    private static IQueryable<ModelKit> ApplyFilters(
+        IQueryable<ModelKit> query,
+        ModelKitListQuery filter)
+    {
+        if (!filter.IncludeTrashed)
+        {
+            query = query.Where(modelKit => modelKit.Status != KitStatus.Trashed);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var searchPattern = CreateContainsLikePattern(filter.SearchText);
+            query = query.Where(modelKit =>
+                EF.Functions.Like(
+                    EF.Functions.Collate(modelKit.Name, "NOCASE"),
+                    searchPattern,
+                    "\\"));
+        }
+
+        if (filter.ManufacturerId.HasValue)
+        {
+            query = query.Where(modelKit => modelKit.ManufacturerId == filter.ManufacturerId.Value);
+        }
+
+        if (filter.ScaleId.HasValue)
+        {
+            query = query.Where(modelKit => modelKit.ScaleId == filter.ScaleId.Value);
+        }
+
+        if (filter.SellerId.HasValue)
+        {
+            query = query.Where(modelKit => modelKit.SellerId == filter.SellerId.Value);
+        }
+
+        if (filter.KitKindId.HasValue)
+        {
+            query = query.Where(modelKit => modelKit.KitKindId == filter.KitKindId.Value);
+        }
+
+        if (filter.Status.HasValue)
+        {
+            query = query.Where(modelKit => modelKit.Status == filter.Status.Value);
+        }
+
+        if (filter.HasExternalUrl.HasValue)
+        {
+            query = filter.HasExternalUrl.Value
+                ? query.Where(modelKit => modelKit.ExternalUrl != null && modelKit.ExternalUrl != string.Empty)
+                : query.Where(modelKit => modelKit.ExternalUrl == null || modelKit.ExternalUrl == string.Empty);
+        }
+
+        return query;
+    }
+
+    private static string CreateContainsLikePattern(string value)
+    {
+        var builder = new StringBuilder("%");
+
+        foreach (var character in value.Trim())
+        {
+            if (character is '%' or '_' or '\\')
+            {
+                builder.Append('\\');
+            }
+
+            builder.Append(character);
+        }
+
+        builder.Append('%');
+
+        return builder.ToString();
     }
 
     private static ModelKit CreateModelKit(ModelKit source)

@@ -17,7 +17,7 @@
         <StackPanel Spacing="6">
           <TextBlock Text="Columns" Classes="section-title" />
           <TextBlock
-              Text="Name, Manufacturer, Manufacturer Code, Scale, Kit Type / Kind, Status, Bought Date, Seller, Original Cost Amount, Original Cost Currency, Cost USD, Cost EUR, Cost UAH, Exchange Rate Updated At, External Link, Notes."
+              Text="{Binding ExportColumnsText}"
               TextWrapping="Wrap"
               Classes="muted" />
         </StackPanel>

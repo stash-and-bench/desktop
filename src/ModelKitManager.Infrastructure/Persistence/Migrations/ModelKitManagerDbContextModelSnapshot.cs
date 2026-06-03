@@ -87,7 +87,7 @@ namespace ModelKitManager.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("CostUah")
+                    b.Property<string>("CostLocal")
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
@@ -107,6 +107,10 @@ namespace ModelKitManager.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("KitKindId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("LocalCurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ManufacturerCode")
                         .HasMaxLength(100)

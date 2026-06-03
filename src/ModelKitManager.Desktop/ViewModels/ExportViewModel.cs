@@ -1,4 +1,5 @@
 using System.Globalization;
+using ModelKitManager.Application.Currencies;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ModelKitManager.Application.Export;
@@ -12,6 +13,7 @@ public sealed partial class ExportViewModel : PageViewModelBase
     private readonly IModelKitCsvExporter _csvExporter;
     private readonly IExportFileSaveService _fileSaveService;
     private readonly IUserDialogService _dialogs;
+    private readonly CurrencyOptions _currencyOptions;
 
     [ObservableProperty]
     private bool isBusy;
@@ -23,14 +25,22 @@ public sealed partial class ExportViewModel : PageViewModelBase
         IModelKitExcelExporter excelExporter,
         IModelKitCsvExporter csvExporter,
         IExportFileSaveService fileSaveService,
-        IUserDialogService dialogs)
+        IUserDialogService dialogs,
+        CurrencyOptions currencyOptions)
         : base("Export", "Data export")
     {
         _excelExporter = excelExporter;
         _csvExporter = csvExporter;
         _fileSaveService = fileSaveService;
         _dialogs = dialogs;
+        _currencyOptions = currencyOptions;
+        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
     }
+
+    public string ExportColumnsText =>
+        "Name, Manufacturer, Manufacturer Code, Scale, Kit Type / Kind, Status, Bought Date, Seller, "
+        + "Original Cost Amount, Original Cost Currency, Cost USD, Cost EUR, "
+        + $"Cost {_currencyOptions.LocalCurrency}, Exchange Rate Updated At, External Link, Notes.";
 
     [RelayCommand(CanExecute = nameof(CanExport))]
     private async Task ExportExcelAsync(CancellationToken cancellationToken)

@@ -23,10 +23,8 @@ public sealed class ModelKitService(
     {
         query ??= new ModelKitListQuery();
 
-        var kits = await modelKits.ListAsync(cancellationToken);
-
-        var filtered = ApplyFilters(kits, query);
-        var sorted = ApplySort(filtered, query);
+        var kits = await modelKits.ListAsync(query, cancellationToken);
+        var sorted = ApplySort(kits, query);
 
         return sorted.Select(MapListItem).ToArray();
     }
@@ -108,57 +106,6 @@ public sealed class ModelKitService(
         return updated ? DeleteModelKitResult.Success() : DeleteModelKitResult.Missing();
     }
 
-    private static IEnumerable<ModelKit> ApplyFilters(
-        IEnumerable<ModelKit> kits,
-        ModelKitListQuery query)
-    {
-        var filtered = kits;
-
-        if (!query.IncludeTrashed)
-        {
-            filtered = filtered.Where(modelKit => modelKit.Status != KitStatus.Trashed);
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.SearchText))
-        {
-            var searchText = query.SearchText.Trim();
-            filtered = filtered.Where(modelKit => MatchesSearch(modelKit, searchText));
-        }
-
-        if (query.ManufacturerId.HasValue)
-        {
-            filtered = filtered.Where(modelKit => modelKit.ManufacturerId == query.ManufacturerId.Value);
-        }
-
-        if (query.ScaleId.HasValue)
-        {
-            filtered = filtered.Where(modelKit => modelKit.ScaleId == query.ScaleId.Value);
-        }
-
-        if (query.SellerId.HasValue)
-        {
-            filtered = filtered.Where(modelKit => modelKit.SellerId == query.SellerId.Value);
-        }
-
-        if (query.KitKindId.HasValue)
-        {
-            filtered = filtered.Where(modelKit => modelKit.KitKindId == query.KitKindId.Value);
-        }
-
-        if (query.Status.HasValue)
-        {
-            filtered = filtered.Where(modelKit => modelKit.Status == query.Status.Value);
-        }
-
-        if (query.HasExternalUrl.HasValue)
-        {
-            filtered = filtered.Where(modelKit =>
-                !string.IsNullOrWhiteSpace(modelKit.ExternalUrl) == query.HasExternalUrl.Value);
-        }
-
-        return filtered;
-    }
-
     private static IEnumerable<ModelKit> ApplySort(
         IEnumerable<ModelKit> kits,
         ModelKitListQuery query)
@@ -199,17 +146,6 @@ public sealed class ModelKitService(
         return ordered
             .ThenBy(modelKit => modelKit.Name)
             .ThenBy(modelKit => modelKit.Id);
-    }
-
-    private static bool MatchesSearch(ModelKit modelKit, string searchText)
-    {
-        return Contains(modelKit.Name, searchText);
-    }
-
-    private static bool Contains(string? value, string searchText)
-    {
-        return !string.IsNullOrWhiteSpace(value)
-            && value.Contains(searchText, StringComparison.CurrentCultureIgnoreCase);
     }
 
     private async Task<ValidationResult> ValidateAsync(

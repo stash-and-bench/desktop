@@ -1,3 +1,4 @@
+using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Domain.Entities;
 
 namespace ModelKitManager.Application.Persistence;
@@ -5,6 +6,10 @@ namespace ModelKitManager.Application.Persistence;
 public interface IModelKitStore
 {
     Task<IReadOnlyList<ModelKit>> ListAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ModelKit>> ListAsync(
+        ModelKitListQuery query,
+        CancellationToken cancellationToken = default);
 
     Task<ModelKit?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
