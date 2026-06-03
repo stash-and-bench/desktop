@@ -69,6 +69,7 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
 
         BootstrapMigrationHistoryForExistingDatabase(dbContext);
         dbContext.Database.Migrate();
+        NormalizeStoredDateColumns(dbContext);
 
         SeedLookups(dbContext);
 
@@ -134,6 +135,220 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
         }
 
         return migrationIds;
+    }
+
+    private static void NormalizeStoredDateColumns(ModelKitManagerDbContext dbContext)
+    {
+        var connection = dbContext.Database.GetDbConnection();
+
+        if (connection.State != ConnectionState.Open)
+        {
+            connection.Open();
+        }
+
+        NormalizeStoredModelKitDateColumns(connection);
+
+        foreach (var lookupTableName in new[] { "Manufacturers", "Scales", "Sellers", "KitKinds" })
+        {
+            NormalizeStoredRequiredDateTimeOffsetColumn(connection, lookupTableName, "CreatedAt");
+            NormalizeStoredRequiredDateTimeOffsetColumn(connection, lookupTableName, "UpdatedAt");
+        }
+    }
+
+    private static void NormalizeStoredModelKitDateColumns(System.Data.Common.DbConnection connection)
+    {
+        if (!TableExists(connection, "ModelKits"))
+        {
+            return;
+        }
+
+        var modelKitColumns = GetModelKitColumns(connection);
+
+        if (modelKitColumns.Contains("BoughtDate"))
+        {
+            NormalizeStoredBoughtDateColumn(connection);
+        }
+
+        if (modelKitColumns.Contains("ExchangeRateUpdatedAt"))
+        {
+            NormalizeStoredNullableDateTimeOffsetColumn(connection, "ModelKits", "ExchangeRateUpdatedAt");
+        }
+
+        if (modelKitColumns.Contains("CreatedAt"))
+        {
+            NormalizeStoredRequiredDateTimeOffsetColumn(connection, "ModelKits", "CreatedAt");
+        }
+
+        if (modelKitColumns.Contains("UpdatedAt"))
+        {
+            NormalizeStoredRequiredDateTimeOffsetColumn(connection, "ModelKits", "UpdatedAt");
+        }
+    }
+
+    private static void NormalizeStoredBoughtDateColumn(System.Data.Common.DbConnection connection)
+    {
+        var invalidIds = new List<int>();
+
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = """
+                SELECT "Id", "BoughtDate"
+                FROM "ModelKits"
+                WHERE "BoughtDate" IS NOT NULL;
+                """;
+
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var boughtDate = ReadNullableString(reader, 1);
+                if (!ModelKitManagerDbContext.ParseStoredDateOnly(boughtDate).HasValue)
+                {
+                    invalidIds.Add(reader.GetInt32(0));
+                }
+            }
+        }
+
+        foreach (var id in invalidIds)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                UPDATE "ModelKits"
+                SET "BoughtDate" = NULL
+                WHERE "Id" = @id;
+                """;
+
+            var idParameter = command.CreateParameter();
+            idParameter.ParameterName = "@id";
+            idParameter.Value = id;
+            command.Parameters.Add(idParameter);
+
+            command.ExecuteNonQuery();
+        }
+    }
+
+    private static void NormalizeStoredNullableDateTimeOffsetColumn(
+        System.Data.Common.DbConnection connection,
+        string tableName,
+        string columnName)
+    {
+        if (!TableExists(connection, tableName)
+            || !GetTableColumns(connection, tableName).Contains(columnName))
+        {
+            return;
+        }
+
+        var updates = new List<(int Id, string? Value)>();
+
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = $"""
+                SELECT "Id", {QuoteIdentifier(columnName)}
+                FROM {QuoteIdentifier(tableName)}
+                WHERE {QuoteIdentifier(columnName)} IS NOT NULL;
+                """;
+
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var storedValue = ReadNullableString(reader, 1);
+                var parsed = ModelKitManagerDbContext.ParseStoredDateTimeOffset(storedValue);
+                var normalizedValue = parsed.HasValue
+                    ? ModelKitManagerDbContext.FormatStoredDateTimeOffset(parsed.Value)
+                    : null;
+
+                if (!string.Equals(storedValue, normalizedValue, StringComparison.Ordinal))
+                {
+                    updates.Add((reader.GetInt32(0), normalizedValue));
+                }
+            }
+        }
+
+        foreach (var update in updates)
+        {
+            UpdateColumnValue(connection, tableName, columnName, update.Id, update.Value);
+        }
+    }
+
+    private static void NormalizeStoredRequiredDateTimeOffsetColumn(
+        System.Data.Common.DbConnection connection,
+        string tableName,
+        string columnName)
+    {
+        if (!TableExists(connection, tableName)
+            || !GetTableColumns(connection, tableName).Contains(columnName))
+        {
+            return;
+        }
+
+        var fallbackTimestamp = ModelKitManagerDbContext.FormatStoredDateTimeOffset(DateTimeOffset.UtcNow);
+        var updates = new List<(int Id, string Value)>();
+
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = $"""
+                SELECT "Id", {QuoteIdentifier(columnName)}
+                FROM {QuoteIdentifier(tableName)};
+                """;
+
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var storedValue = ReadNullableString(reader, 1);
+                var parsed = ModelKitManagerDbContext.ParseStoredDateTimeOffset(storedValue);
+                var normalizedValue = parsed.HasValue
+                    ? ModelKitManagerDbContext.FormatStoredDateTimeOffset(parsed.Value)
+                    : fallbackTimestamp;
+
+                if (!string.Equals(storedValue, normalizedValue, StringComparison.Ordinal))
+                {
+                    updates.Add((reader.GetInt32(0), normalizedValue));
+                }
+            }
+        }
+
+        foreach (var update in updates)
+        {
+            UpdateColumnValue(connection, tableName, columnName, update.Id, update.Value);
+        }
+    }
+
+    private static void UpdateColumnValue(
+        System.Data.Common.DbConnection connection,
+        string tableName,
+        string columnName,
+        int id,
+        string? value)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            UPDATE {QuoteIdentifier(tableName)}
+            SET {QuoteIdentifier(columnName)} = @value
+            WHERE "Id" = @id;
+            """;
+
+        var valueParameter = command.CreateParameter();
+        valueParameter.ParameterName = "@value";
+        valueParameter.Value = value is null ? DBNull.Value : value;
+        command.Parameters.Add(valueParameter);
+
+        var idParameter = command.CreateParameter();
+        idParameter.ParameterName = "@id";
+        idParameter.Value = id;
+        command.Parameters.Add(idParameter);
+
+        command.ExecuteNonQuery();
+    }
+
+    private static string? ReadNullableString(System.Data.Common.DbDataReader reader, int ordinal)
+    {
+        return reader.IsDBNull(ordinal)
+            ? null
+            : Convert.ToString(reader.GetValue(ordinal), CultureInfo.InvariantCulture);
+    }
+
+    private static string QuoteIdentifier(string identifier)
+    {
+        return $"\"{identifier.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
     }
 
     private static bool HasExpectedApplicationTables(System.Data.Common.DbConnection connection)
@@ -209,13 +424,27 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
 
     private static ISet<string> GetModelKitColumns(System.Data.Common.DbConnection connection)
     {
-        return GetModelKitColumnNullability(connection).Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return GetTableColumns(connection, "ModelKits");
+    }
+
+    private static ISet<string> GetTableColumns(
+        System.Data.Common.DbConnection connection,
+        string tableName)
+    {
+        return GetTableColumnNullability(connection, tableName).Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     private static Dictionary<string, bool> GetModelKitColumnNullability(System.Data.Common.DbConnection connection)
     {
+        return GetTableColumnNullability(connection, "ModelKits");
+    }
+
+    private static Dictionary<string, bool> GetTableColumnNullability(
+        System.Data.Common.DbConnection connection,
+        string tableName)
+    {
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA table_info(\"ModelKits\");";
+        command.CommandText = $"PRAGMA table_info({QuoteIdentifier(tableName)});";
 
         using var reader = command.ExecuteReader();
         var columns = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
