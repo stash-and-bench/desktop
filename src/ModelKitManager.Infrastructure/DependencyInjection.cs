@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ModelKitManager.Application.Backup;
 using ModelKitManager.Application.Persistence;
+using ModelKitManager.Infrastructure.Backup;
 using ModelKitManager.Infrastructure.Persistence;
 
 namespace ModelKitManager.Infrastructure;
@@ -20,6 +22,11 @@ public static class DependencyInjection
             options.UseSqlite(ModelKitManagerDatabase.CreateConnectionString(databaseOptions.DatabasePath));
         });
         services.AddSingleton<ModelKitManagerDatabaseInitializer>();
+        services.AddSingleton<SqliteDatabaseBackupService>();
+        services.AddSingleton<IDatabaseBackupService>(serviceProvider =>
+            serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
+        services.AddSingleton<IDatabaseBackupLocationProvider>(serviceProvider =>
+            serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
         services.AddSingleton<IModelKitStore, EfModelKitStore>();
         services.AddSingleton(typeof(ILookupStore<>), typeof(EfLookupStore<>));
 

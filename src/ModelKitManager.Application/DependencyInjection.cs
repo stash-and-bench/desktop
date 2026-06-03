@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ModelKitManager.Application.Backup;
 using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Export;
 using ModelKitManager.Application.Lookups;
@@ -11,6 +12,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.TryAddSingleton(new DatabaseBackupOptions());
         services.TryAddSingleton(new CurrencyOptions());
         services.TryAddSingleton<IExchangeRateProvider, MockExchangeRateProvider>();
         services.TryAddSingleton<ICurrencyConversionService, CurrencyConversionService>();
