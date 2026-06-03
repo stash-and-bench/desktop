@@ -14,7 +14,15 @@ public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbC
 {
     private static readonly ValueConverter<DateOnly?, string?> NullableDateOnlyToStringConverter = new(
         date => date.HasValue ? date.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null,
-        value => string.IsNullOrWhiteSpace(value) ? null : DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture));
+        value => ParseStoredDateOnly(value));
+
+    private static readonly ValueConverter<DateTimeOffset, string> DateTimeOffsetToStringConverter = new(
+        value => FormatStoredDateTimeOffset(value),
+        value => ParseStoredDateTimeOffset(value) ?? DateTimeOffset.MinValue);
+
+    private static readonly ValueConverter<DateTimeOffset?, string?> NullableDateTimeOffsetToStringConverter = new(
+        value => value.HasValue ? FormatStoredDateTimeOffset(value.Value) : null,
+        value => ParseStoredDateTimeOffset(value));
 
     private static readonly ValueConverter<decimal?, string?> NullableDecimalToStringConverter = new(
         amount => amount.HasValue ? amount.Value.ToString("0.#############################", CultureInfo.InvariantCulture) : null,
@@ -93,6 +101,10 @@ public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbC
                 .HasColumnType("TEXT")
                 .HasMaxLength(3);
 
+            entity.Property(modelKit => modelKit.ExchangeRateUpdatedAt)
+                .HasConversion(NullableDateTimeOffsetToStringConverter)
+                .HasColumnType("TEXT");
+
             entity.Property(modelKit => modelKit.ExternalUrl)
                 .HasMaxLength(2048);
 
@@ -100,9 +112,13 @@ public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbC
                 .HasMaxLength(4000);
 
             entity.Property(modelKit => modelKit.CreatedAt)
+                .HasConversion(DateTimeOffsetToStringConverter)
+                .HasColumnType("TEXT")
                 .IsRequired();
 
             entity.Property(modelKit => modelKit.UpdatedAt)
+                .HasConversion(DateTimeOffsetToStringConverter)
+                .HasColumnType("TEXT")
                 .IsRequired();
 
             entity.HasOne(modelKit => modelKit.Manufacturer)
@@ -143,9 +159,13 @@ public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbC
                 .IsRequired();
 
             entity.Property(lookup => lookup.CreatedAt)
+                .HasConversion(DateTimeOffsetToStringConverter)
+                .HasColumnType("TEXT")
                 .IsRequired();
 
             entity.Property(lookup => lookup.UpdatedAt)
+                .HasConversion(DateTimeOffsetToStringConverter)
+                .HasColumnType("TEXT")
                 .IsRequired();
 
             entity.HasIndex(lookup => lookup.Name)
@@ -159,6 +179,77 @@ public sealed class ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbC
             .HasConversion(NullableDecimalToStringConverter)
             .HasColumnType("TEXT")
             .HasMaxLength(32);
+    }
+
+    internal static DateOnly? ParseStoredDateOnly(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return DateOnly.TryParseExact(
+                value.Trim(),
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var parsed)
+            && parsed != DateOnly.MinValue
+                ? parsed
+                : null;
+    }
+
+    internal static string FormatStoredDateTimeOffset(DateTimeOffset value)
+    {
+        return value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+    }
+
+    internal static DateTimeOffset? ParseStoredDateTimeOffset(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+
+        if (DateTimeOffset.TryParse(
+            trimmed,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AllowWhiteSpaces,
+            out var parsed))
+        {
+            return parsed;
+        }
+
+        return long.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var legacyValue)
+            ? ParseLegacyDateTimeOffset(legacyValue)
+            : null;
+    }
+
+    private static DateTimeOffset? ParseLegacyDateTimeOffset(long value)
+    {
+        try
+        {
+            var ticks = (value >> 11) * 1000;
+            var offsetMinutes = (int)((value << 53) >> 53);
+
+            if (ticks < DateTimeOffset.MinValue.Ticks
+                || ticks > DateTimeOffset.MaxValue.Ticks)
+            {
+                return null;
+            }
+
+            return new DateTimeOffset(ticks, TimeSpan.FromMinutes(offsetMinutes));
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+        catch (OverflowException)
+        {
+            return null;
+        }
     }
 
     private void UpdateTimestamps()
