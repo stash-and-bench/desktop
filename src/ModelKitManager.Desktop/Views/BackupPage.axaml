@@ -3,58 +3,92 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+  <Grid RowDefinitions="Auto,*" RowSpacing="16">
     <StackPanel Spacing="6">
       <TextBlock Text="Database backup" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-      <TextBlock
-          Text="Create a consistent SQLite backup in the configured OneDrive destination."
-          TextWrapping="Wrap"
-          Classes="muted" />
+      <TextBlock Text="Create and restore consistent SQLite backups in the configured destination." TextWrapping="Wrap" Classes="muted" />
     </StackPanel>
 
-    <Border Grid.Row="1" Classes="panel" Padding="18">
-      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
-        <StackPanel Spacing="5">
-          <TextBlock Text="Current database location" Classes="field-label" />
-          <TextBlock
-              Text="{Binding DatabaseLocation}"
-              TextWrapping="Wrap"
-              Foreground="{StaticResource TextBrush}" />
-        </StackPanel>
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Spacing="16">
+        <Border Classes="panel" Padding="18">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Current database location" Classes="field-label" />
+              <TextBlock Text="{Binding DatabaseLocation}" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+            </StackPanel>
 
-        <StackPanel Grid.Row="1" Spacing="5">
-          <TextBlock Text="Backup destination location" Classes="field-label" />
-          <TextBlock
-              Text="{Binding BackupDestinationLocation}"
-              TextWrapping="Wrap"
-              Foreground="{StaticResource TextBrush}" />
-          <TextBlock
-              Text="{Binding BackupDestinationDescription}"
-              TextWrapping="Wrap"
-              Classes="muted" />
-        </StackPanel>
+            <StackPanel Grid.Row="1" Spacing="5">
+              <TextBlock Text="Backup folder location" Classes="field-label" />
+              <TextBlock Text="{Binding BackupDestinationLocation}" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding BackupDestinationDescription}" TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
-          <Button
-              Content="Back up to OneDrive"
-              Classes="primary"
-              Command="{Binding BackUpToOneDriveCommand}" />
-        </StackPanel>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+              <Button Content="Back up to OneDrive" Classes="primary" Command="{Binding BackUpToOneDriveCommand}" />
+            </StackPanel>
 
-        <ProgressBar
-            Grid.Row="3"
-            IsIndeterminate="True"
-            IsVisible="{Binding IsBusy}"
-            Height="4" />
+            <ProgressBar Grid.Row="3" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
 
-        <StackPanel Grid.Row="4" Spacing="5">
-          <TextBlock Text="Last backup result" Classes="field-label" />
-          <TextBlock
-              Text="{Binding LastBackupResultMessage}"
-              TextWrapping="Wrap"
-              Classes="muted" />
-        </StackPanel>
-      </Grid>
-    </Border>
+            <StackPanel Grid.Row="4" Spacing="5">
+              <TextBlock Text="Last backup result" Classes="field-label" />
+              <TextBlock Text="{Binding LastBackupResultMessage}" TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Border Classes="panel" Padding="18">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Restore from backup" Classes="section-title" />
+              <TextBlock Text="Select a backup file and restore it over the active database." TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+              <Button Content="Refresh backups" Command="{Binding RefreshBackupsCommand}" />
+              <Button
+                  Content="Restore selected backup"
+                  Classes="primary"
+                  Command="{Binding RestoreSelectedBackupCommand}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Spacing="5">
+              <TextBlock Text="Available backup files" Classes="field-label" />
+              <TextBlock Text="{Binding AvailableBackupsMessage}" TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
+
+            <DataGrid
+                Grid.Row="3"
+                ItemsSource="{Binding AvailableBackups}"
+                SelectedItem="{Binding SelectedBackup}"
+                AutoGenerateColumns="False"
+                CanUserSortColumns="True"
+                GridLinesVisibility="Horizontal"
+                IsReadOnly="True"
+                SelectionMode="Single"
+                Height="220">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Backup file name" Binding="{Binding FileName}" Width="*" />
+                <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedAtText}" Width="160" />
+                <DataGridTextColumn Header="Created" Binding="{Binding CreatedAtText}" Width="160" />
+                <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="100" />
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <StackPanel Grid.Row="4" Spacing="5">
+              <TextBlock Text="Selected backup file" Classes="field-label" />
+              <TextBlock Text="{Binding SelectedBackupFilePath}" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+            </StackPanel>
+
+            <ProgressBar Grid.Row="5" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
+
+            <StackPanel Grid.Row="6" Spacing="5">
+              <TextBlock Text="Last restore result" Classes="field-label" />
+              <TextBlock Text="{Binding LastRestoreResultMessage}" TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
   </Grid>
 </UserControl>

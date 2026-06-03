@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ModelKitManager.Application;
 using ModelKitManager.Desktop.Configuration;
 using ModelKitManager.Desktop.Services;
@@ -15,6 +16,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(DesktopBackupConfiguration.Load());
         services.AddSingleton(DesktopCurrencyConfiguration.Load());
+        services.AddLogging();
         services.AddApplication();
         services.AddInfrastructure(ModelKitManagerDatabase.GetDefaultDatabasePath());
 

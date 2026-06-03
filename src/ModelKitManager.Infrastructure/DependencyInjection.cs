@@ -27,6 +27,7 @@ public static class DependencyInjection
             serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
         services.AddSingleton<IDatabaseBackupLocationProvider>(serviceProvider =>
             serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
+        services.AddSingleton<IDatabaseRestoreService, SqliteDatabaseRestoreService>();
         services.AddSingleton<IModelKitStore, EfModelKitStore>();
         services.AddSingleton(typeof(ILookupStore<>), typeof(EfLookupStore<>));
 

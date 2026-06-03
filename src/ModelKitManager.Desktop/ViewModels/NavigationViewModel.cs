@@ -104,6 +104,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
             case LookupsViewModel lookups:
                 _ = lookups.InitializeAsync();
                 break;
+            case BackupViewModel backup:
+                _ = backup.InitializeAsync();
+                break;
             case KitEditViewModel when _keepEditorStateOnNextSelection:
                 _keepEditorStateOnNextSelection = false;
                 break;
