@@ -26,7 +26,7 @@ internal sealed class ModelKitExportRowProvider(IModelKitStore modelKits) : IMod
                 OriginalCostCurrency = modelKit.OriginalCostCurrency?.Value,
                 CostUsd = modelKit.CostUsd,
                 CostEur = modelKit.CostEur,
-                CostUah = modelKit.CostLocal,
+                CostLocal = modelKit.CostLocal,
                 ExchangeRateUpdatedAt = modelKit.ExchangeRateUpdatedAt,
                 ExternalUrl = modelKit.ExternalUrl,
                 Notes = modelKit.Notes

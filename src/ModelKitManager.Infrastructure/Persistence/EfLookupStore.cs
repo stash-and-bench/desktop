@@ -45,12 +45,12 @@ public sealed class EfLookupStore<TLookup>(IDbContextFactory<ModelKitManagerDbCo
 
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        var normalizedName = name.Trim().ToUpperInvariant();
+        var trimmedName = name.Trim();
 
         return await dbContext.Set<TLookup>()
             .AsNoTracking()
             .AnyAsync(
-                lookup => lookup.Name.ToUpper() == normalizedName
+                lookup => EF.Functions.Collate(lookup.Name, "NOCASE") == trimmedName
                     && (!excludingId.HasValue || lookup.Id != excludingId.Value),
                 cancellationToken);
     }

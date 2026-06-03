@@ -26,7 +26,7 @@ public sealed class ModelKitExportRow
 
     public decimal? CostEur { get; set; }
 
-    public decimal? CostUah { get; set; }
+    public decimal? CostLocal { get; set; }
 
     public DateTimeOffset? ExchangeRateUpdatedAt { get; set; }
 

@@ -25,7 +25,7 @@
             </StackPanel>
 
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
-              <Button Content="Back up to OneDrive" Classes="primary" Command="{Binding BackUpToOneDriveCommand}" />
+              <Button Content="{Binding BackupButtonText}" Classes="primary" Command="{Binding BackUpToOneDriveCommand}" />
             </StackPanel>
 
             <ProgressBar Grid.Row="3" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />

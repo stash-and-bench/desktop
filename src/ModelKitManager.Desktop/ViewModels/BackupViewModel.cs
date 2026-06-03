@@ -41,6 +41,9 @@ public sealed partial class BackupViewModel : PageViewModelBase
     [ObservableProperty]
     private bool isBusy;
 
+    [ObservableProperty]
+    private string backupButtonText = "Back up database";
+
     public BackupViewModel(
         IDatabaseBackupService backupService,
         IDatabaseBackupLocationProvider locationProvider,
@@ -86,6 +89,11 @@ public sealed partial class BackupViewModel : PageViewModelBase
         {
             LastBackupResultMessage = "Backup canceled";
         }
+        catch (Exception ex)
+        {
+            LastBackupResultMessage = $"Backup failed: {ex.Message}";
+            await _dialogService.ShowErrorAsync("Backup failed", LastBackupResultMessage);
+        }
         finally
         {
             IsBusy = false;
@@ -105,6 +113,11 @@ public sealed partial class BackupViewModel : PageViewModelBase
         catch (OperationCanceledException)
         {
             AvailableBackupsMessage = "Backup refresh canceled";
+        }
+        catch (Exception ex)
+        {
+            AvailableBackupsMessage = $"Could not load backups: {ex.Message}";
+            await _dialogService.ShowErrorAsync("Could not load backups", AvailableBackupsMessage);
         }
         finally
         {
@@ -185,6 +198,9 @@ public sealed partial class BackupViewModel : PageViewModelBase
             ? "Backup destination unavailable"
             : locations.BackupDestinationPath;
         BackupDestinationDescription = locations.BackupDestinationDescription;
+        BackupButtonText = locations.BackupDestinationDescription.Contains("OneDrive", StringComparison.OrdinalIgnoreCase)
+            ? "Back up to OneDrive"
+            : "Back up database";
     }
 
     private async Task LoadAvailableBackupsAsync(CancellationToken cancellationToken)

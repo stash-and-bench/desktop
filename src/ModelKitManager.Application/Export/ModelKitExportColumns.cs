@@ -14,28 +14,33 @@ internal static class ModelKitExportColumns
     public const int OriginalCostCurrency = 10;
     public const int CostUsd = 11;
     public const int CostEur = 12;
-    public const int CostUah = 13;
+    public const int CostLocal = 13;
     public const int ExchangeRateUpdatedAt = 14;
     public const int ExternalUrl = 15;
     public const int Notes = 16;
 
-    public static readonly string[] Headers =
-    [
-        "Name",
-        "Manufacturer",
-        "Manufacturer Code",
-        "Scale",
-        "Kit Type / Kind",
-        "Status",
-        "Bought Date",
-        "Seller",
-        "Original Cost Amount",
-        "Original Cost Currency",
-        "Cost USD",
-        "Cost EUR",
-        "Cost UAH",
-        "Exchange Rate Updated At",
-        "External Link",
-        "Notes"
-    ];
+    public static string[] CreateHeaders(string localCurrencyCode)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(localCurrencyCode);
+
+        return
+        [
+            "Name",
+            "Manufacturer",
+            "Manufacturer Code",
+            "Scale",
+            "Kit Type / Kind",
+            "Status",
+            "Bought Date",
+            "Seller",
+            "Original Cost Amount",
+            "Original Cost Currency",
+            "Cost USD",
+            "Cost EUR",
+            $"Cost {localCurrencyCode}",
+            "Exchange Rate Updated At",
+            "External Link",
+            "Notes"
+        ];
+    }
 }

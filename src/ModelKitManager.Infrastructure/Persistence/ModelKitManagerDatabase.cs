@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace ModelKitManager.Infrastructure.Persistence;
 
 public static class ModelKitManagerDatabase
@@ -21,7 +23,8 @@ public static class ModelKitManagerDatabase
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
-        var directoryPath = Path.GetDirectoryName(databasePath);
+        var resolvedDatabasePath = Path.GetFullPath(Environment.ExpandEnvironmentVariables(databasePath.Trim()));
+        var directoryPath = Path.GetDirectoryName(resolvedDatabasePath);
 
         if (string.IsNullOrWhiteSpace(directoryPath))
         {
@@ -30,13 +33,18 @@ public static class ModelKitManagerDatabase
 
         Directory.CreateDirectory(directoryPath);
 
-        return databasePath;
+        return resolvedDatabasePath;
     }
 
     public static string CreateConnectionString(string databasePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
 
-        return $"Data Source={databasePath}";
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath
+        };
+
+        return connectionString.ToString();
     }
 }
