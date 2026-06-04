@@ -21,6 +21,8 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     private CancellationTokenSource? _refreshDebounce;
     private bool _isInitialized;
     private bool _suppressRefresh;
+    private bool _suppressSelectedKitDetailsLoad;
+    private int _detailsLoadVersion;
 
     [ObservableProperty]
     private bool includeTrashed;
@@ -54,6 +56,9 @@ public sealed partial class KitsListViewModel : PageViewModelBase
 
     [ObservableProperty]
     private bool sortDescending;
+
+    [ObservableProperty]
+    private KitListItemViewModel? selectedKit;
 
     [ObservableProperty]
     private KitDetailsSummaryViewModel? selectedKitDetails;
@@ -178,6 +183,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
             return;
         }
 
+        await LoadLookupsAsync(cancellationToken);
         await RefreshCoreAsync(cancellationToken);
     }
 
@@ -207,12 +213,43 @@ public sealed partial class KitsListViewModel : PageViewModelBase
             return;
         }
 
+        await SelectAndLoadKitDetailsAsync(kit, cancellationToken);
+    }
+
+    private async Task SelectAndLoadKitDetailsAsync(KitListItemViewModel kit, CancellationToken cancellationToken)
+    {
+        if (!ReferenceEquals(SelectedKit, kit))
+        {
+            _suppressSelectedKitDetailsLoad = true;
+
+            try
+            {
+                SelectedKit = kit;
+            }
+            finally
+            {
+                _suppressSelectedKitDetailsLoad = false;
+            }
+        }
+
+        await LoadKitDetailsAsync(kit, cancellationToken);
+    }
+
+    private async Task LoadKitDetailsAsync(KitListItemViewModel kit, CancellationToken cancellationToken)
+    {
+        var detailsLoadVersion = ++_detailsLoadVersion;
+
         IsBusy = true;
         StatusText = $"Loading {kit.Name}";
 
         try
         {
             var details = await _modelKitService.GetDetailsAsync(kit.Id, cancellationToken);
+            if (detailsLoadVersion != _detailsLoadVersion || SelectedKit?.Id != kit.Id)
+            {
+                return;
+            }
+
             if (details is null)
             {
                 StatusText = "Kit was not found";
@@ -225,12 +262,20 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (detailsLoadVersion != _detailsLoadVersion)
+            {
+                return;
+            }
+
             StatusText = "Failed to load kit details";
             await _dialogs.ShowErrorAsync("Failed to load kit", ex.Message);
         }
         finally
         {
-            IsBusy = false;
+            if (detailsLoadVersion == _detailsLoadVersion)
+            {
+                IsBusy = false;
+            }
         }
     }
 
@@ -469,6 +514,25 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     partial void OnSortDescendingChanged(bool value)
     {
         RequestRefresh();
+    }
+
+    partial void OnSelectedKitChanged(KitListItemViewModel? value)
+    {
+        if (_suppressSelectedKitDetailsLoad)
+        {
+            return;
+        }
+
+        if (value is null)
+        {
+            _detailsLoadVersion++;
+            SelectedKitDetails = null;
+            StatusText = "Ready";
+            IsBusy = false;
+            return;
+        }
+
+        _ = LoadKitDetailsAsync(value, CancellationToken.None);
     }
 
     partial void OnSelectedKitDetailsChanged(KitDetailsSummaryViewModel? value)
