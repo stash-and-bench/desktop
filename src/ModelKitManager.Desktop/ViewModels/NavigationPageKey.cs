@@ -5,6 +5,7 @@ public enum NavigationPageKey
     Kits = 0,
     AddKit = 1,
     Lookups = 2,
-    Export = 3,
-    Backup = 4
+    Import = 3,
+    Export = 4,
+    Backup = 5
 }

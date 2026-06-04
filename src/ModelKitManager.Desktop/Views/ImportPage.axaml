@@ -1,0 +1,118 @@
+<UserControl
+    x:Class="ModelKitManager.Desktop.Views.ImportPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="16">
+    <StackPanel Spacing="6">
+      <TextBlock Text="Scalemates import" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+      <TextBlock
+          Text="Import a CSV exported from Scalemates My stash. Existing Scalemates links are skipped while multiple owned copies are preserved."
+          TextWrapping="Wrap"
+          Classes="muted" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Spacing="16">
+        <Border Classes="panel" Padding="18">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Select export file" Classes="section-title" />
+              <TextBlock
+                  Text="Use the CSV export from Scalemates My stash. Missing manufacturers, scales, kit kinds, and sellers are created automatically."
+                  TextWrapping="Wrap"
+                  Classes="muted" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+              <Button Content="Select Scalemates CSV" Command="{Binding SelectFileCommand}" />
+              <Button Content="Import selected file" Classes="primary" Command="{Binding ImportCommand}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Spacing="5">
+              <TextBlock Text="Selected file" Classes="field-label" />
+              <TextBlock Text="{Binding SelectedFileName}" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding SelectedFileLocation}" TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Spacing="5" Width="280" HorizontalAlignment="Left">
+              <TextBlock Text="Status for imported kits" Classes="field-label" />
+              <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding DisplayName}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <ProgressBar Grid.Row="4" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
+
+            <TextBlock Grid.Row="5" Text="{Binding StatusText}" TextWrapping="Wrap" Classes="muted" />
+          </Grid>
+        </Border>
+
+        <Border Classes="panel" Padding="18">
+          <StackPanel Spacing="12">
+            <TextBlock Text="Field mapping" Classes="section-title" />
+            <TextBlock
+                Text="Title to Name; Brand to Manufacturer; Number to Manufacturer Code; Scale to Scale; Type to Kit Kind; Price to original and matching currency cost; Bought on to Bought Date; Bought at to Seller; Link to External Link."
+                TextWrapping="Wrap"
+                Classes="muted" />
+            <TextBlock
+                Text="Topic and storage-location fields are preserved in Notes. A Scalemates scale value of No is imported as an empty scale."
+                TextWrapping="Wrap"
+                Classes="muted" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel" Padding="18">
+          <StackPanel Spacing="14">
+            <TextBlock Text="Last import result" Classes="section-title" />
+            <TextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" Classes="muted" />
+
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+              <Border Classes="metric">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding TotalRows}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Text="Rows read" Classes="muted" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="1" Classes="metric">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding ImportedRows}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Text="Imported" Classes="muted" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="2" Classes="metric">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding SkippedExistingRows}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Text="Already imported" Classes="muted" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="3" Classes="metric">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding InvalidRows}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Text="Invalid" Classes="muted" />
+                </StackPanel>
+              </Border>
+            </Grid>
+
+            <DataGrid
+                ItemsSource="{Binding Errors}"
+                IsVisible="{Binding HasErrors}"
+                AutoGenerateColumns="False"
+                GridLinesVisibility="Horizontal"
+                IsReadOnly="True"
+                Height="180">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="CSV row" Binding="{Binding RowNumber}" Width="90" />
+                <DataGridTextColumn Header="Reason" Binding="{Binding Message}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

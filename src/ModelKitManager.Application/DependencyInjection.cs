@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelKitManager.Application.Backup;
 using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Export;
+using ModelKitManager.Application.Import;
 using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
 
@@ -22,6 +23,7 @@ public static class DependencyInjection
         services.AddSingleton<IModelKitExportRowProvider, ModelKitExportRowProvider>();
         services.AddSingleton<IModelKitExcelExporter, ModelKitExcelExporter>();
         services.AddSingleton<IModelKitCsvExporter, ModelKitCsvExporter>();
+        services.AddSingleton<IScalematesCsvImporter, ScalematesCsvImporter>();
 
         return services;
     }

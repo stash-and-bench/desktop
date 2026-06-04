@@ -23,11 +23,13 @@ public static class DependencyInjection
         services.AddSingleton<IUserDialogService, UserDialogService>();
         services.AddSingleton<IExternalLinkService, ExternalLinkService>();
         services.AddSingleton<IExportFileSaveService, ExportFileSaveService>();
+        services.AddSingleton<IImportFileOpenService, ImportFileOpenService>();
 
         services.AddSingleton<KitsListViewModel>();
         services.AddSingleton<KitEditViewModel>();
         services.AddSingleton<KitDetailsViewModel>();
         services.AddSingleton<LookupsViewModel>();
+        services.AddSingleton<ImportViewModel>();
         services.AddSingleton<ExportViewModel>();
         services.AddSingleton<BackupViewModel>();
         services.AddSingleton<NavigationViewModel>();

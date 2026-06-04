@@ -22,6 +22,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         KitsListViewModel kits,
         KitEditViewModel addKit,
         LookupsViewModel lookups,
+        ImportViewModel import,
         ExportViewModel export,
         BackupViewModel backup,
         IUserDialogService dialogs)
@@ -34,12 +35,14 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _kits.EditKitRequested += OnEditKitRequested;
         _addKit.Saved += OnKitSaved;
         _addKit.CancelRequested += OnEditCanceled;
+        import.ImportCompleted += OnImportCompleted;
 
         Items = new ObservableCollection<NavigationItemViewModel>
         {
             new("Kits", NavigationPageKey.Kits, kits),
             new("Add Kit", NavigationPageKey.AddKit, addKit),
             new("Lookups", NavigationPageKey.Lookups, lookups),
+            new("Import", NavigationPageKey.Import, import),
             new("Export", NavigationPageKey.Export, export),
             new("Backup", NavigationPageKey.Backup, backup)
         };
@@ -73,6 +76,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void NavigateToExport()
     {
         NavigateTo(NavigationPageKey.Export);
+    }
+
+    [RelayCommand]
+    private void NavigateToImport()
+    {
+        NavigateTo(NavigationPageKey.Import);
     }
 
     [RelayCommand]
@@ -165,6 +174,18 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void OnEditCanceled(object? sender, EventArgs e)
     {
         NavigateTo(NavigationPageKey.Kits);
+    }
+
+    private async void OnImportCompleted(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _kits.ReloadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not reload kits after import", ex);
+        }
     }
 
     private void RunNavigationTask(Func<Task> action, string title)

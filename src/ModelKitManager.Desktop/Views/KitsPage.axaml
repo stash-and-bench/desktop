@@ -140,6 +140,7 @@
             <DataGrid
                 x:Name="KitsGrid"
                 ItemsSource="{Binding Kits}"
+                SelectedItem="{Binding SelectedKit}"
                 AutoGenerateColumns="False"
                 IsReadOnly="True"
                 GridLinesVisibility="Horizontal"
@@ -147,6 +148,7 @@
                 BorderThickness="0"
                 Margin="1,0,1,1"
                 IsVisible="{Binding HasKits}"
+                DoubleTapped="KitsGrid_OnDoubleTapped"
                 ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="220" />
@@ -173,25 +175,31 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Actions" Width="190">
+                <DataGridTemplateColumn Header="Actions" Width="116">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                      <StackPanel Orientation="Horizontal" Spacing="5">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
                         <Button
-                            Content="View"
-                            Classes="compact"
+                            Classes="compact icon"
+                            ToolTip.Tip="View details"
                             Command="{Binding DataContext.ViewDetailsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                            CommandParameter="{Binding}" />
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="M2,12 C4.5,7 7.5,5.5 12,5.5 C16.5,5.5 19.5,7 22,12 C19.5,17 16.5,18.5 12,18.5 C7.5,18.5 4.5,17 2,12 Z M12,15.5 A3.5,3.5 0 1 0 12,8.5 A3.5,3.5 0 0 0 12,15.5 Z" />
+                        </Button>
                         <Button
-                            Content="Edit"
-                            Classes="compact"
+                            Classes="compact icon"
+                            ToolTip.Tip="Edit kit"
                             Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                            CommandParameter="{Binding}" />
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="M4,17.25 V21 H7.75 L18.81,9.94 L15.06,6.19 L4,17.25 Z M20.71,8.04 C21.1,7.65 21.1,7.02 20.71,6.63 L18.37,4.29 C17.98,3.9 17.35,3.9 16.96,4.29 L15.83,5.42 L19.58,9.17 L20.71,8.04 Z" />
+                        </Button>
                         <Button
-                            Content="Trash"
-                            Classes="compact danger"
+                            Classes="compact icon danger"
+                            ToolTip.Tip="Move to trash"
                             Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                            CommandParameter="{Binding}" />
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 V19 Z M8,4 L9,3 H15 L16,4 H20 V6 H4 V4 H8 Z M9,9 V18 H11 V9 H9 Z M13,9 V18 H15 V9 H13 Z" />
+                        </Button>
                       </StackPanel>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
@@ -274,7 +282,7 @@
 
           <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding HasNoSelectedKitDetails}">
             <TextBlock Text="Select a kit" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" />
-            <TextBlock Text="Use View on a row to show details here." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+            <TextBlock Text="Select a row to show details here." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
           </StackPanel>
         </Grid>
       </Border>
