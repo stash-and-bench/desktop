@@ -1,7 +1,8 @@
 <UserControl
     x:Class="ModelKitManager.Desktop.Views.ImportPage"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
     <StackPanel Spacing="6">
@@ -37,13 +38,13 @@
 
             <StackPanel Grid.Row="3" Spacing="5" Width="280" HorizontalAlignment="Left">
               <TextBlock Text="Status for imported kits" Classes="field-label" />
-              <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch">
-                <ComboBox.ItemTemplate>
+              <controls:WheelComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch">
+                <controls:WheelComboBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock Text="{Binding DisplayName}" />
                   </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
+                </controls:WheelComboBox.ItemTemplate>
+              </controls:WheelComboBox>
             </StackPanel>
 
             <ProgressBar Grid.Row="4" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />

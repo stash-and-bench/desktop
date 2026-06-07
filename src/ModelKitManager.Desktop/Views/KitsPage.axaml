@@ -1,7 +1,8 @@
 <UserControl
     x:Class="ModelKitManager.Desktop.Views.KitsPage"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -26,81 +27,81 @@
 
           <StackPanel Grid.Column="1" Spacing="5">
             <TextBlock Text="Manufacturer" Classes="field-label" />
-            <ComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
+            <controls:WheelComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding Name}" />
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
           </StackPanel>
 
           <StackPanel Grid.Column="2" Spacing="5">
             <TextBlock Text="Status" Classes="field-label" />
-            <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatusFilter}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
+            <controls:WheelComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatusFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding DisplayName}" />
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
           </StackPanel>
 
           <StackPanel Grid.Column="3" Spacing="5">
             <TextBlock Text="Scale" Classes="field-label" />
-            <ComboBox ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScaleFilter}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
+            <controls:WheelComboBox ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScaleFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding Name}" />
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
           </StackPanel>
 
           <StackPanel Grid.Column="4" Spacing="5">
             <TextBlock Text="Kit Type / Kind" Classes="field-label" />
-            <ComboBox ItemsSource="{Binding KitKinds}" SelectedItem="{Binding SelectedKitKindFilter}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
+            <controls:WheelComboBox ItemsSource="{Binding KitKinds}" SelectedItem="{Binding SelectedKitKindFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding Name}" />
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
           </StackPanel>
         </Grid>
 
         <Grid Grid.Row="1" ColumnDefinitions="*,*,*,Auto,Auto,Auto" ColumnSpacing="10">
           <StackPanel Spacing="5">
             <TextBlock Text="Seller" Classes="field-label" />
-            <ComboBox ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSellerFilter}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
+            <controls:WheelComboBox ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSellerFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding Name}" />
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
           </StackPanel>
 
           <StackPanel Grid.Column="1" Spacing="5">
             <TextBlock Text="External Link" Classes="field-label" />
-            <ComboBox ItemsSource="{Binding ExternalLinkFilters}" SelectedItem="{Binding SelectedExternalLinkFilter}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
+            <controls:WheelComboBox ItemsSource="{Binding ExternalLinkFilters}" SelectedItem="{Binding SelectedExternalLinkFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding DisplayName}" />
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
           </StackPanel>
 
           <StackPanel Grid.Column="2" Spacing="5">
             <TextBlock Text="Sort By" Classes="field-label" />
-            <ComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
+            <controls:WheelComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding DisplayName}" />
                 </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
           </StackPanel>
 
           <CheckBox Grid.Column="3" Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Bottom" Margin="0,0,0,6" />

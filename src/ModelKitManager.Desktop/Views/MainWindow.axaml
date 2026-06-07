@@ -35,22 +35,26 @@
 
             <Border Height="1" Margin="10,4" Background="{StaticResource NavigationMutedBrush}" Opacity="0.35" />
 
-            <Expander IsExpanded="True" Classes="navigation-folder">
-              <Expander.Header>
-                <TextBlock Text="Tools" Classes="navigation-group" />
-              </Expander.Header>
+            <StackPanel Classes="navigation-folder">
+              <Border Classes="navigation-folder-header">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <PathIcon Data="M3,6 H9 L11,8 H21 V19 H3 V6 Z" />
+                  <TextBlock Grid.Column="1" Text="Tools" Classes="navigation-group" />
+                </Grid>
+              </Border>
+
               <ListBox
                   Classes="navigation"
                   ItemsSource="{Binding Navigation.ToolItems}"
                   SelectedItem="{Binding Navigation.SelectedToolItem}"
-                  Margin="0,4,0,0">
+                  Margin="12,2,0,0">
                 <ListBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock Text="{Binding Label}" FontSize="14" Foreground="{StaticResource NavigationForegroundBrush}" />
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-            </Expander>
+            </StackPanel>
           </StackPanel>
         </ScrollViewer>
       </Grid>
