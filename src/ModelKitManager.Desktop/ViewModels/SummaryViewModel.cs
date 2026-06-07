@@ -23,8 +23,8 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private int completedCount;
     private int kitsWithRecordedCost;
     private int kitsMissingCost;
-    private string totalUsdText = FormatCurrency(0m, "USD");
-    private string totalEurText = FormatCurrency(0m, "EUR");
+    private string totalUsdText = FormatAmount(0m);
+    private string totalEurText = FormatAmount(0m);
     private string totalLocalText;
     private string refreshedAtText = "Not loaded";
 
@@ -45,7 +45,7 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         _currencyOptions = currencyOptions;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
 
-        totalLocalText = FormatCurrency(0m, _currencyOptions.LocalCurrency);
+        totalLocalText = FormatAmount(0m);
     }
 
     public ObservableCollection<SummaryBreakdownItemViewModel> StatusBreakdown { get; } = new();
@@ -187,9 +187,9 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         KitsWithRecordedCost = kits.Count(HasRecordedCost);
         KitsMissingCost = kits.Count - KitsWithRecordedCost;
 
-        TotalUsdText = FormatCurrency(kits.Sum(kit => kit.CostUsd ?? 0m), "USD");
-        TotalEurText = FormatCurrency(kits.Sum(kit => kit.CostEur ?? 0m), "EUR");
-        TotalLocalText = FormatCurrency(kits.Sum(kit => kit.CostLocal ?? 0m), _currencyOptions.LocalCurrency);
+        TotalUsdText = FormatAmount(kits.Sum(kit => kit.CostUsd ?? 0m));
+        TotalEurText = FormatAmount(kits.Sum(kit => kit.CostEur ?? 0m));
+        TotalLocalText = FormatAmount(kits.Sum(kit => kit.CostLocal ?? 0m));
 
         Replace(
             StatusBreakdown,
@@ -253,9 +253,9 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         }
     }
 
-    private static string FormatCurrency(decimal amount, string currencyCode)
+    private static string FormatAmount(decimal amount)
     {
-        return $"{amount.ToString("N2", CultureInfo.CurrentCulture)} {currencyCode}";
+        return amount.ToString("N2", CultureInfo.CurrentCulture);
     }
 
     private void NotifyAvailabilityChanged()
@@ -300,7 +300,7 @@ public sealed class OriginalCostTotalViewModel
     public OriginalCostTotalViewModel(string currencyCode, decimal amount, int kitCount)
     {
         CurrencyCode = currencyCode;
-        AmountText = $"{amount.ToString("N2", CultureInfo.CurrentCulture)} {currencyCode}";
+        AmountText = amount.ToString("N2", CultureInfo.CurrentCulture);
         KitCountText = kitCount == 1
             ? "1 kit"
             : $"{kitCount.ToString("N0", CultureInfo.CurrentCulture)} kits";
