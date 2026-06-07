@@ -38,6 +38,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public IRelayCommand NavigateToBackupCommand => Navigation.NavigateToBackupCommand;
 
+    public IRelayCommand NavigateToSettingsCommand => Navigation.NavigateToSettingsCommand;
+
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(NavigationViewModel.CurrentPage))

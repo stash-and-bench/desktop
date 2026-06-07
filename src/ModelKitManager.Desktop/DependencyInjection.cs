@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddSingleton<IExternalLinkService, ExternalLinkService>();
         services.AddSingleton<IExportFileSaveService, ExportFileSaveService>();
         services.AddSingleton<IImportFileOpenService, ImportFileOpenService>();
+        services.AddSingleton<IApplicationThemeService, ApplicationThemeService>();
 
         services.AddSingleton<KitsListViewModel>();
         services.AddSingleton<SummaryViewModel>();
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddSingleton<ImportViewModel>();
         services.AddSingleton<ExportViewModel>();
         services.AddSingleton<BackupViewModel>();
+        services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<NavigationViewModel>();
         services.AddSingleton<MainWindowViewModel>();
 

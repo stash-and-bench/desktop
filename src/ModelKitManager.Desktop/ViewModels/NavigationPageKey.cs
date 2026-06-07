@@ -8,5 +8,6 @@ public enum NavigationPageKey
     Lookups = 3,
     Import = 4,
     Export = 5,
-    Backup = 6
+    Backup = 6,
+    Settings = 7
 }
