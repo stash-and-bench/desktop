@@ -47,7 +47,7 @@
       </Grid>
 
       <Border Grid.Row="2" Classes="panel" Padding="16">
-        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+        <Grid RowDefinitions="Auto,Auto" RowSpacing="12">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
               <TextBlock Text="Cost summary" Classes="section-title" />
@@ -57,42 +57,73 @@
             <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="muted" VerticalAlignment="Center" />
           </Grid>
 
-          <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+          <Grid Grid.Row="1" ColumnDefinitions="2*,*" ColumnSpacing="12">
             <Border Classes="metric">
-              <StackPanel>
-                <TextBlock Text="Total USD" Classes="muted" />
-                <TextBlock Text="{Binding TotalUsdText}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-              </StackPanel>
+              <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <TextBlock Text="Total USD" Classes="muted" VerticalAlignment="Center" />
+                  <TextBlock
+                      Grid.Column="1"
+                      Text="{Binding TotalUsdText}"
+                      MinWidth="150"
+                      FontSize="20"
+                      FontWeight="SemiBold"
+                      Foreground="{StaticResource TextBrush}"
+                      TextAlignment="Right" />
+                </Grid>
+
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <TextBlock Text="Total EUR" Classes="muted" VerticalAlignment="Center" />
+                  <TextBlock
+                      Grid.Column="1"
+                      Text="{Binding TotalEurText}"
+                      MinWidth="150"
+                      FontSize="20"
+                      FontWeight="SemiBold"
+                      Foreground="{StaticResource TextBrush}"
+                      TextAlignment="Right" />
+                </Grid>
+
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <TextBlock Text="{Binding LocalCurrencyLabel, StringFormat='Total {0}'}" Classes="muted" VerticalAlignment="Center" />
+                  <TextBlock
+                      Grid.Column="1"
+                      Text="{Binding TotalLocalText}"
+                      MinWidth="150"
+                      FontSize="20"
+                      FontWeight="SemiBold"
+                      Foreground="{StaticResource TextBrush}"
+                      TextAlignment="Right" />
+                </Grid>
+              </Grid>
             </Border>
 
             <Border Grid.Column="1" Classes="metric">
-              <StackPanel>
-                <TextBlock Text="Total EUR" Classes="muted" />
-                <TextBlock Text="{Binding TotalEurText}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-              </StackPanel>
-            </Border>
+              <Grid RowDefinitions="Auto,Auto" RowSpacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <TextBlock Text="Kits with cost" Classes="muted" VerticalAlignment="Center" />
+                  <TextBlock
+                      Grid.Column="1"
+                      Text="{Binding KitsWithRecordedCost}"
+                      MinWidth="48"
+                      FontSize="20"
+                      FontWeight="SemiBold"
+                      Foreground="{StaticResource TextBrush}"
+                      TextAlignment="Right" />
+                </Grid>
 
-            <Border Grid.Column="2" Classes="metric">
-              <StackPanel>
-                <TextBlock Text="{Binding LocalCurrencyLabel, StringFormat='Total {0}'}" Classes="muted" />
-                <TextBlock Text="{Binding TotalLocalText}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-              </StackPanel>
-            </Border>
-          </Grid>
-
-          <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="12">
-            <Border Classes="metric">
-              <StackPanel>
-                <TextBlock Text="Kits with cost" Classes="muted" />
-                <TextBlock Text="{Binding KitsWithRecordedCost}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-              </StackPanel>
-            </Border>
-
-            <Border Grid.Column="1" Classes="metric">
-              <StackPanel>
-                <TextBlock Text="Missing cost" Classes="muted" />
-                <TextBlock Text="{Binding KitsMissingCost}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-              </StackPanel>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <TextBlock Text="Missing cost" Classes="muted" VerticalAlignment="Center" />
+                  <TextBlock
+                      Grid.Column="1"
+                      Text="{Binding KitsMissingCost}"
+                      MinWidth="48"
+                      FontSize="20"
+                      FontWeight="SemiBold"
+                      Foreground="{StaticResource TextBrush}"
+                      TextAlignment="Right" />
+                </Grid>
+              </Grid>
             </Border>
           </Grid>
         </Grid>
@@ -163,10 +194,21 @@
           <ItemsControl ItemsSource="{Binding OriginalCostTotals}" IsVisible="{Binding HasOriginalCostTotals}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,8">
                   <TextBlock Text="{Binding CurrencyCode}" Foreground="{StaticResource TextBrush}" />
-                  <TextBlock Grid.Column="1" Text="{Binding AmountText}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-                  <TextBlock Grid.Column="2" Text="{Binding KitCountText}" Classes="muted" />
+                  <TextBlock
+                      Grid.Column="1"
+                      Text="{Binding AmountText}"
+                      MinWidth="150"
+                      FontWeight="SemiBold"
+                      Foreground="{StaticResource TextBrush}"
+                      TextAlignment="Right" />
+                  <TextBlock
+                      Grid.Column="2"
+                      Text="{Binding KitCountText}"
+                      MinWidth="70"
+                      Classes="muted"
+                      TextAlignment="Right" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
