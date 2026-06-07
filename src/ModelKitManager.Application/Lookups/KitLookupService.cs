@@ -43,6 +43,8 @@ public sealed class KitLookupService(
     public IReadOnlyList<KitStatusLookupItemDto> ListKitStatuses()
     {
         return Enum.GetValues<KitStatus>()
+            .OrderBy(status => status == KitStatus.Owned ? 0 : 1)
+            .ThenBy(status => status)
             .Select(status => new KitStatusLookupItemDto(status, status.ToDisplayName()))
             .ToArray();
     }

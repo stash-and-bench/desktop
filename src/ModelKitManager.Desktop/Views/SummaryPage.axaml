@@ -26,7 +26,7 @@
 
         <Border Grid.Column="1" Classes="metric">
           <StackPanel>
-            <TextBlock Text="Owned status" Classes="muted" />
+            <TextBlock Text="Stash status" Classes="muted" />
             <TextBlock Text="{Binding OwnedCount}" FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
           </StackPanel>
         </Border>
