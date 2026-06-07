@@ -21,9 +21,9 @@ public sealed partial class KitsPage : UserControl
             return;
         }
 
-        if (viewModel.ViewDetailsCommand.CanExecute(kit))
+        if (viewModel.EditCommand.CanExecute(kit))
         {
-            viewModel.ViewDetailsCommand.Execute(kit);
+            viewModel.EditCommand.Execute(kit);
             e.Handled = true;
         }
     }

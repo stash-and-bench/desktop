@@ -103,8 +103,8 @@
             </ComboBox>
           </StackPanel>
 
-          <CheckBox Grid.Column="3" Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
-          <CheckBox Grid.Column="4" Content="Show trashed" IsChecked="{Binding IncludeTrashed}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+          <CheckBox Grid.Column="3" Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+          <CheckBox Grid.Column="4" Content="Show trashed" IsChecked="{Binding IncludeTrashed}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
           <Button Grid.Column="5" Content="Clear Filters" Command="{Binding ClearFiltersCommand}" VerticalAlignment="Bottom" />
         </Grid>
       </Grid>
@@ -159,10 +159,34 @@
                 <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="120" />
                 <DataGridTextColumn Header="Bought" Binding="{Binding BoughtDateText}" Width="105" />
                 <DataGridTextColumn Header="Seller" Binding="{Binding Seller}" Width="130" />
-                <DataGridTextColumn Header="Original Cost" Binding="{Binding OriginalCostText}" Width="120" />
-                <DataGridTextColumn Header="USD" Binding="{Binding CostUsdText}" Width="80" />
-                <DataGridTextColumn Header="EUR" Binding="{Binding CostEurText}" Width="80" />
-                <DataGridTextColumn Header="Local" Binding="{Binding CostLocalText}" Width="80" />
+                <DataGridTemplateColumn Header="Original Cost" Width="120">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding OriginalCostText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="USD" Width="80">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding CostUsdText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="EUR" Width="80">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding CostEurText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Local Cost" Width="90">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding CostLocalText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTemplateColumn Header="External" Width="90">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
