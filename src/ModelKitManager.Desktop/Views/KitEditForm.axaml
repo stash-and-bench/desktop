@@ -30,7 +30,7 @@
 
             <StackPanel Grid.Row="1" Spacing="5">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Manufacturer (recommended)" Classes="field-label" VerticalAlignment="Center" />
+                <TextBlock Text="Manufacturer" Classes="field-label" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearManufacturerCommand}" />
               </Grid>
               <ComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturer}" HorizontalAlignment="Stretch">
@@ -40,6 +40,7 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+              <TextBlock Text="{Binding ManufacturerValidationMessage}" Classes="validation" IsVisible="{Binding HasManufacturerValidationMessage}" />
             </StackPanel>
 
             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
@@ -60,11 +61,12 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+              <TextBlock Text="{Binding ScaleValidationMessage}" Classes="validation" IsVisible="{Binding HasScaleValidationMessage}" />
             </StackPanel>
 
             <StackPanel Grid.Row="2" Grid.Column="1" Spacing="5">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Kit Type / Kind (recommended)" Classes="field-label" VerticalAlignment="Center" />
+                <TextBlock Text="Kit Type / Kind" Classes="field-label" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearKitKindCommand}" />
               </Grid>
               <ComboBox ItemsSource="{Binding KitKinds}" SelectedItem="{Binding SelectedKitKind}" HorizontalAlignment="Stretch">
@@ -74,6 +76,7 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+              <TextBlock Text="{Binding KitKindValidationMessage}" Classes="validation" IsVisible="{Binding HasKitKindValidationMessage}" />
             </StackPanel>
 
             <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="5">
@@ -89,7 +92,7 @@
         <StackPanel Spacing="14">
           <TextBlock Text="Purchase Information" Classes="section-title" />
 
-          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
             <StackPanel Spacing="5">
               <TextBlock Text="Bought Date" Classes="field-label" />
               <DatePicker SelectedDate="{Binding BoughtDate}" HorizontalAlignment="Left" />
@@ -126,10 +129,13 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-              <TextBlock Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding HasOriginalCostValidationMessage}" />
             </StackPanel>
 
             <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="5">
+              <TextBlock Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding HasOriginalCostValidationMessage}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="5">
               <Button
                   Content="Recalculate currencies"
                   HorizontalAlignment="Left"
@@ -137,22 +143,22 @@
               <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
             </StackPanel>
 
-            <StackPanel Grid.Row="3" Spacing="5">
+            <StackPanel Grid.Row="4" Spacing="5">
               <TextBlock Text="Cost USD" Classes="field-label" />
               <TextBox Text="{Binding CostUsdText}" />
             </StackPanel>
 
-            <StackPanel Grid.Row="3" Grid.Column="1" Spacing="5">
+            <StackPanel Grid.Row="4" Grid.Column="1" Spacing="5">
               <TextBlock Text="Cost EUR" Classes="field-label" />
               <TextBox Text="{Binding CostEurText}" />
             </StackPanel>
 
-            <StackPanel Grid.Row="4" Spacing="5">
+            <StackPanel Grid.Row="5" Spacing="5">
               <TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" />
               <TextBox Text="{Binding CostLocalText}" />
             </StackPanel>
 
-            <StackPanel Grid.Row="4" Grid.Column="1" Spacing="5">
+            <StackPanel Grid.Row="5" Grid.Column="1" Spacing="5">
               <TextBlock Text="Exchange Rate Updated At" Classes="field-label" />
               <DatePicker SelectedDate="{Binding ExchangeRateUpdatedAt}" HorizontalAlignment="Left" />
             </StackPanel>

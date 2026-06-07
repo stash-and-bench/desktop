@@ -17,6 +17,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private const int MaxManufacturerCodeLength = 100;
     private const int MaxNotesLength = 4000;
     private const int MaxExternalUrlLength = 2048;
+    private const KitStatus DefaultNewKitStatus = KitStatus.Owned;
 
     private readonly IUserDialogService _dialogs;
     private readonly ICurrencyConversionService _currencyConversionService;
@@ -24,6 +25,9 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
     private bool _lookupsLoaded;
+    private int? _lastManufacturerId;
+    private int? _lastScaleId;
+    private int? _lastSellerId;
     private string? _currentLocalCurrencyCode;
 
     [ObservableProperty]
@@ -90,6 +94,15 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private string? manufacturerCodeValidationMessage;
 
     [ObservableProperty]
+    private string? manufacturerValidationMessage;
+
+    [ObservableProperty]
+    private string? scaleValidationMessage;
+
+    [ObservableProperty]
+    private string? kitKindValidationMessage;
+
+    [ObservableProperty]
     private string? statusValidationMessage;
 
     [ObservableProperty]
@@ -133,7 +146,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             Currencies.Add(new CurrencyOption(currencyCode, CurrencyCode.Parse(currencyCode)));
         }
 
-        SelectedStatus = Statuses.FirstOrDefault(status => status.Status == KitStatus.Wishlist);
+        SelectedStatus = Statuses.FirstOrDefault(status => status.Status == DefaultNewKitStatus);
         SelectedOriginalCostCurrency = FindCurrency(_currencyOptions.DefaultOriginalCurrency);
     }
 
@@ -162,6 +175,12 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     public bool HasNameValidationMessage => HasMessage(NameValidationMessage);
 
     public bool HasManufacturerCodeValidationMessage => HasMessage(ManufacturerCodeValidationMessage);
+
+    public bool HasManufacturerValidationMessage => HasMessage(ManufacturerValidationMessage);
+
+    public bool HasScaleValidationMessage => HasMessage(ScaleValidationMessage);
+
+    public bool HasKitKindValidationMessage => HasMessage(KitKindValidationMessage);
 
     public bool HasStatusValidationMessage => HasMessage(StatusValidationMessage);
 
@@ -246,6 +265,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
             if (result.Succeeded && result.ModelKit is not null)
             {
+                RememberLastUsedLookups(modelKit);
                 KitId = result.ModelKit.Id;
                 StatusText = "Saved";
                 OnModeChanged();
@@ -445,11 +465,11 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         KitId = null;
         Name = string.Empty;
         ManufacturerCode = null;
-        SelectedManufacturer = null;
-        SelectedScale = null;
+        SelectedManufacturer = FindById(Manufacturers, _lastManufacturerId);
+        SelectedScale = FindById(Scales, _lastScaleId);
         SelectedKitKind = null;
-        SelectedSeller = null;
-        SelectedStatus = Statuses.FirstOrDefault(status => status.Status == KitStatus.Wishlist);
+        SelectedSeller = FindById(Sellers, _lastSellerId);
+        SelectedStatus = Statuses.FirstOrDefault(status => status.Status == DefaultNewKitStatus);
         BoughtDate = null;
         OriginalCostAmountText = null;
         SelectedOriginalCostCurrency = FindCurrency(_currencyOptions.DefaultOriginalCurrency);
@@ -489,21 +509,45 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             isValid = false;
         }
 
+        if (SelectedManufacturer is null)
+        {
+            ManufacturerValidationMessage = "Manufacturer is required.";
+            isValid = false;
+        }
+
+        if (SelectedScale is null)
+        {
+            ScaleValidationMessage = "Scale is required.";
+            isValid = false;
+        }
+
+        if (SelectedKitKind is null)
+        {
+            KitKindValidationMessage = "Kit type is required.";
+            isValid = false;
+        }
+
         if (SelectedStatus is null)
         {
             StatusValidationMessage = "Status is required.";
             isValid = false;
         }
 
-        if (!TryReadAmount(OriginalCostAmountText, "Original cost amount", out var originalCostAmount, out var originalCostMessage))
+        var hasValidOriginalCostAmount = TryReadAmount(OriginalCostAmountText, "Original cost amount", out var originalCostAmount, out var originalCostMessage);
+        if (!hasValidOriginalCostAmount)
         {
             OriginalCostValidationMessage = originalCostMessage;
             isValid = false;
         }
 
-        if (originalCostAmount.HasValue && SelectedOriginalCostCurrency is null)
+        if (hasValidOriginalCostAmount && !originalCostAmount.HasValue)
         {
-            OriginalCostValidationMessage = "Original cost currency is required when original cost amount is entered.";
+            OriginalCostValidationMessage = "Original cost amount is required.";
+            isValid = false;
+        }
+        else if (hasValidOriginalCostAmount && SelectedOriginalCostCurrency is null)
+        {
+            OriginalCostValidationMessage = "Original cost currency is required.";
             isValid = false;
         }
 
@@ -545,7 +589,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             ScaleId = SelectedScale?.Id,
             KitKindId = SelectedKitKind?.Id,
             SellerId = SelectedSeller?.Id,
-            Status = SelectedStatus?.Status ?? KitStatus.Wishlist,
+            Status = SelectedStatus?.Status ?? DefaultNewKitStatus,
             BoughtDate = ToDateOnly(BoughtDate),
             OriginalCostAmount = originalCostAmount,
             OriginalCostCurrency = SelectedOriginalCostCurrency?.Currency,
@@ -565,6 +609,9 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     {
         NameValidationMessage = null;
         ManufacturerCodeValidationMessage = null;
+        ManufacturerValidationMessage = null;
+        ScaleValidationMessage = null;
+        KitKindValidationMessage = null;
         StatusValidationMessage = null;
         OriginalCostValidationMessage = null;
         ConvertedCostValidationMessage = null;
@@ -592,6 +639,21 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     partial void OnManufacturerCodeValidationMessageChanged(string? value)
     {
         OnPropertyChanged(nameof(HasManufacturerCodeValidationMessage));
+    }
+
+    partial void OnManufacturerValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasManufacturerValidationMessage));
+    }
+
+    partial void OnScaleValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasScaleValidationMessage));
+    }
+
+    partial void OnKitKindValidationMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasKitKindValidationMessage));
     }
 
     partial void OnStatusValidationMessageChanged(string? value)
@@ -631,6 +693,13 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         return id.HasValue
             ? lookups.FirstOrDefault(lookup => lookup.Id == id.Value)
             : null;
+    }
+
+    private void RememberLastUsedLookups(ModelKitSaveDto modelKit)
+    {
+        _lastManufacturerId = modelKit.ManufacturerId;
+        _lastScaleId = modelKit.ScaleId;
+        _lastSellerId = modelKit.SellerId;
     }
 
     private static LookupItemDto? FindOrAddAssignedLookup(

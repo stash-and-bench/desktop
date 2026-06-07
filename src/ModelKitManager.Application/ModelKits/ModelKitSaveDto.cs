@@ -15,7 +15,7 @@ public sealed record ModelKitSaveDto
 
     public int? KitKindId { get; init; }
 
-    public KitStatus Status { get; init; } = KitStatus.Wishlist;
+    public KitStatus Status { get; init; } = KitStatus.Owned;
 
     public int? SellerId { get; init; }
 

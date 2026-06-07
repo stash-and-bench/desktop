@@ -8,6 +8,7 @@ public static class KitStatusExtensions
     {
         return status switch
         {
+            KitStatus.Owned => "Stash",
             KitStatus.InTransit => "In Transit",
             KitStatus.OnHold => "On Hold",
             KitStatus.ForSale => "For Sale",

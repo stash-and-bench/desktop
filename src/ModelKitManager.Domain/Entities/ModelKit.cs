@@ -23,7 +23,7 @@ public sealed class ModelKit
 
     public KitKind? KitKind { get; set; }
 
-    public KitStatus Status { get; set; } = KitStatus.Wishlist;
+    public KitStatus Status { get; set; } = KitStatus.Owned;
 
     public int? SellerId { get; set; }
 
