@@ -3,6 +3,16 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <UserControl.Styles>
+    <Style Selector="ComboBox">
+      <Setter Property="MaxDropDownHeight" Value="260" />
+    </Style>
+
+    <Style Selector="Grid.field-label-row">
+      <Setter Property="MinHeight" Value="22" />
+    </Style>
+  </UserControl.Styles>
+
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Spacing="16">
       <Border Classes="form-section">
@@ -29,7 +39,7 @@
             </StackPanel>
 
             <StackPanel Grid.Row="1" Spacing="5">
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
                 <TextBlock Text="Manufacturer" Classes="field-label" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearManufacturerCommand}" />
               </Grid>
@@ -44,13 +54,15 @@
             </StackPanel>
 
             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
-              <TextBlock Text="Manufacturer Code" Classes="field-label" />
+              <Grid Classes="field-label-row">
+                <TextBlock Text="Manufacturer Code" Classes="field-label" VerticalAlignment="Center" />
+              </Grid>
               <TextBox Text="{Binding ManufacturerCode}" MaxLength="100" />
               <TextBlock Text="{Binding ManufacturerCodeValidationMessage}" Classes="validation" IsVisible="{Binding HasManufacturerCodeValidationMessage}" />
             </StackPanel>
 
             <StackPanel Grid.Row="2" Spacing="5">
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
                 <TextBlock Text="Scale" Classes="field-label" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearScaleCommand}" />
               </Grid>
@@ -65,7 +77,7 @@
             </StackPanel>
 
             <StackPanel Grid.Row="2" Grid.Column="1" Spacing="5">
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
                 <TextBlock Text="Kit Type / Kind" Classes="field-label" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearKitKindCommand}" />
               </Grid>
@@ -99,7 +111,7 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Spacing="5">
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
                 <TextBlock Text="Seller" Classes="field-label" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearSellerCommand}" />
               </Grid>
@@ -113,12 +125,14 @@
             </StackPanel>
 
             <StackPanel Grid.Row="1" Spacing="5">
-              <TextBlock Text="Original Cost Amount" Classes="field-label" />
-              <TextBox Text="{Binding OriginalCostAmountText}" />
+              <Grid Classes="field-label-row">
+                <TextBlock Text="Original Cost Amount" Classes="field-label" VerticalAlignment="Center" />
+              </Grid>
+              <TextBox Text="{Binding OriginalCostAmountText, UpdateSourceTrigger=LostFocus}" />
             </StackPanel>
 
             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
                 <TextBlock Text="Original Cost Currency" Classes="field-label" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearOriginalCostCurrencyCommand}" />
               </Grid>
@@ -145,17 +159,17 @@
 
             <StackPanel Grid.Row="4" Spacing="5">
               <TextBlock Text="Cost USD" Classes="field-label" />
-              <TextBox Text="{Binding CostUsdText}" />
+              <TextBox Text="{Binding CostUsdText, UpdateSourceTrigger=LostFocus}" />
             </StackPanel>
 
             <StackPanel Grid.Row="4" Grid.Column="1" Spacing="5">
               <TextBlock Text="Cost EUR" Classes="field-label" />
-              <TextBox Text="{Binding CostEurText}" />
+              <TextBox Text="{Binding CostEurText, UpdateSourceTrigger=LostFocus}" />
             </StackPanel>
 
             <StackPanel Grid.Row="5" Spacing="5">
               <TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" />
-              <TextBox Text="{Binding CostLocalText}" />
+              <TextBox Text="{Binding CostLocalText, UpdateSourceTrigger=LostFocus}" />
             </StackPanel>
 
             <StackPanel Grid.Row="5" Grid.Column="1" Spacing="5">

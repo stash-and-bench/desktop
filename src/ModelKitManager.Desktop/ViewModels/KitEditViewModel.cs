@@ -25,6 +25,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
     private bool _lookupsLoaded;
+    private bool _isFormattingAmountText;
     private int? _lastManufacturerId;
     private int? _lastScaleId;
     private int? _lastSellerId;
@@ -369,6 +370,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             return;
         }
 
+        OriginalCostAmountText = FormatAmount(originalCostAmount);
         IsBusy = true;
         StatusText = "Recalculating currencies";
 
@@ -561,6 +563,26 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             isValid = false;
         }
 
+        if (hasValidOriginalCostAmount)
+        {
+            OriginalCostAmountText = FormatAmount(originalCostAmount);
+        }
+
+        if (hasValidCostUsd)
+        {
+            CostUsdText = FormatAmount(costUsd);
+        }
+
+        if (hasValidCostEur)
+        {
+            CostEurText = FormatAmount(costEur);
+        }
+
+        if (hasValidCostLocal)
+        {
+            CostLocalText = FormatAmount(costLocal);
+        }
+
         var trimmedExternalUrl = string.IsNullOrWhiteSpace(ExternalUrl) ? null : ExternalUrl.Trim();
         if (trimmedExternalUrl?.Length > MaxExternalUrlLength)
         {
@@ -686,6 +708,26 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         OnPropertyChanged(nameof(HasFormValidationMessage));
     }
 
+    partial void OnOriginalCostAmountTextChanged(string? value)
+    {
+        FormatAmountText(value, formatted => OriginalCostAmountText = formatted);
+    }
+
+    partial void OnCostUsdTextChanged(string? value)
+    {
+        FormatAmountText(value, formatted => CostUsdText = formatted);
+    }
+
+    partial void OnCostEurTextChanged(string? value)
+    {
+        FormatAmountText(value, formatted => CostEurText = formatted);
+    }
+
+    partial void OnCostLocalTextChanged(string? value)
+    {
+        FormatAmountText(value, formatted => CostLocalText = formatted);
+    }
+
     private static LookupItemDto? FindById(
         IEnumerable<LookupItemDto> lookups,
         int? id)
@@ -799,7 +841,33 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
     private static string? FormatAmount(decimal? amount)
     {
-        return amount?.ToString("0.##", CultureInfo.CurrentCulture);
+        return amount?.ToString("0.00", CultureInfo.CurrentCulture);
+    }
+
+    private void FormatAmountText(string? text, Action<string?> update)
+    {
+        if (_isFormattingAmountText
+            || !TryReadAmount(text, "Amount", out var amount, out _)
+            || !amount.HasValue)
+        {
+            return;
+        }
+
+        var formatted = FormatAmount(amount);
+        if (string.Equals(text, formatted, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _isFormattingAmountText = true;
+        try
+        {
+            update(formatted);
+        }
+        finally
+        {
+            _isFormattingAmountText = false;
+        }
     }
 
     private static DateTimeOffset? ToDateTimeOffset(DateOnly? date)
