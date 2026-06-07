@@ -95,7 +95,7 @@ public sealed class KitListItemViewModel
     private static string FormatAmount(decimal? amount)
     {
         return amount.HasValue
-            ? amount.Value.ToString("0.##", CultureInfo.CurrentCulture)
+            ? amount.Value.ToString("0.00", CultureInfo.CurrentCulture)
             : EmptyValue;
     }
 }
