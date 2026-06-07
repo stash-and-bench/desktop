@@ -12,12 +12,19 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly KitsListViewModel _kits;
     private readonly SummaryViewModel _summary;
     private bool _keepEditorStateOnNextSelection;
+    private bool _isUpdatingSelection;
 
     [ObservableProperty]
     private PageViewModelBase? currentPage;
 
     [ObservableProperty]
     private NavigationItemViewModel? selectedItem;
+
+    [ObservableProperty]
+    private NavigationItemViewModel? selectedPrimaryItem;
+
+    [ObservableProperty]
+    private NavigationItemViewModel? selectedToolItem;
 
     public NavigationViewModel(
         KitsListViewModel kits,
@@ -27,6 +34,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         ImportViewModel import,
         ExportViewModel export,
         BackupViewModel backup,
+        SettingsViewModel settings,
         IUserDialogService dialogs)
     {
         _kits = kits;
@@ -40,21 +48,28 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _addKit.CancelRequested += OnEditCanceled;
         import.ImportCompleted += OnImportCompleted;
 
-        Items = new ObservableCollection<NavigationItemViewModel>
+        PrimaryItems = new ObservableCollection<NavigationItemViewModel>
         {
             new("Kits", NavigationPageKey.Kits, kits),
             new("Summary", NavigationPageKey.Summary, summary),
             new("Add Kit", NavigationPageKey.AddKit, addKit),
-            new("Lookups", NavigationPageKey.Lookups, lookups),
-            new("Import", NavigationPageKey.Import, import),
-            new("Export", NavigationPageKey.Export, export),
-            new("Backup", NavigationPageKey.Backup, backup)
+            new("Lookups", NavigationPageKey.Lookups, lookups)
         };
 
-        SelectedItem = Items[0];
+        ToolItems = new ObservableCollection<NavigationItemViewModel>
+        {
+            new("Import", NavigationPageKey.Import, import),
+            new("Export", NavigationPageKey.Export, export),
+            new("Backup", NavigationPageKey.Backup, backup),
+            new("Settings", NavigationPageKey.Settings, settings)
+        };
+
+        SelectedPrimaryItem = PrimaryItems[0];
     }
 
-    public ObservableCollection<NavigationItemViewModel> Items { get; }
+    public ObservableCollection<NavigationItemViewModel> PrimaryItems { get; }
+
+    public ObservableCollection<NavigationItemViewModel> ToolItems { get; }
 
     [RelayCommand]
     private void NavigateToKits()
@@ -100,22 +115,79 @@ public sealed partial class NavigationViewModel : ViewModelBase
         NavigateTo(NavigationPageKey.Backup);
     }
 
-    partial void OnSelectedItemChanged(NavigationItemViewModel? value)
+    [RelayCommand]
+    private void NavigateToSettings()
     {
-        if (value is not null)
+        NavigateTo(NavigationPageKey.Settings);
+    }
+
+    partial void OnSelectedPrimaryItemChanged(NavigationItemViewModel? value)
+    {
+        if (value is not null && !_isUpdatingSelection)
         {
-            CurrentPage = value.Page;
-            OnPageSelected(value.Page);
+            SelectItem(value, clearPrimarySelection: false, clearToolSelection: true);
+        }
+    }
+
+    partial void OnSelectedToolItemChanged(NavigationItemViewModel? value)
+    {
+        if (value is not null && !_isUpdatingSelection)
+        {
+            SelectItem(value, clearPrimarySelection: true, clearToolSelection: false);
         }
     }
 
     private void NavigateTo(NavigationPageKey pageKey)
     {
-        var item = Items.FirstOrDefault(navigationItem => navigationItem.PageKey == pageKey);
-        if (item is not null)
+        var primaryItem = PrimaryItems.FirstOrDefault(navigationItem => navigationItem.PageKey == pageKey);
+        if (primaryItem is not null)
         {
+            SelectItem(primaryItem, clearPrimarySelection: false, clearToolSelection: true);
+            return;
+        }
+
+        var toolItem = ToolItems.FirstOrDefault(navigationItem => navigationItem.PageKey == pageKey);
+        if (toolItem is not null)
+        {
+            SelectItem(toolItem, clearPrimarySelection: true, clearToolSelection: false);
+        }
+    }
+
+    private void SelectItem(
+        NavigationItemViewModel item,
+        bool clearPrimarySelection,
+        bool clearToolSelection)
+    {
+        _isUpdatingSelection = true;
+        try
+        {
+            if (clearPrimarySelection)
+            {
+                SelectedPrimaryItem = null;
+            }
+            else
+            {
+                SelectedPrimaryItem = item;
+            }
+
+            if (clearToolSelection)
+            {
+                SelectedToolItem = null;
+            }
+            else
+            {
+                SelectedToolItem = item;
+            }
+
             SelectedItem = item;
         }
+        finally
+        {
+            _isUpdatingSelection = false;
+        }
+
+        CurrentPage = item.Page;
+        OnPageSelected(item.Page);
     }
 
     private void OnPageSelected(PageViewModelBase page)

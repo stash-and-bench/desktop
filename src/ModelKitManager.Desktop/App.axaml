@@ -3,8 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:ModelKitManager.Desktop.Views"
-    xmlns:vm="using:ModelKitManager.Desktop.ViewModels"
-    RequestedThemeVariant="Light">
+    xmlns:vm="using:ModelKitManager.Desktop.ViewModels">
 
   <Application.DataTemplates>
     <DataTemplate DataType="{x:Type vm:KitsListViewModel}">
@@ -27,6 +26,9 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:BackupViewModel}">
       <views:BackupPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+      <views:SettingsPage />
     </DataTemplate>
   </Application.DataTemplates>
 
@@ -142,6 +144,12 @@
       <Setter Property="Foreground" Value="{StaticResource AccentStrongBrush}" />
     </Style>
 
+    <Style Selector="ComboBox">
+      <Setter Property="MaxDropDownHeight" Value="260" />
+      <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="False" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+
     <Style Selector="ListBox.navigation">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
@@ -152,6 +160,17 @@
       <Setter Property="Margin" Value="0,2" />
       <Setter Property="Padding" Value="10,8" />
       <Setter Property="MinHeight" Value="40" />
+    </Style>
+
+    <Style Selector="TextBlock.navigation-group">
+      <Setter Property="Foreground" Value="{StaticResource NavigationMutedBrush}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Expander.navigation-folder">
+      <Setter Property="Padding" Value="10,0,0,0" />
+      <Setter Property="Foreground" Value="{StaticResource NavigationMutedBrush}" />
     </Style>
   </Application.Styles>
 </Application>

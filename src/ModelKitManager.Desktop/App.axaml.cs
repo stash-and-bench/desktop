@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
+using ModelKitManager.Desktop.Services;
 using ModelKitManager.Desktop.Views;
 using ModelKitManager.Infrastructure.Persistence;
 
@@ -31,6 +32,8 @@ public sealed partial class App : Avalonia.Application
         {
             scope.ServiceProvider.GetRequiredService<ModelKitManagerDatabaseInitializer>().Initialize();
         }
+
+        _serviceProvider.GetRequiredService<IApplicationThemeService>().ApplyConfiguredTheme();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
