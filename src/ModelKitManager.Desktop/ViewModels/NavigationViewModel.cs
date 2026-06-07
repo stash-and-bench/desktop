@@ -10,6 +10,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly KitEditViewModel _addKit;
     private readonly IUserDialogService _dialogs;
     private readonly KitsListViewModel _kits;
+    private readonly SummaryViewModel _summary;
     private bool _keepEditorStateOnNextSelection;
 
     [ObservableProperty]
@@ -20,6 +21,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     public NavigationViewModel(
         KitsListViewModel kits,
+        SummaryViewModel summary,
         KitEditViewModel addKit,
         LookupsViewModel lookups,
         ImportViewModel import,
@@ -28,6 +30,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         IUserDialogService dialogs)
     {
         _kits = kits;
+        _summary = summary;
         _addKit = addKit;
         _dialogs = dialogs;
 
@@ -40,6 +43,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         Items = new ObservableCollection<NavigationItemViewModel>
         {
             new("Kits", NavigationPageKey.Kits, kits),
+            new("Summary", NavigationPageKey.Summary, summary),
             new("Add Kit", NavigationPageKey.AddKit, addKit),
             new("Lookups", NavigationPageKey.Lookups, lookups),
             new("Import", NavigationPageKey.Import, import),
@@ -56,6 +60,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void NavigateToKits()
     {
         NavigateTo(NavigationPageKey.Kits);
+    }
+
+    [RelayCommand]
+    private void NavigateToSummary()
+    {
+        NavigateTo(NavigationPageKey.Summary);
     }
 
     [RelayCommand]
@@ -114,6 +124,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
         {
             case KitsListViewModel:
                 RunNavigationTask(() => _kits.InitializeAsync(), "Could not load kits");
+                break;
+            case SummaryViewModel:
+                RunNavigationTask(() => _summary.InitializeAsync(), "Could not load summary");
                 break;
             case LookupsViewModel lookups:
                 RunNavigationTask(() => lookups.InitializeAsync(), "Could not load lookups");

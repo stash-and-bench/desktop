@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton<IImportFileOpenService, ImportFileOpenService>();
 
         services.AddSingleton<KitsListViewModel>();
+        services.AddSingleton<SummaryViewModel>();
         services.AddSingleton<KitEditViewModel>();
         services.AddSingleton<KitDetailsViewModel>();
         services.AddSingleton<LookupsViewModel>();

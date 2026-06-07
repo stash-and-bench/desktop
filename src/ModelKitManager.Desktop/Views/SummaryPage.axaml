@@ -1,0 +1,179 @@
+<UserControl
+    x:Class="ModelKitManager.Desktop.Views.SummaryPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel>
+          <TextBlock Text="Collection summary" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+          <TextBlock Text="{Binding RefreshedAtText}" Margin="0,3,0,0" Classes="muted" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+        </StackPanel>
+      </Grid>
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+        <Border Classes="metric">
+          <StackPanel>
+            <TextBlock Text="Active kits" Classes="muted" />
+            <TextBlock Text="{Binding TotalKits}" FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="metric">
+          <StackPanel>
+            <TextBlock Text="Owned status" Classes="muted" />
+            <TextBlock Text="{Binding OwnedCount}" FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="metric">
+          <StackPanel>
+            <TextBlock Text="In progress" Classes="muted" />
+            <TextBlock Text="{Binding InProgressCount}" FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="3" Classes="metric">
+          <StackPanel>
+            <TextBlock Text="Completed" Classes="muted" />
+            <TextBlock Text="{Binding CompletedCount}" FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Grid.Row="2" Classes="panel" Padding="16">
+        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Cost summary" Classes="section-title" />
+              <TextBlock Text="Converted totals use the saved USD, EUR, and local cost fields." Classes="muted" Margin="0,3,0,0" />
+            </StackPanel>
+
+            <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="muted" VerticalAlignment="Center" />
+          </Grid>
+
+          <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+            <Border Classes="metric">
+              <StackPanel>
+                <TextBlock Text="Total USD" Classes="muted" />
+                <TextBlock Text="{Binding TotalUsdText}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Classes="metric">
+              <StackPanel>
+                <TextBlock Text="Total EUR" Classes="muted" />
+                <TextBlock Text="{Binding TotalEurText}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="metric">
+              <StackPanel>
+                <TextBlock Text="{Binding LocalCurrencyLabel, StringFormat='Total {0}'}" Classes="muted" />
+                <TextBlock Text="{Binding TotalLocalText}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Border Classes="metric">
+              <StackPanel>
+                <TextBlock Text="Kits with cost" Classes="muted" />
+                <TextBlock Text="{Binding KitsWithRecordedCost}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Classes="metric">
+              <StackPanel>
+                <TextBlock Text="Missing cost" Classes="muted" />
+                <TextBlock Text="{Binding KitsMissingCost}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="3" ColumnDefinitions="*,*,*" ColumnSpacing="14">
+        <Border Classes="panel" Padding="16">
+          <StackPanel Spacing="12">
+            <TextBlock Text="By status" Classes="section-title" />
+            <ItemsControl ItemsSource="{Binding StatusBreakdown}" IsVisible="{Binding HasKits}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding CountText}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Grid.Column="2" Text="{Binding ShareText}" Classes="muted" />
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Minimum="0" Maximum="100" Value="{Binding Share}" Height="5" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="No kits to summarize." Classes="muted" IsVisible="{Binding HasNoKits}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="panel" Padding="16">
+          <StackPanel Spacing="12">
+            <TextBlock Text="By kit kind" Classes="section-title" />
+            <ItemsControl ItemsSource="{Binding KitKindBreakdown}" IsVisible="{Binding HasKits}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding CountText}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Grid.Column="2" Text="{Binding ShareText}" Classes="muted" />
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Minimum="0" Maximum="100" Value="{Binding Share}" Height="5" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="No kits to summarize." Classes="muted" IsVisible="{Binding HasNoKits}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="panel" Padding="16">
+          <StackPanel Spacing="12">
+            <TextBlock Text="By scale" Classes="section-title" />
+            <ItemsControl ItemsSource="{Binding ScaleBreakdown}" IsVisible="{Binding HasKits}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding CountText}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Grid.Column="2" Text="{Binding ShareText}" Classes="muted" />
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Minimum="0" Maximum="100" Value="{Binding Share}" Height="5" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="No kits to summarize." Classes="muted" IsVisible="{Binding HasNoKits}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Grid.Row="4" Classes="panel" Padding="16">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Original cost totals" Classes="section-title" />
+          <ItemsControl ItemsSource="{Binding OriginalCostTotals}" IsVisible="{Binding HasOriginalCostTotals}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,8">
+                  <TextBlock Text="{Binding CurrencyCode}" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Grid.Column="1" Text="{Binding AmountText}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Grid.Column="2" Text="{Binding KitCountText}" Classes="muted" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="No original costs are recorded for active kits." Classes="muted" IsVisible="{Binding HasNoOriginalCostTotals}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </ScrollViewer>
+</UserControl>
