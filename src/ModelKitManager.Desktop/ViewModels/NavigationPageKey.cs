@@ -3,9 +3,10 @@ namespace ModelKitManager.Desktop.ViewModels;
 public enum NavigationPageKey
 {
     Kits = 0,
-    AddKit = 1,
-    Lookups = 2,
-    Import = 3,
-    Export = 4,
-    Backup = 5
+    Summary = 1,
+    AddKit = 2,
+    Lookups = 3,
+    Import = 4,
+    Export = 5,
+    Backup = 6
 }
