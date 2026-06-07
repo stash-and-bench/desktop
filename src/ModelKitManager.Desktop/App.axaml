@@ -168,8 +168,18 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
-    <Style Selector="Expander.navigation-folder">
-      <Setter Property="Padding" Value="10,0,0,0" />
+    <Style Selector="StackPanel.navigation-folder">
+      <Setter Property="Margin" Value="0" />
+    </Style>
+
+    <Style Selector="Border.navigation-folder-header">
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="Border.navigation-folder-header PathIcon">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
       <Setter Property="Foreground" Value="{StaticResource NavigationMutedBrush}" />
     </Style>
   </Application.Styles>

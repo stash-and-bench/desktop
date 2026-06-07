@@ -1,7 +1,8 @@
 <UserControl
     x:Class="ModelKitManager.Desktop.Views.SettingsPage"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
     <StackPanel Spacing="6">
@@ -12,16 +13,16 @@
     <Border Grid.Row="1" Classes="panel" Padding="18" HorizontalAlignment="Left" VerticalAlignment="Top" MinWidth="360">
       <StackPanel Spacing="8">
         <TextBlock Text="Theme" Classes="section-title" />
-        <ComboBox
+        <controls:WheelComboBox
             ItemsSource="{Binding Themes}"
             SelectedItem="{Binding SelectedTheme}"
             HorizontalAlignment="Stretch">
-          <ComboBox.ItemTemplate>
+          <controls:WheelComboBox.ItemTemplate>
             <DataTemplate>
               <TextBlock Text="{Binding Name}" />
             </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+          </controls:WheelComboBox.ItemTemplate>
+        </controls:WheelComboBox>
       </StackPanel>
     </Border>
   </Grid>
