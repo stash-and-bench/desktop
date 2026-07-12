@@ -183,10 +183,10 @@
 
       <Border Classes="form-section">
         <StackPanel Spacing="12">
-          <TextBlock Text="Additional Information" Classes="section-title" />
+          <TextBlock Text="Memo" Classes="section-title" />
           <StackPanel Spacing="5">
-            <TextBlock Text="Notes" Classes="field-label" />
-            <TextBox Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" MaxLength="4000" />
+            <TextBlock Text="Formatted memo" Classes="field-label" />
+            <controls:MarkdownMemoEditor Text="{Binding Notes, Mode=TwoWay}" />
             <TextBlock Text="{Binding NotesValidationMessage}" Classes="validation" IsVisible="{Binding HasNotesValidationMessage}" />
           </StackPanel>
         </StackPanel>

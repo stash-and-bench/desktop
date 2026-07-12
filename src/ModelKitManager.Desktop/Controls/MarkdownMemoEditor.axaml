@@ -1,0 +1,52 @@
+<UserControl
+    x:Class="ModelKitManager.Desktop.Controls.MarkdownMemoEditor"
+    x:Name="Root"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ModelKitManager.Desktop.Controls">
+
+  <StackPanel Spacing="8">
+    <WrapPanel x:Name="MemoToolbar" Orientation="Horizontal">
+      <Button Content="B" FontWeight="Bold" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Bold" Click="Bold_OnClick" />
+      <Button Content="I" FontStyle="Italic" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Italic" Click="Italic_OnClick" />
+      <Button Content="Heading" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Heading" Click="Heading_OnClick" />
+      <Button Content="Bullets" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Bulleted list" Click="Bullets_OnClick" />
+      <Button Content="Numbering" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Numbered list" Click="Numbering_OnClick" />
+      <Button Content="Link" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Link" Click="Link_OnClick" />
+      <Button Content="Code" Focusable="False" Classes="compact" Margin="0,0,0,4" ToolTip.Tip="Inline code" Click="Code_OnClick" />
+    </WrapPanel>
+
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+      <StackPanel Spacing="5">
+        <TextBlock Text="Write" Classes="field-label" />
+        <TextBox
+            x:Name="MemoTextBox"
+            Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
+            AcceptsReturn="True"
+            AcceptsTab="False"
+            IsInactiveSelectionHighlightEnabled="True"
+            TextWrapping="Wrap"
+            MinHeight="180"
+            MaxLength="4000"
+            VerticalContentAlignment="Top" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Spacing="5">
+        <TextBlock Text="Preview" Classes="field-label" />
+        <Border
+            MinHeight="180"
+            Padding="10"
+            Background="{StaticResource SubtleSurfaceBrush}"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="4">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <controls:MarkdownMemoViewer
+                Markdown="{Binding Text, ElementName=MemoTextBox}"
+                EmptyText="Nothing to preview." />
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>
