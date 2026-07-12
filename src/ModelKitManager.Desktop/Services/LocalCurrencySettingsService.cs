@@ -1,0 +1,71 @@
+using ModelKitManager.Application.Currencies;
+using ModelKitManager.Desktop.Configuration;
+
+namespace ModelKitManager.Desktop.Services;
+
+public sealed class LocalCurrencySettingsService : ILocalCurrencySettingsService
+{
+    private static readonly LocalCurrencyOption[] KnownCurrencies =
+    [
+        new("UAH", "Ukrainian hryvnia"),
+        new("PLN", "Polish zloty"),
+        new("DKK", "Danish krone"),
+        new("GBP", "British pound"),
+        new("CAD", "Canadian dollar"),
+        new("JPY", "Japanese yen"),
+        new("USD", "US dollar"),
+        new("EUR", "Euro")
+    ];
+
+    private readonly CurrencyOptions _currencyOptions;
+
+    public LocalCurrencySettingsService(CurrencyOptions currencyOptions)
+    {
+        _currencyOptions = currencyOptions;
+        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
+
+        AvailableCurrencies = BuildAvailableCurrencies(_currencyOptions.LocalCurrency);
+    }
+
+    public IReadOnlyList<LocalCurrencyOption> AvailableCurrencies { get; }
+
+    public string CurrentCurrencyCode => _currencyOptions.LocalCurrency;
+
+    public event EventHandler<LocalCurrencyChangedEventArgs>? LocalCurrencyChanged;
+
+    public void ApplyLocalCurrency(string currencyCode)
+    {
+        var selectedCurrency = AvailableCurrencies.FirstOrDefault(
+            currency => string.Equals(currency.Code, currencyCode, StringComparison.OrdinalIgnoreCase));
+        if (selectedCurrency is null)
+        {
+            throw new InvalidOperationException("Selected local currency is not available.");
+        }
+
+        var previousCurrencyCode = _currencyOptions.LocalCurrency;
+        DesktopCurrencyConfiguration.ApplyLocalCurrency(_currencyOptions, selectedCurrency.Code);
+
+        if (string.Equals(previousCurrencyCode, _currencyOptions.LocalCurrency, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var settings = DesktopSettingsFile.Load();
+        DesktopSettingsFile.Save(settings with { LocalCurrency = _currencyOptions.LocalCurrency });
+        LocalCurrencyChanged?.Invoke(
+            this,
+            new LocalCurrencyChangedEventArgs(previousCurrencyCode, _currencyOptions.LocalCurrency));
+    }
+
+    private static IReadOnlyList<LocalCurrencyOption> BuildAvailableCurrencies(string currentCurrencyCode)
+    {
+        if (KnownCurrencies.Any(currency => string.Equals(currency.Code, currentCurrencyCode, StringComparison.Ordinal)))
+        {
+            return KnownCurrencies;
+        }
+
+        return KnownCurrencies
+            .Append(new LocalCurrencyOption(currentCurrencyCode, "Configured currency"))
+            .ToArray();
+    }
+}

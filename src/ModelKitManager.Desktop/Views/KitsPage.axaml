@@ -181,7 +181,10 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Local Cost" Width="90">
+                <DataGridTemplateColumn Width="90">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="{Binding DataContext.LocalCurrencyColumnHeader, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                  </DataGridTemplateColumn.Header>
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <TextBlock Text="{Binding CostLocalText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ModelKitManager.Application.Currencies;
+using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.Configuration;
 
@@ -18,9 +19,39 @@ internal static class DesktopCurrencyConfiguration
             ApplySettingsFile(options, settingsPath);
         }
 
+        var desktopSettings = DesktopSettingsFile.Load();
+        if (CurrencyCode.TryCreate(desktopSettings.LocalCurrency, out var localCurrency))
+        {
+            ApplyLocalCurrency(options, localCurrency.Value);
+        }
+
         CurrencyOptionsValidator.ValidateAndNormalize(options);
 
         return options;
+    }
+
+    internal static void ApplyLocalCurrency(CurrencyOptions options, string localCurrency)
+    {
+        if (!CurrencyCode.TryCreate(localCurrency, out var parsedLocalCurrency))
+        {
+            throw new ArgumentException("Local currency must be a three-letter ISO 4217 currency code.", nameof(localCurrency));
+        }
+
+        CurrencyOptionsValidator.ValidateAndNormalize(options);
+
+        var previousLocalCurrency = options.LocalCurrency;
+        var defaultOriginalCurrency = options.DefaultOriginalCurrency;
+        options.LocalCurrency = parsedLocalCurrency.Value;
+        var supportedOriginalCurrencies = new[] { "USD", "EUR", options.LocalCurrency };
+
+        if (!CurrencyCode.TryCreate(defaultOriginalCurrency, out var parsedDefaultOriginalCurrency)
+            || string.Equals(parsedDefaultOriginalCurrency.Value, previousLocalCurrency, StringComparison.Ordinal)
+            || !supportedOriginalCurrencies.Contains(parsedDefaultOriginalCurrency.Value, StringComparer.Ordinal))
+        {
+            options.DefaultOriginalCurrency = options.LocalCurrency;
+        }
+
+        CurrencyOptionsValidator.ValidateAndNormalize(options);
     }
 
     private static void ApplySettingsFile(CurrencyOptions options, string settingsPath)

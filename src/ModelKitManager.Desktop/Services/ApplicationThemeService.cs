@@ -1,16 +1,13 @@
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
+using ModelKitManager.Desktop.Configuration;
 
 namespace ModelKitManager.Desktop.Services;
 
 public sealed class ApplicationThemeService : IApplicationThemeService
 {
-    private const string SettingsDirectoryName = "ModelKitManager";
-    private const string SettingsFileName = "desktop-settings.json";
-
     private static readonly ApplicationThemeOption[] ThemeOptions =
     [
         new(ApplicationTheme.Light, "Light", "Light surfaces with the current green accent."),
@@ -76,11 +73,8 @@ public sealed class ApplicationThemeService : IApplicationThemeService
                 "#6C757D")
         };
 
-    private readonly string _settingsPath;
-
     public ApplicationThemeService()
     {
-        _settingsPath = Path.Combine(GetSettingsDirectory(), SettingsFileName);
         CurrentTheme = LoadTheme();
     }
 
@@ -149,66 +143,19 @@ public sealed class ApplicationThemeService : IApplicationThemeService
 
     private ApplicationTheme LoadTheme()
     {
-        if (!File.Exists(_settingsPath))
-        {
-            return ApplicationTheme.Light;
-        }
+        var settings = DesktopSettingsFile.Load();
 
-        try
-        {
-            using var stream = File.OpenRead(_settingsPath);
-            var settings = JsonSerializer.Deserialize<DesktopThemeSettings>(stream);
-
-            return Enum.TryParse(settings?.Theme, ignoreCase: true, out ApplicationTheme theme)
-                && Palettes.ContainsKey(theme)
-                    ? theme
-                    : ApplicationTheme.Light;
-        }
-        catch (IOException)
-        {
-            return ApplicationTheme.Light;
-        }
-        catch (JsonException)
-        {
-            return ApplicationTheme.Light;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return ApplicationTheme.Light;
-        }
+        return Enum.TryParse(settings.Theme, ignoreCase: true, out ApplicationTheme theme)
+            && Palettes.ContainsKey(theme)
+                ? theme
+                : ApplicationTheme.Light;
     }
 
     private void SaveTheme(ApplicationTheme theme)
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath) ?? AppContext.BaseDirectory);
-
-            using var stream = File.Create(_settingsPath);
-            JsonSerializer.Serialize(
-                stream,
-                new DesktopThemeSettings(theme.ToString()),
-                new JsonSerializerOptions { WriteIndented = true });
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
+        var settings = DesktopSettingsFile.Load();
+        DesktopSettingsFile.Save(settings with { Theme = theme.ToString() });
     }
-
-    private static string GetSettingsDirectory()
-    {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var rootPath = string.IsNullOrWhiteSpace(localAppData)
-            ? AppContext.BaseDirectory
-            : localAppData;
-
-        return Path.Combine(rootPath, SettingsDirectoryName);
-    }
-
-    private sealed record DesktopThemeSettings(string Theme);
 
     private sealed record ThemePalette(
         ThemeVariant ThemeVariant,
