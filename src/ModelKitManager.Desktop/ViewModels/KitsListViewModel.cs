@@ -602,7 +602,7 @@ public sealed class KitDetailsSummaryViewModel : ObservableObject
         ExchangeRateUpdatedAt = kit.ExchangeRateUpdatedAt?.ToString("yyyy-MM-dd", CultureInfo.CurrentCulture) ?? EmptyValue;
         ExternalUrl = kit.ExternalUrl;
         HasExternalUrl = !string.IsNullOrWhiteSpace(kit.ExternalUrl);
-        Notes = string.IsNullOrWhiteSpace(kit.Notes) ? "No notes." : kit.Notes;
+        Notes = kit.Notes;
         UpdatedAt = kit.UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
     }
 
@@ -640,7 +640,7 @@ public sealed class KitDetailsSummaryViewModel : ObservableObject
 
     public bool HasExternalUrl { get; }
 
-    public string Notes { get; }
+    public string? Notes { get; }
 
     public string UpdatedAt { get; }
 

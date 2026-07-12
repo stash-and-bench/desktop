@@ -251,62 +251,64 @@
 
       <Border Grid.Column="1" Classes="panel" Padding="16">
         <Grid>
-          <StackPanel Spacing="12" IsVisible="{Binding HasSelectedKitDetails}">
-            <StackPanel>
-              <TextBlock Text="{Binding SelectedKitDetails.Name}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding SelectedKitDetails.Status}" Classes="muted" Margin="0,3,0,0" />
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelectedKitDetails}">
+            <StackPanel Spacing="12">
+              <StackPanel>
+                <TextBlock Text="{Binding SelectedKitDetails.Name}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SelectedKitDetails.Status}" Classes="muted" Margin="0,3,0,0" />
+              </StackPanel>
+
+              <Border Height="1" Background="{StaticResource BorderBrush}" />
+
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="7">
+                <TextBlock Text="Manufacturer" Classes="field-label" />
+                <TextBlock Grid.Column="1" Text="{Binding SelectedKitDetails.Manufacturer}" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="1" Text="Code" Classes="field-label" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedKitDetails.ManufacturerCode}" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="2" Text="Scale" Classes="field-label" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedKitDetails.Scale}" />
+
+                <TextBlock Grid.Row="3" Text="Kind" Classes="field-label" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedKitDetails.KitKind}" />
+
+                <TextBlock Grid.Row="4" Text="Bought" Classes="field-label" />
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedKitDetails.BoughtDate}" />
+
+                <TextBlock Grid.Row="5" Text="Seller" Classes="field-label" />
+                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SelectedKitDetails.Seller}" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="6" Text="Original" Classes="field-label" />
+                <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedKitDetails.OriginalCost}" />
+
+                <TextBlock Grid.Row="7" Text="USD" Classes="field-label" />
+                <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedKitDetails.CostUsd}" />
+
+                <TextBlock Grid.Row="8" Text="EUR" Classes="field-label" />
+                <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding SelectedKitDetails.CostEur}" />
+
+                <TextBlock Grid.Row="9" Text="{Binding SelectedKitDetails.LocalCurrencyLabel}" Classes="field-label" />
+                <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding SelectedKitDetails.CostLocal}" />
+
+                <TextBlock Grid.Row="10" Text="Rates" Classes="field-label" />
+                <TextBlock Grid.Row="10" Grid.Column="1" Text="{Binding SelectedKitDetails.ExchangeRateUpdatedAt}" />
+
+                <TextBlock Grid.Row="11" Text="Updated" Classes="field-label" />
+                <TextBlock Grid.Row="11" Grid.Column="1" Text="{Binding SelectedKitDetails.UpdatedAt}" />
+              </Grid>
+
+              <StackPanel Spacing="5">
+                <TextBlock Text="External Link" Classes="field-label" />
+                <TextBlock Text="{Binding SelectedKitDetails.ExternalUrl}" TextWrapping="Wrap" Classes="muted" />
+              </StackPanel>
+
+              <StackPanel Spacing="5">
+                <TextBlock Text="Memo" Classes="field-label" />
+                <controls:MarkdownMemoViewer Markdown="{Binding SelectedKitDetails.Notes}" EmptyText="No memo." />
+              </StackPanel>
             </StackPanel>
-
-            <Border Height="1" Background="{StaticResource BorderBrush}" />
-
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="7">
-              <TextBlock Text="Manufacturer" Classes="field-label" />
-              <TextBlock Grid.Column="1" Text="{Binding SelectedKitDetails.Manufacturer}" TextWrapping="Wrap" />
-
-              <TextBlock Grid.Row="1" Text="Code" Classes="field-label" />
-              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedKitDetails.ManufacturerCode}" TextWrapping="Wrap" />
-
-              <TextBlock Grid.Row="2" Text="Scale" Classes="field-label" />
-              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedKitDetails.Scale}" />
-
-              <TextBlock Grid.Row="3" Text="Kind" Classes="field-label" />
-              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedKitDetails.KitKind}" />
-
-              <TextBlock Grid.Row="4" Text="Bought" Classes="field-label" />
-              <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedKitDetails.BoughtDate}" />
-
-              <TextBlock Grid.Row="5" Text="Seller" Classes="field-label" />
-              <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SelectedKitDetails.Seller}" TextWrapping="Wrap" />
-
-              <TextBlock Grid.Row="6" Text="Original" Classes="field-label" />
-              <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedKitDetails.OriginalCost}" />
-
-              <TextBlock Grid.Row="7" Text="USD" Classes="field-label" />
-              <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedKitDetails.CostUsd}" />
-
-              <TextBlock Grid.Row="8" Text="EUR" Classes="field-label" />
-              <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding SelectedKitDetails.CostEur}" />
-
-              <TextBlock Grid.Row="9" Text="{Binding SelectedKitDetails.LocalCurrencyLabel}" Classes="field-label" />
-              <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding SelectedKitDetails.CostLocal}" />
-
-              <TextBlock Grid.Row="10" Text="Rates" Classes="field-label" />
-              <TextBlock Grid.Row="10" Grid.Column="1" Text="{Binding SelectedKitDetails.ExchangeRateUpdatedAt}" />
-
-              <TextBlock Grid.Row="11" Text="Updated" Classes="field-label" />
-              <TextBlock Grid.Row="11" Grid.Column="1" Text="{Binding SelectedKitDetails.UpdatedAt}" />
-            </Grid>
-
-            <StackPanel Spacing="5">
-              <TextBlock Text="External Link" Classes="field-label" />
-              <TextBlock Text="{Binding SelectedKitDetails.ExternalUrl}" TextWrapping="Wrap" Classes="muted" />
-            </StackPanel>
-
-            <StackPanel Spacing="5">
-              <TextBlock Text="Notes" Classes="field-label" />
-              <TextBlock Text="{Binding SelectedKitDetails.Notes}" TextWrapping="Wrap" />
-            </StackPanel>
-          </StackPanel>
+          </ScrollViewer>
 
           <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding HasNoSelectedKitDetails}">
             <TextBlock Text="Select a kit" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" />
