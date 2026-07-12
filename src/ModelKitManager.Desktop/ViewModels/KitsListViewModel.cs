@@ -16,6 +16,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     private readonly IUserDialogService _dialogs;
     private readonly IExternalLinkService _externalLinks;
     private readonly CurrencyOptions _currencyOptions;
+    private readonly ILocalCurrencySettingsService _localCurrencySettings;
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
     private CancellationTokenSource? _refreshDebounce;
@@ -71,7 +72,8 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         IKitLookupService lookups,
         IUserDialogService dialogs,
         IExternalLinkService externalLinks,
-        CurrencyOptions currencyOptions)
+        CurrencyOptions currencyOptions,
+        ILocalCurrencySettingsService localCurrencySettings)
         : base("Kits", "Collection overview")
     {
         _modelKitService = modelKitService;
@@ -79,7 +81,9 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         _dialogs = dialogs;
         _externalLinks = externalLinks;
         _currencyOptions = currencyOptions;
+        _localCurrencySettings = localCurrencySettings;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
+        _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
 
         foreach (var status in _lookups.ListKitStatuses())
         {
@@ -546,6 +550,13 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         OnSummaryChanged();
     }
 
+    private void OnLocalCurrencyChanged(object? sender, LocalCurrencyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(LocalCurrencyColumnHeader));
+        OnPropertyChanged(nameof(LocalCurrencyDetailsLabel));
+        SelectedKitDetails?.NotifyLocalCurrencyChanged();
+    }
+
     private static async Task ReplaceAsync<T>(
         ObservableCollection<T> target,
         Task<IReadOnlyList<T>> sourceTask)
@@ -565,12 +576,14 @@ public sealed record ModelKitSortOption(string DisplayName, ModelKitSortField Fi
 
 public sealed record ExternalLinkFilterOption(string DisplayName, bool? HasExternalUrl);
 
-public sealed class KitDetailsSummaryViewModel
+public sealed class KitDetailsSummaryViewModel : ObservableObject
 {
     private const string EmptyValue = "-";
+    private readonly CurrencyOptions _currencyOptions;
 
     public KitDetailsSummaryViewModel(ModelKitDetailsDto kit, CurrencyOptions currencyOptions)
     {
+        _currencyOptions = currencyOptions;
         CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
 
         Id = kit.Id;
@@ -586,7 +599,6 @@ public sealed class KitDetailsSummaryViewModel
         CostUsd = FormatAmount(kit.CostUsd);
         CostEur = FormatAmount(kit.CostEur);
         CostLocal = FormatAmount(kit.CostLocal);
-        LocalCurrencyLabel = currencyOptions.LocalCurrency;
         ExchangeRateUpdatedAt = kit.ExchangeRateUpdatedAt?.ToString("yyyy-MM-dd", CultureInfo.CurrentCulture) ?? EmptyValue;
         ExternalUrl = kit.ExternalUrl;
         HasExternalUrl = !string.IsNullOrWhiteSpace(kit.ExternalUrl);
@@ -620,7 +632,7 @@ public sealed class KitDetailsSummaryViewModel
 
     public string CostLocal { get; }
 
-    public string LocalCurrencyLabel { get; }
+    public string LocalCurrencyLabel => _currencyOptions.LocalCurrency;
 
     public string ExchangeRateUpdatedAt { get; }
 
@@ -631,6 +643,11 @@ public sealed class KitDetailsSummaryViewModel
     public string Notes { get; }
 
     public string UpdatedAt { get; }
+
+    public void NotifyLocalCurrencyChanged()
+    {
+        OnPropertyChanged(nameof(LocalCurrencyLabel));
+    }
 
     private static string ToDisplayValue(string? value)
     {

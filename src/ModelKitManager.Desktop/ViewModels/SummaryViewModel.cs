@@ -16,6 +16,7 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private readonly IUserDialogService _dialogs;
     private readonly IModelKitService _modelKitService;
     private readonly CurrencyOptions _currencyOptions;
+    private readonly ILocalCurrencySettingsService _localCurrencySettings;
 
     private int totalKits;
     private int ownedCount;
@@ -37,13 +38,16 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     public SummaryViewModel(
         IModelKitService modelKitService,
         IUserDialogService dialogs,
-        CurrencyOptions currencyOptions)
+        CurrencyOptions currencyOptions,
+        ILocalCurrencySettingsService localCurrencySettings)
         : base("Summary", "Collection statistics and cost totals")
     {
         _modelKitService = modelKitService;
         _dialogs = dialogs;
         _currencyOptions = currencyOptions;
+        _localCurrencySettings = localCurrencySettings;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
+        _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
 
         totalLocalText = FormatAmount(0m);
     }
@@ -270,6 +274,11 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     {
         RefreshCommand.NotifyCanExecuteChanged();
         NotifyAvailabilityChanged();
+    }
+
+    private void OnLocalCurrencyChanged(object? sender, LocalCurrencyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(LocalCurrencyLabel));
     }
 }
 

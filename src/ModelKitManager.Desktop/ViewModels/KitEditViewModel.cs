@@ -22,6 +22,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private readonly IUserDialogService _dialogs;
     private readonly ICurrencyConversionService _currencyConversionService;
     private readonly CurrencyOptions _currencyOptions;
+    private readonly ILocalCurrencySettingsService _localCurrencySettings;
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
     private bool _lookupsLoaded;
@@ -126,7 +127,8 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         IKitLookupService lookups,
         IUserDialogService dialogs,
         ICurrencyConversionService currencyConversionService,
-        CurrencyOptions currencyOptions)
+        CurrencyOptions currencyOptions,
+        ILocalCurrencySettingsService localCurrencySettings)
         : base("Add Kit", "New kit entry")
     {
         _modelKitService = modelKitService;
@@ -134,18 +136,17 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         _dialogs = dialogs;
         _currencyConversionService = currencyConversionService;
         _currencyOptions = currencyOptions;
+        _localCurrencySettings = localCurrencySettings;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;
+        _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
 
         foreach (var status in _lookups.ListKitStatuses())
         {
             Statuses.Add(status);
         }
 
-        foreach (var currencyCode in CurrencyOptionsValidator.GetSupportedCurrencyCodes(_currencyOptions))
-        {
-            Currencies.Add(new CurrencyOption(currencyCode, CurrencyCode.Parse(currencyCode)));
-        }
+        RefreshCurrencyOptions();
 
         SelectedStatus = Statuses.FirstOrDefault(status => status.Status == DefaultNewKitStatus);
         SelectedOriginalCostCurrency = FindCurrency(_currencyOptions.DefaultOriginalCurrency);
@@ -728,6 +729,23 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         FormatAmountText(value, formatted => CostLocalText = formatted);
     }
 
+    private void OnLocalCurrencyChanged(object? sender, LocalCurrencyChangedEventArgs e)
+    {
+        var shouldMoveDefaultOriginalCurrency = !IsEditMode
+            && SelectedOriginalCostCurrency?.Currency.Value == e.PreviousCurrencyCode;
+
+        RefreshCurrencyOptions();
+
+        if (shouldMoveDefaultOriginalCurrency)
+        {
+            SelectedOriginalCostCurrency = FindCurrency(e.CurrentCurrencyCode);
+            RefreshCurrencyOptions();
+        }
+
+        _currentLocalCurrencyCode = e.CurrentCurrencyCode;
+        OnPropertyChanged(nameof(LocalCurrencyCostLabel));
+    }
+
     private static LookupItemDto? FindById(
         IEnumerable<LookupItemDto> lookups,
         int? id)
@@ -766,6 +784,29 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         return CurrencyCode.TryCreate(currencyCode, out var parsedCurrencyCode)
             ? Currencies.FirstOrDefault(currency => currency.Currency == parsedCurrencyCode)
             : null;
+    }
+
+    private void RefreshCurrencyOptions()
+    {
+        var supportedCurrencyCodes = CurrencyOptionsValidator.GetSupportedCurrencyCodes(_currencyOptions);
+        foreach (var currencyCode in supportedCurrencyCodes)
+        {
+            if (FindCurrency(currencyCode) is null)
+            {
+                Currencies.Add(new CurrencyOption(currencyCode, CurrencyCode.Parse(currencyCode)));
+            }
+        }
+
+        for (var index = Currencies.Count - 1; index >= 0; index--)
+        {
+            var currency = Currencies[index];
+            if (!supportedCurrencyCodes.Contains(currency.Currency.Value, StringComparer.Ordinal)
+                && !IsSavedCurrency(currency)
+                && currency != SelectedOriginalCostCurrency)
+            {
+                Currencies.RemoveAt(index);
+            }
+        }
     }
 
     private CurrencyOption FindOrAddCurrency(CurrencyCode currencyCode)
@@ -890,6 +931,11 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private static bool HasMessage(string? message)
     {
         return !string.IsNullOrWhiteSpace(message);
+    }
+
+    private static bool IsSavedCurrency(CurrencyOption currency)
+    {
+        return currency.DisplayName.EndsWith(" (saved)", StringComparison.Ordinal);
     }
 }
 

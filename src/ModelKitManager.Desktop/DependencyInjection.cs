@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddSingleton<IExportFileSaveService, ExportFileSaveService>();
         services.AddSingleton<IImportFileOpenService, ImportFileOpenService>();
         services.AddSingleton<IApplicationThemeService, ApplicationThemeService>();
+        services.AddSingleton<ILocalCurrencySettingsService, LocalCurrencySettingsService>();
 
         services.AddSingleton<KitsListViewModel>();
         services.AddSingleton<SummaryViewModel>();
