@@ -1,0 +1,277 @@
+# Model Kit Manager agent guide
+
+This file applies to the entire repository. Treat the checkout, including any
+uncommitted user changes, as the source of truth.
+
+## Project overview
+
+Model Kit Manager is a local-first Windows desktop application for cataloging a
+scale-model collection. It has no web server or remote database. The current
+application supports kit management, filtering and summary views, lookup
+management, Scalemates CSV import, CSV/Excel export, SQLite backup and restore,
+theme selection, configurable local currency, and Markdown-formatted kit memos.
+
+Current platform and main libraries:
+
+- .NET 10 and nullable reference types.
+- Avalonia 12 with the Fluent theme and DataGrid.
+- CommunityToolkit.Mvvm for observable view models and relay commands.
+- EF Core 10 with SQLite.
+- CsvHelper and ClosedXML for import/export.
+- Markdig 1.3.2 for parsing the supported Markdown memo subset.
+- Central package management in `Directory.Packages.props`.
+- `NuGet.Config` clears inherited package sources and uses only `nuget.org`.
+- Windows x64, self-contained, single-file publishing from the desktop project.
+
+## Repository structure and dependency direction
+
+The solution entry point is `ModelKitManager.slnx` and contains four projects:
+
+| Project | Responsibility |
+| --- | --- |
+| `ModelKitManager.Domain` | Entities, enums, value objects, and domain display helpers. It has no project dependencies. |
+| `ModelKitManager.Application` | Use cases, validation, DTOs, persistence abstractions, import/export, backup contracts, and currency conversion. It depends only on Domain. |
+| `ModelKitManager.Infrastructure` | EF Core stores, SQLite mapping/migrations, database initialization, backup, and restore. It depends on Application and Domain. |
+| `ModelKitManager.Desktop` | Avalonia views, controls, view models, dialogs, file pickers, desktop settings, navigation, and the composition root. It depends on Application and Infrastructure. |
+
+Keep this direction intact. Domain must not reference EF Core or Avalonia.
+Application services must work through interfaces such as `IModelKitStore` and
+`ILookupStore<T>`. Put SQLite-specific behavior in Infrastructure and UI-only
+behavior in Desktop.
+
+## Startup and composition
+
+- `Program.BuildAvaloniaApp()` configures the platform and Inter font.
+- `App.OnFrameworkInitializationCompleted()` builds the service provider via
+  `AddDesktop()`, validates registrations, initializes the database, applies the
+  configured theme, and resolves `MainWindow`.
+- `AddDesktop()` loads desktop configuration, then calls `AddApplication()` and
+  `AddInfrastructure()` before registering desktop services and view models.
+- View models are currently singletons. Be careful with event subscriptions and
+  retained state when adding navigation or page lifecycle behavior.
+- `ModelKitManagerDatabaseInitializer.Initialize()` runs synchronously at
+  startup. It bootstraps migration history for compatible legacy databases,
+  applies EF migrations, normalizes legacy date values, and seeds missing
+  lookup rows.
+
+The main navigation is owned by `NavigationViewModel`:
+
+- Primary pages: Kits, Summary, Add Kit, and Lookups.
+- Tool pages: Import, Export, Backup, and Settings.
+- `App.axaml` maps page view-model types to views with data templates.
+- Kit creation and editing both use `KitEditViewModel`, `AddKitPage`, and the
+  shared `KitEditForm`.
+- Kit details are shown in the right-hand pane of `KitsPage`; there is currently
+  no separately navigated details page. `KitDetailsViewModel` is registered but
+  is not mapped by `App.axaml`, so do not build new behavior around it unless
+  intentionally wiring a new navigation flow.
+
+Navigation between the kit list and editor is event-driven. `KitsListViewModel`
+raises new/edit requests, `KitEditViewModel` raises save/cancel events, and
+`NavigationViewModel` changes pages and reloads the list.
+
+## Data model and persistence
+
+The active database is:
+
+```text
+%LOCALAPPDATA%\ModelKitManager\model-kits.db
+```
+
+`ModelKit` stores the kit name, optional lookup foreign keys, manufacturer code,
+status, seller, purchase date, original and converted costs, local currency,
+exchange-rate timestamp, external URL, notes/memo, and created/updated
+timestamps. Manufacturer, Scale, Seller, and KitKind derive from
+`LookupEntity`.
+
+Important behavior:
+
+- Lookup foreign keys are nullable in the domain and database. The current
+  desktop editor still requires Manufacturer, Scale, and Kit Kind before save;
+  the application service validates an optional lookup only when an ID is
+  supplied.
+- Deleting a kit is a soft-delete operation: `ModelKitService.DeleteAsync()`
+  changes its status to `Trashed`.
+- `EfModelKitStore` owns EF queries and filtering. Application-level sorting and
+  DTO mapping remain in `ModelKitService`.
+- `ModelKitManagerDbContext` owns field lengths, relationships, SQLite value
+  conversions, and timestamp updates. Dates and currency amounts are stored in
+  SQLite `TEXT` columns through explicit converters.
+- `CreatedAt` is preserved during updates and `UpdatedAt` is refreshed by the
+  DbContext.
+- Migrations live in
+  `src/ModelKitManager.Infrastructure/Persistence/Migrations` and are applied at
+  application startup.
+
+When adding or changing a persisted kit field, trace it through all relevant
+layers: domain entity, save/details/list DTOs, `ModelKitService` validation and
+mapping, `EfModelKitStore.ApplyModelKitValues`, DbContext configuration,
+migration and model snapshot, import/export contracts, view models, and views.
+Do not add a list DTO/grid field when the requirement explicitly excludes it.
+
+## Markdown memo contract
+
+The property and storage column are still named `Notes` for compatibility, but
+the desktop UI presents them as a formatted Memo.
+
+- Markdown source is stored directly in `ModelKit.Notes`; there is no separate
+  memo table or schema migration. `ModelKitService` trims only outer whitespace
+  before persistence and normalizes blank content to `null`; interior Markdown
+  and line breaks are preserved.
+- The existing 4,000-character validation limit remains in the application and
+  editor.
+- `Notes` stays out of `ModelKitListItemDto` and the DataGrid. It is loaded by
+  the details DTO and rendered only in the selected-kit detail pane. That pane
+  is scrollable for long content and shows `No memo.` when the value is empty.
+- `MarkdownMemoEditor` provides a two-column Write/Preview UI and toolbar actions
+  for bold, italic, heading, bulleted list, numbered list, HTTP/HTTPS link, and
+  inline code formatting.
+- The shared `KitEditForm` places Memo after every other data-entry section and
+  immediately before the Save/Reset/Cancel action bar. Keep it available for
+  both new and existing kits.
+- Toolbar buttons are deliberately non-focusable. The editor captures the
+  current `TextBox` selection during the toolbar's tunneled pointer-press event,
+  before the click command runs, and then restores focus/selection after the
+  Markdown markers are inserted. Preserve this behavior: otherwise clicking
+  Bold or Italic can lose the user's selection and insert placeholder text at
+  the caret instead of wrapping the selected text.
+- `MarkdownMemoViewer` uses Markdig and native Avalonia controls. It supports
+  paragraphs, preserved line breaks, headings, emphasis, lists, safe links, and
+  inline code. Unsupported blocks, raw HTML, images, tables, and task lists are
+  non-active/plain content.
+- Bold and italic preview styling is applied directly to generated Avalonia
+  `Run` instances through the viewer's inline-style context. Do not replace
+  this with nested Avalonia `Bold`/`Italic` span containers: those containers
+  compiled but did not produce visible emphasis in this control. Nested
+  Markdown emphasis must combine `FontWeight.Bold` and `FontStyle.Italic` on
+  the same generated run.
+- Existing plain notes and Scalemates-generated notes remain valid Markdown.
+- Import/export schemas continue to call the field `Notes`; export writes the
+  raw Markdown source.
+
+Keep Markdown parsing and rendering in Desktop. Do not introduce Avalonia Pro
+controls or HTML/WebView rendering for this feature without an explicit product
+decision.
+
+## Settings, currency, and themes
+
+Packaged defaults are read from the copied desktop `appsettings.json`:
+
+- `Backup:FallbackBackupFolder`
+- `Currency:BaseCurrencies`
+- `Currency:LocalCurrency`
+- `Currency:DefaultOriginalCurrency`
+- `Currency:ExchangeRateApiBaseUrl`
+
+User-selected theme and local currency are shared in:
+
+```text
+%LOCALAPPDATA%\ModelKitManager\desktop-settings.json
+```
+
+`DesktopSettingsFile` is the shared persistence helper. The saved local
+currency overrides the packaged local-currency default at startup.
+`LocalCurrencySettingsService` updates the shared `CurrencyOptions` instance and
+raises `LocalCurrencyChanged`; affected view models subscribe and refresh their
+labels/values. `ApplicationThemeService` updates the Avalonia theme variant and
+the color resources defined in `App.axaml`.
+
+The application currently registers `MockExchangeRateProvider`; the configured
+API base URL is not yet used by a live provider. Do not describe conversions as
+live network rates unless that registration changes.
+
+## Import, export, backup, and restore
+
+- `ScalematesCsvImporter` imports the Scalemates "My stash" CSV shape, creates
+  missing lookup values, normalizes special source values, and reports row-level
+  validation failures. Storage-location/topic fields become plain text in
+  `Notes`. Existing-link accounting is used to make repeated imports
+  idempotent while preserving legitimate duplicate-link copies from one source
+  file.
+- CSV and Excel exporters share `ModelKitExportRowProvider` and the fixed column
+  order in `ModelKitExportColumns`. Keep both formats aligned when changing the
+  export contract.
+- Backups use SQLite `VACUUM INTO`, preferring
+  `%OneDrive%\ModelKitManager\Backups` when OneDrive exists and otherwise using
+  the configured fallback folder.
+- Restore validates the SQLite header, integrity, and expected tables, creates a
+  safety backup, checkpoints the active database, replaces it, removes SQLite
+  sidecar files, and recommends an application restart.
+
+Do not test restore behavior against the user's active database casually.
+
+## Avalonia conventions
+
+- Compiled bindings are disabled, so the project uses classic binding syntax.
+- Keep view state and commands in view models; use code-behind for control-level
+  input/selection behavior that is awkward to express through MVVM.
+- Use application brush resources from `App.axaml` so controls respond to theme
+  changes. Avoid hard-coded foreground/background colors unless they are part of
+  a deliberate control treatment.
+- Use `WheelComboBox` for the repository's lookup/filter combo boxes. Its custom
+  popup wheel handling directly changes the dropdown `ScrollViewer.Offset`; do
+  not replace it with a plain ComboBox without rechecking mouse-wheel behavior.
+- Desktop filesystem and shell interactions belong behind services such as
+  `IImportFileOpenService`, `IExportFileSaveService`, `IExternalLinkService`, and
+  `IUserDialogService`.
+
+## Build, verification, migrations, and publishing
+
+Restore and build:
+
+```powershell
+dotnet restore ModelKitManager.slnx
+dotnet build ModelKitManager.slnx -v minimal
+```
+
+There are currently no test projects. The minimum verification for every change
+is a successful full solution build plus `git diff --check`. For UI changes,
+also perform focused manual verification when it is safe to use the active local
+database.
+
+For memo-editor changes, explicitly verify both paths: formatting with no
+selection inserts and selects a placeholder, while formatting existing selected
+text wraps that exact text. Confirm the preview renders `**bold**`, `*italic*`,
+and `***bold italic***` with the expected run-level font properties.
+
+Running the app uses the real database under `%LOCALAPPDATA%` and may apply
+migrations or seed data. Do not use `dotnet run` as a throwaway smoke test when
+the change could mutate data; ask before exercising destructive workflows.
+
+Create a migration with the Infrastructure project as both target and startup:
+
+```powershell
+dotnet ef migrations add <MigrationName> `
+  --project src/ModelKitManager.Infrastructure `
+  --startup-project src/ModelKitManager.Infrastructure `
+  --context ModelKitManagerDbContext `
+  --output-dir Persistence/Migrations
+```
+
+Publish the configured Windows build with:
+
+```powershell
+dotnet publish src/ModelKitManager.Desktop/ModelKitManager.Desktop.csproj `
+  -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+
+Builds currently report `NU1903` for the transitive
+`SQLitePCLRaw.lib.e_sqlite3` 2.1.11 package. Treat it as a known baseline warning,
+not as proof that a new change failed, and do not suppress or upgrade it as part
+of unrelated work.
+
+## Working practices
+
+- Inspect `git status` and the relevant diff before editing. Preserve unrelated
+  user changes; the worktree is often intentionally dirty.
+- Prefer the smallest change consistent with the existing layer and UI pattern.
+- Keep package versions in `Directory.Packages.props`; project files should use
+  versionless `PackageReference` items.
+- Preserve async APIs and pass cancellation tokens through application,
+  persistence, import/export, and backup flows.
+- Keep validation at the application boundary and mirror important validation
+  messages in the desktop editor for immediate feedback.
+- If a change affects persisted or exported data, verify the full end-to-end
+  path rather than stopping after compilation.
+- Do not hand-edit generated migration designer files or the model snapshot
+  except as part of a deliberate migration workflow.
