@@ -1,0 +1,32 @@
+<Styles
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Style Selector="DataGrid.modern-grid">
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="GridLinesVisibility" Value="Horizontal" />
+    <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="VerticalGridLinesBrush" Value="Transparent" />
+    <Setter Property="RowBackground" Value="{DynamicResource SurfaceBrush}" />
+  </Style>
+
+  <Style Selector="DataGrid.modern-grid DataGridRow">
+    <Setter Property="MinHeight" Value="38" />
+  </Style>
+
+  <Style Selector="DataGrid.modern-grid DataGridRow:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+  </Style>
+
+  <Style Selector="DataGrid.modern-grid DataGridColumnHeader">
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+
+  <Style Selector="DataGrid.modern-grid DataGridCell">
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+</Styles>

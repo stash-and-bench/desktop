@@ -6,84 +6,188 @@
     Icon="/Assets/app-icon.ico"
     Width="1180"
     Height="760"
-    MinWidth="920"
-    MinHeight="620"
+    MinWidth="760"
+    MinHeight="560"
+    UseLayoutRounding="True"
     WindowStartupLocation="CenterScreen">
 
-  <Grid ColumnDefinitions="224,*" RowDefinitions="*,32" Background="{StaticResource AppBackgroundBrush}">
-    <Border Grid.RowSpan="2" Grid.Column="0" Background="{StaticResource NavigationBackgroundBrush}">
-      <Grid RowDefinitions="Auto,*">
-        <StackPanel Margin="22,24,22,18">
-          <TextBlock Text="Model Kit" FontSize="23" FontWeight="SemiBold" Foreground="{StaticResource NavigationForegroundBrush}" />
-          <TextBlock Text="Manager" FontSize="23" FontWeight="SemiBold" Foreground="{StaticResource NavigationForegroundBrush}" />
-          <Border Height="1" Margin="0,18,0,0" Background="{StaticResource NavigationMutedBrush}" Opacity="0.35" />
-          <TextBlock Text="Local collection" Margin="0,14,0,0" Foreground="{StaticResource NavigationMutedBrush}" />
-        </StackPanel>
+  <SplitView
+      x:Name="NavigationSplitView"
+      Background="{DynamicResource AppBackgroundBrush}"
+      CompactPaneLength="{StaticResource NavigationCompactWidth}"
+      OpenPaneLength="{StaticResource NavigationOpenWidth}"
+      DisplayMode="CompactInline"
+      IsPaneOpen="True">
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="12,0,12,16" Spacing="8">
-            <ListBox
-                Classes="navigation"
-                ItemsSource="{Binding Navigation.PrimaryItems}"
-                SelectedItem="{Binding Navigation.SelectedPrimaryItem}">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{Binding Label}" FontSize="14" Foreground="{StaticResource NavigationForegroundBrush}" />
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+    <SplitView.Pane>
+      <Border
+          Background="{DynamicResource NavigationBackgroundBrush}"
+          BorderBrush="{DynamicResource BorderBrush}"
+          BorderThickness="0,0,1,0">
+        <Grid RowDefinitions="72,*,Auto">
+          <Grid Margin="8,0" ColumnDefinitions="36,*" ColumnSpacing="8">
+            <Border
+                Width="32"
+                Height="32"
+                CornerRadius="7"
+                Background="{DynamicResource AccentBrush}"
+                VerticalAlignment="Center">
+              <Image
+                  Width="22"
+                  Height="22"
+                  Source="/Assets/app-icon.ico" />
+            </Border>
 
-            <Border Height="1" Margin="10,4" Background="{StaticResource NavigationMutedBrush}" Opacity="0.35" />
-
-            <StackPanel Classes="navigation-folder">
-              <Border Classes="navigation-folder-header">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <PathIcon Data="M3,6 H9 L11,8 H21 V19 H3 V6 Z" />
-                  <TextBlock Grid.Column="1" Text="Tools" Classes="navigation-group" />
-                </Grid>
-              </Border>
-
-              <ListBox
-                  Classes="navigation"
-                  ItemsSource="{Binding Navigation.ToolItems}"
-                  SelectedItem="{Binding Navigation.SelectedToolItem}"
-                  Margin="12,2,0,0">
-                <ListBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding Label}" FontSize="14" Foreground="{StaticResource NavigationForegroundBrush}" />
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                IsVisible="{Binding #NavigationSplitView.IsPaneOpen}">
+              <TextBlock
+                  Text="Model Kit Manager"
+                  FontSize="15"
+                  FontWeight="SemiBold"
+                  Foreground="{DynamicResource NavigationForegroundBrush}" />
+              <TextBlock Text="Local collection" Classes="caption" />
             </StackPanel>
-          </StackPanel>
-        </ScrollViewer>
-      </Grid>
-    </Border>
+          </Grid>
 
-    <Grid Grid.Column="1" RowDefinitions="72,*">
-      <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
-        <Grid Margin="28,0">
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="{Binding CurrentPage.Title}" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-            <TextBlock Text="{Binding CurrentPage.Subtitle}" Margin="0,2,0,0" Classes="muted" />
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12">
+              <StackPanel Spacing="4">
+                <TextBlock
+                    Text="COLLECTION"
+                    Margin="16,4,8,0"
+                    Classes="navigation-group"
+                    IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
+                <ListBox
+                    Classes="navigation"
+                    ItemContainerTheme="{StaticResource NavigationListBoxItemTheme}"
+                    ItemsSource="{Binding Navigation.PrimaryItems}"
+                    SelectedItem="{Binding Navigation.SelectedPrimaryItem}"
+                    SelectionChanged="NavigationList_OnSelectionChanged">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <Grid
+                          ColumnDefinitions="28,*"
+                          ColumnSpacing="8"
+                          AutomationProperties.Name="{Binding Label}"
+                          ToolTip.Tip="{Binding Label}">
+                        <PathIcon Data="{Binding Icon}" VerticalAlignment="Center" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="{Binding Label}"
+                            VerticalAlignment="Center"
+                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                            IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock
+                    Text="TOOLS"
+                    Margin="16,4,8,0"
+                    Classes="navigation-group"
+                    IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
+                <ListBox
+                    Classes="navigation"
+                    ItemContainerTheme="{StaticResource NavigationListBoxItemTheme}"
+                    ItemsSource="{Binding Navigation.ToolItems}"
+                    SelectedItem="{Binding Navigation.SelectedToolItem}"
+                    SelectionChanged="NavigationList_OnSelectionChanged">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <Grid
+                          ColumnDefinitions="28,*"
+                          ColumnSpacing="8"
+                          AutomationProperties.Name="{Binding Label}"
+                          ToolTip.Tip="{Binding Label}">
+                        <PathIcon Data="{Binding Icon}" VerticalAlignment="Center" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="{Binding Label}"
+                            VerticalAlignment="Center"
+                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                            IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Border
+              Grid.Row="2"
+              Margin="12"
+              Padding="10"
+              CornerRadius="{StaticResource ControlCornerRadius}"
+              Background="{DynamicResource SubtleSurfaceBrush}"
+              IsVisible="{Binding #NavigationSplitView.IsPaneOpen}">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Stored on this device" FontSize="12" FontWeight="SemiBold" />
+              <TextBlock Text="SQLite • Local-first" Classes="caption" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </SplitView.Pane>
+
+    <Grid RowDefinitions="Auto,*,30" Background="{DynamicResource AppBackgroundBrush}">
+      <Border
+          Background="{DynamicResource AppBackgroundBrush}"
+          BorderBrush="{DynamicResource BorderBrush}"
+          BorderThickness="0,0,0,1">
+        <Grid Margin="16,12,24,12" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <Button
+              Classes="icon"
+              ToolTip.Tip="Toggle navigation"
+              AutomationProperties.Name="Toggle navigation pane"
+              Click="NavigationToggle_OnClick">
+            <PathIcon Data="{StaticResource IconMenu}" />
+          </Button>
+
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding CurrentPage.Title}" Classes="page-title" />
+            <TextBlock
+                Text="{Binding CurrentPage.Subtitle}"
+                Margin="0,2,0,0"
+                TextWrapping="Wrap"
+                Classes="muted" />
           </StackPanel>
         </Grid>
       </Border>
 
-      <ContentControl Grid.Row="1" Content="{Binding CurrentPage}" Margin="28,24,28,20" />
-    </Grid>
+      <Border
+          Grid.Row="1"
+          Padding="{StaticResource PagePadding}"
+          ClipToBounds="True">
+        <ContentControl
+            Content="{Binding CurrentPage}"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch" />
+      </Border>
 
-    <Border Grid.Row="1" Grid.Column="1" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
-      <Grid ColumnDefinitions="Auto,*" Margin="28,0">
-        <TextBlock Text="Ready" VerticalAlignment="Center" Classes="muted" />
-        <TextBlock
-            Grid.Column="1"
-            Text="{Binding DatabasePath, StringFormat='Database: {0}'}"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Center"
-            TextTrimming="CharacterEllipsis"
-            Classes="muted" />
-      </Grid>
-    </Border>
-  </Grid>
+      <Border
+          Grid.Row="2"
+          Background="{DynamicResource SurfaceBrush}"
+          BorderBrush="{DynamicResource BorderBrush}"
+          BorderThickness="0,1,0,0">
+        <Grid ColumnDefinitions="Auto,*" Margin="24,0">
+          <TextBlock Text="Ready" VerticalAlignment="Center" Classes="caption" />
+          <TextBlock
+              Grid.Column="1"
+              Text="{Binding DatabasePath, StringFormat='Database: {0}'}"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Center"
+              TextTrimming="CharacterEllipsis"
+              Classes="caption" />
+        </Grid>
+      </Border>
+    </Grid>
+  </SplitView>
 </Window>

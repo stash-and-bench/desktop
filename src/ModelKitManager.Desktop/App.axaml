@@ -33,154 +33,21 @@
   </Application.DataTemplates>
 
   <Application.Resources>
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F4F6F5" />
-    <SolidColorBrush x:Key="NavigationBackgroundBrush" Color="#242726" />
-    <SolidColorBrush x:Key="NavigationForegroundBrush" Color="#ECEFED" />
-    <SolidColorBrush x:Key="NavigationMutedBrush" Color="#A9B0AD" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#EEF2F0" />
-    <SolidColorBrush x:Key="BorderBrush" Color="#D9DFDC" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#2F6F5E" />
-    <SolidColorBrush x:Key="AccentStrongBrush" Color="#255849" />
-    <SolidColorBrush x:Key="TextBrush" Color="#1F2422" />
-    <SolidColorBrush x:Key="MutedTextBrush" Color="#66706B" />
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/UI/Themes/Colors.axaml" />
+        <ResourceInclude Source="/UI/Themes/Metrics.axaml" />
+        <ResourceInclude Source="/UI/Themes/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
-
-    <Style Selector="Border.panel">
-      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-    </Style>
-
-    <Style Selector="Border.metric">
-      <Setter Property="Background" Value="{StaticResource SubtleSurfaceBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="14,12" />
-    </Style>
-
-    <Style Selector="Border.form-section">
-      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="18" />
-    </Style>
-
-    <Style Selector="Border.form-actions">
-      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="14" />
-    </Style>
-
-    <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
-    </Style>
-
-    <Style Selector="TextBlock.section-title">
-      <Setter Property="FontSize" Value="15" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-    </Style>
-
-    <Style Selector="TextBlock.field-label">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
-    </Style>
-
-    <Style Selector="TextBlock.validation">
-      <Setter Property="Foreground" Value="#A33B2E" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-
-    <Style Selector="Button.primary">
-      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource AccentStrongBrush}" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="Padding" Value="14,7" />
-    </Style>
-
-    <Style Selector="Button.compact">
-      <Setter Property="Padding" Value="8,4" />
-      <Setter Property="MinHeight" Value="28" />
-      <Setter Property="FontSize" Value="12" />
-    </Style>
-
-    <Style Selector="Button.icon">
-      <Setter Property="Width" Value="30" />
-      <Setter Property="Height" Value="28" />
-      <Setter Property="MinWidth" Value="30" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
-
-    <Style Selector="Button.icon PathIcon">
-      <Setter Property="Width" Value="15" />
-      <Setter Property="Height" Value="15" />
-    </Style>
-
-    <Style Selector="Button.danger">
-      <Setter Property="Foreground" Value="#A33B2E" />
-      <Setter Property="BorderBrush" Value="#D8B4AE" />
-    </Style>
-
-    <Style Selector="Button.link">
-      <Setter Property="Padding" Value="6,1" />
-      <Setter Property="MinHeight" Value="22" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource AccentStrongBrush}" />
-    </Style>
-
-    <Style Selector="ComboBox">
-      <Setter Property="MaxDropDownHeight" Value="260" />
-      <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="False" />
-      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
-    </Style>
-
-    <Style Selector="ListBox.navigation">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Padding" Value="0" />
-    </Style>
-
-    <Style Selector="ListBox.navigation ListBoxItem">
-      <Setter Property="Margin" Value="0,2" />
-      <Setter Property="Padding" Value="10,8" />
-      <Setter Property="MinHeight" Value="40" />
-    </Style>
-
-    <Style Selector="TextBlock.navigation-group">
-      <Setter Property="Foreground" Value="{StaticResource NavigationMutedBrush}" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-
-    <Style Selector="StackPanel.navigation-folder">
-      <Setter Property="Margin" Value="0" />
-    </Style>
-
-    <Style Selector="Border.navigation-folder-header">
-      <Setter Property="Padding" Value="10,4" />
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-
-    <Style Selector="Border.navigation-folder-header PathIcon">
-      <Setter Property="Width" Value="14" />
-      <Setter Property="Height" Value="14" />
-      <Setter Property="Foreground" Value="{StaticResource NavigationMutedBrush}" />
-    </Style>
+    <StyleInclude Source="/UI/Themes/Typography.axaml" />
+    <StyleInclude Source="/UI/Themes/Controls.axaml" />
+    <StyleInclude Source="/UI/Themes/Navigation.axaml" />
+    <StyleInclude Source="/UI/Themes/DataGrid.axaml" />
   </Application.Styles>
 </Application>

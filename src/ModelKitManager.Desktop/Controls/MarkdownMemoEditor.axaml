@@ -6,15 +6,31 @@
     xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
   <StackPanel Spacing="8">
-    <WrapPanel x:Name="MemoToolbar" Orientation="Horizontal">
-      <Button Content="B" FontWeight="Bold" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Bold" Click="Bold_OnClick" />
-      <Button Content="I" FontStyle="Italic" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Italic" Click="Italic_OnClick" />
-      <Button Content="Heading" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Heading" Click="Heading_OnClick" />
-      <Button Content="Bullets" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Bulleted list" Click="Bullets_OnClick" />
-      <Button Content="Numbering" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Numbered list" Click="Numbering_OnClick" />
-      <Button Content="Link" Focusable="False" Classes="compact" Margin="0,0,4,4" ToolTip.Tip="Link" Click="Link_OnClick" />
-      <Button Content="Code" Focusable="False" Classes="compact" Margin="0,0,0,4" ToolTip.Tip="Inline code" Click="Code_OnClick" />
-    </WrapPanel>
+    <Border Classes="command-bar" Padding="6">
+      <WrapPanel x:Name="MemoToolbar" Orientation="Horizontal">
+        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Bold" AutomationProperties.Name="Bold" Click="Bold_OnClick">
+          <PathIcon Data="{StaticResource IconBold}" />
+        </Button>
+        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Italic" AutomationProperties.Name="Italic" Click="Italic_OnClick">
+          <PathIcon Data="{StaticResource IconItalic}" />
+        </Button>
+        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Heading" AutomationProperties.Name="Heading" Click="Heading_OnClick">
+          <PathIcon Data="{StaticResource IconHeading}" />
+        </Button>
+        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Bulleted list" AutomationProperties.Name="Bulleted list" Click="Bullets_OnClick">
+          <PathIcon Data="{StaticResource IconBullets}" />
+        </Button>
+        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Numbered list" AutomationProperties.Name="Numbered list" Click="Numbering_OnClick">
+          <PathIcon Data="{StaticResource IconNumbering}" />
+        </Button>
+        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Link" AutomationProperties.Name="Insert link" Click="Link_OnClick">
+          <PathIcon Data="{StaticResource IconLink}" />
+        </Button>
+        <Button Focusable="False" Classes="compact icon" ToolTip.Tip="Inline code" AutomationProperties.Name="Inline code" Click="Code_OnClick">
+          <PathIcon Data="{StaticResource IconCode}" />
+        </Button>
+      </WrapPanel>
+    </Border>
 
     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
       <StackPanel Spacing="5">
@@ -24,6 +40,7 @@
             Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
             AcceptsReturn="True"
             AcceptsTab="False"
+            Classes="form-input"
             IsInactiveSelectionHighlightEnabled="True"
             TextWrapping="Wrap"
             MinHeight="180"
@@ -36,10 +53,10 @@
         <Border
             MinHeight="180"
             Padding="10"
-            Background="{StaticResource SubtleSurfaceBrush}"
-            BorderBrush="{StaticResource BorderBrush}"
+            Background="{DynamicResource SubtleSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
-            CornerRadius="4">
+            CornerRadius="{StaticResource ControlCornerRadius}">
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <controls:MarkdownMemoViewer
                 Markdown="{Binding Text, ElementName=MemoTextBox}"

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ModelKitManager.Desktop.Services;
+using ModelKitManager.Desktop.UI;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
@@ -50,18 +51,18 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
         PrimaryItems = new ObservableCollection<NavigationItemViewModel>
         {
-            new("Kits", NavigationPageKey.Kits, kits),
-            new("Summary", NavigationPageKey.Summary, summary),
-            new("Add Kit", NavigationPageKey.AddKit, addKit),
-            new("Lookups", NavigationPageKey.Lookups, lookups)
+            new("Kits", FluentIconData.Kits, NavigationPageKey.Kits, kits),
+            new("Summary", FluentIconData.Summary, NavigationPageKey.Summary, summary),
+            new("Add Kit", FluentIconData.Add, NavigationPageKey.AddKit, addKit),
+            new("Lookups", FluentIconData.Lookups, NavigationPageKey.Lookups, lookups)
         };
 
         ToolItems = new ObservableCollection<NavigationItemViewModel>
         {
-            new("Import", NavigationPageKey.Import, import),
-            new("Export", NavigationPageKey.Export, export),
-            new("Backup", NavigationPageKey.Backup, backup),
-            new("Settings", NavigationPageKey.Settings, settings)
+            new("Import", FluentIconData.Import, NavigationPageKey.Import, import),
+            new("Export", FluentIconData.Export, NavigationPageKey.Export, export),
+            new("Backup", FluentIconData.Backup, NavigationPageKey.Backup, backup),
+            new("Settings", FluentIconData.Settings, NavigationPageKey.Settings, settings)
         };
 
         SelectedPrimaryItem = PrimaryItems[0];

@@ -19,58 +19,118 @@ public sealed class ApplicationThemeService : IApplicationThemeService
     private static readonly IReadOnlyDictionary<ApplicationTheme, ThemePalette> Palettes =
         new Dictionary<ApplicationTheme, ThemePalette>
         {
-            [ApplicationTheme.Light] = new(
-                ThemeVariant.Light,
-                "#F4F6F5",
-                "#242726",
-                "#ECEFED",
-                "#A9B0AD",
-                "#FFFFFF",
-                "#EEF2F0",
-                "#D9DFDC",
-                "#2F6F5E",
-                "#255849",
-                "#1F2422",
-                "#66706B"),
-            [ApplicationTheme.Dark] = new(
-                ThemeVariant.Dark,
-                "#151819",
-                "#111314",
-                "#F0F3F2",
-                "#9DA5A2",
-                "#202426",
-                "#2B3135",
-                "#3A4248",
-                "#4AA38B",
-                "#69C3AA",
-                "#F0F3F2",
-                "#A9B0AD"),
-            [ApplicationTheme.Windows] = new(
-                ThemeVariant.Light,
-                "#F3F3F3",
-                "#F3F3F3",
-                "#1B1B1B",
-                "#5C5C5C",
-                "#FFFFFF",
-                "#F7F7F7",
-                "#D0D0D0",
-                "#0078D4",
-                "#005A9E",
-                "#1B1B1B",
-                "#616161"),
-            [ApplicationTheme.Bootstrap] = new(
-                ThemeVariant.Light,
-                "#F8F9FA",
-                "#212529",
-                "#F8F9FA",
-                "#ADB5BD",
-                "#FFFFFF",
-                "#F1F3F5",
-                "#DEE2E6",
-                "#0D6EFD",
-                "#0A58CA",
-                "#212529",
-                "#6C757D")
+            [ApplicationTheme.Light] = new ThemePalette
+            {
+                ThemeVariant = ThemeVariant.Light,
+                AppBackground = Parse("#F5F5F5"),
+                NavigationBackground = Parse("#F0F0F0"),
+                NavigationForeground = Parse("#202020"),
+                NavigationMuted = Parse("#616161"),
+                NavigationSelection = Parse("#E2EAE7"),
+                Surface = Parse("#FFFFFF"),
+                SubtleSurface = Parse("#F8F8F8"),
+                ElevatedSurface = Parse("#FFFFFF"),
+                Border = Parse("#E0E0E0"),
+                StrongBorder = Parse("#C7C7C7"),
+                Text = Parse("#1B1B1B"),
+                MutedText = Parse("#5F5F5F"),
+                DisabledText = Parse("#929292"),
+                Accent = Parse("#2F6F5E"),
+                AccentHover = Parse("#285F50"),
+                AccentPressed = Parse("#204C40"),
+                AccentStrong = Parse("#255849"),
+                AccentForeground = Parse("#FFFFFF"),
+                Success = Parse("#0F7B4D"),
+                Warning = Parse("#9A6700"),
+                Error = Parse("#B42318"),
+                ErrorHover = Parse("#FDE7E5"),
+                Selection = Parse("#DCEBE6"),
+                Focus = Parse("#0F6CBD")
+            },
+            [ApplicationTheme.Dark] = new ThemePalette
+            {
+                ThemeVariant = ThemeVariant.Dark,
+                AppBackground = Parse("#202020"),
+                NavigationBackground = Parse("#191919"),
+                NavigationForeground = Parse("#F4F4F4"),
+                NavigationMuted = Parse("#B7B7B7"),
+                NavigationSelection = Parse("#30473F"),
+                Surface = Parse("#2B2B2B"),
+                SubtleSurface = Parse("#252525"),
+                ElevatedSurface = Parse("#303030"),
+                Border = Parse("#404040"),
+                StrongBorder = Parse("#575757"),
+                Text = Parse("#F5F5F5"),
+                MutedText = Parse("#C2C2C2"),
+                DisabledText = Parse("#8A8A8A"),
+                Accent = Parse("#4AA38B"),
+                AccentHover = Parse("#5CB49D"),
+                AccentPressed = Parse("#3A826F"),
+                AccentStrong = Parse("#79C7B2"),
+                AccentForeground = Parse("#FFFFFF"),
+                Success = Parse("#55B889"),
+                Warning = Parse("#F2C661"),
+                Error = Parse("#FF8A80"),
+                ErrorHover = Parse("#50302D"),
+                Selection = Parse("#344C45"),
+                Focus = Parse("#76B9ED")
+            },
+            [ApplicationTheme.Windows] = new ThemePalette
+            {
+                ThemeVariant = ThemeVariant.Light,
+                AppBackground = Parse("#F3F3F3"),
+                NavigationBackground = Parse("#EFEFEF"),
+                NavigationForeground = Parse("#1B1B1B"),
+                NavigationMuted = Parse("#5C5C5C"),
+                NavigationSelection = Parse("#DCEAF7"),
+                Surface = Parse("#FFFFFF"),
+                SubtleSurface = Parse("#F7F7F7"),
+                ElevatedSurface = Parse("#FFFFFF"),
+                Border = Parse("#E1E1E1"),
+                StrongBorder = Parse("#C5C5C5"),
+                Text = Parse("#1B1B1B"),
+                MutedText = Parse("#616161"),
+                DisabledText = Parse("#929292"),
+                Accent = Parse("#0067C0"),
+                AccentHover = Parse("#005A9E"),
+                AccentPressed = Parse("#004578"),
+                AccentStrong = Parse("#005A9E"),
+                AccentForeground = Parse("#FFFFFF"),
+                Success = Parse("#107C10"),
+                Warning = Parse("#8A5D00"),
+                Error = Parse("#C42B1C"),
+                ErrorHover = Parse("#FDE7E5"),
+                Selection = Parse("#E1EFFA"),
+                Focus = Parse("#005FB8")
+            },
+            [ApplicationTheme.Bootstrap] = new ThemePalette
+            {
+                ThemeVariant = ThemeVariant.Light,
+                AppBackground = Parse("#F8F9FA"),
+                NavigationBackground = Parse("#F1F3F5"),
+                NavigationForeground = Parse("#212529"),
+                NavigationMuted = Parse("#6C757D"),
+                NavigationSelection = Parse("#E2EAF5"),
+                Surface = Parse("#FFFFFF"),
+                SubtleSurface = Parse("#F8F9FA"),
+                ElevatedSurface = Parse("#FFFFFF"),
+                Border = Parse("#DEE2E6"),
+                StrongBorder = Parse("#ADB5BD"),
+                Text = Parse("#212529"),
+                MutedText = Parse("#6C757D"),
+                DisabledText = Parse("#9CA2A8"),
+                Accent = Parse("#0D6EFD"),
+                AccentHover = Parse("#0B5ED7"),
+                AccentPressed = Parse("#0A58CA"),
+                AccentStrong = Parse("#0A58CA"),
+                AccentForeground = Parse("#FFFFFF"),
+                Success = Parse("#198754"),
+                Warning = Parse("#997404"),
+                Error = Parse("#B02A37"),
+                ErrorHover = Parse("#F8D7DA"),
+                Selection = Parse("#E7F1FF"),
+                Focus = Parse("#0D6EFD")
+            }
         };
 
     public ApplicationThemeService()
@@ -121,13 +181,26 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         SetBrush(resources, "NavigationBackgroundBrush", palette.NavigationBackground);
         SetBrush(resources, "NavigationForegroundBrush", palette.NavigationForeground);
         SetBrush(resources, "NavigationMutedBrush", palette.NavigationMuted);
+        SetBrush(resources, "NavigationSelectionBrush", palette.NavigationSelection);
         SetBrush(resources, "SurfaceBrush", palette.Surface);
         SetBrush(resources, "SubtleSurfaceBrush", palette.SubtleSurface);
+        SetBrush(resources, "ElevatedSurfaceBrush", palette.ElevatedSurface);
         SetBrush(resources, "BorderBrush", palette.Border);
+        SetBrush(resources, "StrongBorderBrush", palette.StrongBorder);
         SetBrush(resources, "AccentBrush", palette.Accent);
+        SetBrush(resources, "AccentHoverBrush", palette.AccentHover);
+        SetBrush(resources, "AccentPressedBrush", palette.AccentPressed);
         SetBrush(resources, "AccentStrongBrush", palette.AccentStrong);
+        SetBrush(resources, "AccentForegroundBrush", palette.AccentForeground);
         SetBrush(resources, "TextBrush", palette.Text);
         SetBrush(resources, "MutedTextBrush", palette.MutedText);
+        SetBrush(resources, "DisabledTextBrush", palette.DisabledText);
+        SetBrush(resources, "SuccessBrush", palette.Success);
+        SetBrush(resources, "WarningBrush", palette.Warning);
+        SetBrush(resources, "ErrorBrush", palette.Error);
+        SetBrush(resources, "ErrorHoverBrush", palette.ErrorHover);
+        SetBrush(resources, "SelectionBrush", palette.Selection);
+        SetBrush(resources, "FocusBrush", palette.Focus);
     }
 
     private static void SetBrush(IResourceDictionary resources, string key, Color color)
@@ -139,6 +212,11 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         }
 
         resources[key] = new SolidColorBrush(color);
+    }
+
+    private static Color Parse(string value)
+    {
+        return Color.Parse(value);
     }
 
     private ApplicationTheme LoadTheme()
@@ -157,40 +235,56 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         DesktopSettingsFile.Save(settings with { Theme = theme.ToString() });
     }
 
-    private sealed record ThemePalette(
-        ThemeVariant ThemeVariant,
-        string AppBackgroundHex,
-        string NavigationBackgroundHex,
-        string NavigationForegroundHex,
-        string NavigationMutedHex,
-        string SurfaceHex,
-        string SubtleSurfaceHex,
-        string BorderHex,
-        string AccentHex,
-        string AccentStrongHex,
-        string TextHex,
-        string MutedTextHex)
+    private sealed class ThemePalette
     {
-        public Color AppBackground { get; } = Color.Parse(AppBackgroundHex);
+        public ThemeVariant ThemeVariant { get; init; } = ThemeVariant.Light;
 
-        public Color NavigationBackground { get; } = Color.Parse(NavigationBackgroundHex);
+        public Color AppBackground { get; init; }
 
-        public Color NavigationForeground { get; } = Color.Parse(NavigationForegroundHex);
+        public Color NavigationBackground { get; init; }
 
-        public Color NavigationMuted { get; } = Color.Parse(NavigationMutedHex);
+        public Color NavigationForeground { get; init; }
 
-        public Color Surface { get; } = Color.Parse(SurfaceHex);
+        public Color NavigationMuted { get; init; }
 
-        public Color SubtleSurface { get; } = Color.Parse(SubtleSurfaceHex);
+        public Color NavigationSelection { get; init; }
 
-        public Color Border { get; } = Color.Parse(BorderHex);
+        public Color Surface { get; init; }
 
-        public Color Accent { get; } = Color.Parse(AccentHex);
+        public Color SubtleSurface { get; init; }
 
-        public Color AccentStrong { get; } = Color.Parse(AccentStrongHex);
+        public Color ElevatedSurface { get; init; }
 
-        public Color Text { get; } = Color.Parse(TextHex);
+        public Color Border { get; init; }
 
-        public Color MutedText { get; } = Color.Parse(MutedTextHex);
+        public Color StrongBorder { get; init; }
+
+        public Color Text { get; init; }
+
+        public Color MutedText { get; init; }
+
+        public Color DisabledText { get; init; }
+
+        public Color Accent { get; init; }
+
+        public Color AccentHover { get; init; }
+
+        public Color AccentPressed { get; init; }
+
+        public Color AccentStrong { get; init; }
+
+        public Color AccentForeground { get; init; }
+
+        public Color Success { get; init; }
+
+        public Color Warning { get; init; }
+
+        public Color Error { get; init; }
+
+        public Color ErrorHover { get; init; }
+
+        public Color Selection { get; init; }
+
+        public Color Focus { get; init; }
     }
 }
