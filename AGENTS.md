@@ -203,6 +203,23 @@ Do not test restore behavior against the user's active database casually.
 ## Avalonia conventions
 
 - Compiled bindings are disabled, so the project uses classic binding syntax.
+- `App.axaml` loads the base Fluent and DataGrid themes, then merges the
+  application design system under `src/ModelKitManager.Desktop/UI/Themes`.
+  Keep semantic colors in `Colors.axaml`, dimensions in `Metrics.axaml`, shared
+  icon paths in `Icons.axaml`, and class-scoped styles in the remaining theme
+  files. Update every palette in `ApplicationThemeService` when adding a new
+  semantic brush; do not add view-specific literal colors.
+- The main shell uses `SplitView`. It is expanded inline at desktop widths and
+  becomes a compact overlay below 980 px. Keep navigation icons in
+  `UI/FluentIconData.cs`, retain tooltips and accessible names for icon-only
+  states, and keep the native platform title bar.
+- Page titles and subtitles belong to the main shell. Page views should begin
+  with contextual commands, filters, or content and use the shared
+  `command-bar`, card, typography, input, and DataGrid style classes rather than
+  repeating a page header.
+- `MessageDialogWindow` is the shared confirmation and error-dialog surface.
+  Preserve its safe focus, Enter/Escape, and action-order behavior when changing
+  dialogs.
 - Keep view state and commands in view models; use code-behind for control-level
   input/selection behavior that is awkward to express through MVVM.
 - Use application brush resources from `App.axaml` so controls respond to theme
@@ -262,6 +279,12 @@ of unrelated work.
 
 ## Working practices
 
+- `AGENTS.md` is a living document. Whenever a task changes the project's
+  tools, dependencies, architecture, workflows, commands, conventions,
+  structure, or direction, review the relevant `AGENTS.md` files and update
+  them as part of the same task. Remove obsolete guidance and do not wait for a
+  separate request. Do not edit an unchanged file merely to create a
+  documentation diff.
 - Inspect `git status` and the relevant diff before editing. Preserve unrelated
   user changes; the worktree is often intentionally dirty.
 - Prefer the smallest change consistent with the existing layer and UI pattern.

@@ -1,7 +1,6 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Layout;
+using ModelKitManager.Desktop.Views;
 
 namespace ModelKitManager.Desktop.Services;
 
@@ -13,90 +12,28 @@ public sealed class UserDialogService : IUserDialogService
         string confirmText,
         string cancelText = "Cancel")
     {
-        var dialog = CreateDialog(title, message, confirmText, cancelText, out var confirmButton, out var cancelButton);
+        var dialog = new MessageDialogWindow(
+            title,
+            message,
+            confirmText,
+            cancelText,
+            isDestructive: true,
+            isError: false);
 
-        confirmButton.Click += (_, _) => dialog.Close(true);
-        cancelButton!.Click += (_, _) => dialog.Close(false);
-
-        return ShowDialogAsync(dialog, false);
+        return ShowDialogAsync(dialog, defaultResult: false);
     }
 
     public async Task ShowErrorAsync(string title, string message)
     {
-        var dialog = CreateDialog(title, message, "OK", null, out var confirmButton, out _);
+        var dialog = new MessageDialogWindow(
+            title,
+            message,
+            "OK",
+            cancelText: null,
+            isDestructive: false,
+            isError: true);
 
-        confirmButton.Click += (_, _) => dialog.Close(true);
-
-        await ShowDialogAsync(dialog, true);
-    }
-
-    private static Window CreateDialog(
-        string title,
-        string message,
-        string confirmText,
-        string? cancelText,
-        out Button confirmButton,
-        out Button? cancelButton)
-    {
-        confirmButton = new Button
-        {
-            Content = confirmText,
-            MinWidth = 92,
-            HorizontalContentAlignment = HorizontalAlignment.Center
-        };
-
-        cancelButton = cancelText is null
-            ? null
-            : new Button
-            {
-                Content = cancelText,
-                MinWidth = 92,
-                HorizontalContentAlignment = HorizontalAlignment.Center
-            };
-
-        var actions = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-
-        if (cancelButton is not null)
-        {
-            actions.Children.Add(cancelButton);
-        }
-
-        actions.Children.Add(confirmButton);
-
-        return new Window
-        {
-            Title = title,
-            Width = 420,
-            SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            CanResize = false,
-            Content = new StackPanel
-            {
-                Margin = new Thickness(20),
-                Spacing = 16,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = title,
-                        FontSize = 18,
-                        FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap
-                    },
-                    new TextBlock
-                    {
-                        Text = message,
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap
-                    },
-                    actions
-                }
-            }
-        };
+        await ShowDialogAsync(dialog, defaultResult: true);
     }
 
     private static Task<bool> ShowDialogAsync(Window dialog, bool defaultResult)

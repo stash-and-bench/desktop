@@ -5,17 +5,28 @@
     xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
-    <StackPanel Spacing="6">
-      <TextBlock Text="Scalemates import" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-      <TextBlock
-          Text="Import a CSV exported from Scalemates My stash. Existing Scalemates links are skipped while multiple owned copies are preserved."
-          TextWrapping="Wrap"
-          Classes="muted" />
-    </StackPanel>
+    <Border Classes="command-bar">
+      <Grid RowDefinitions="Auto,Auto">
+        <StackPanel>
+          <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
+          <TextBlock
+              Text="Existing Scalemates links are skipped while multiple owned copies are preserved."
+              TextWrapping="Wrap"
+              Classes="caption"
+              Margin="0,2,0,0" />
+        </StackPanel>
+        <ProgressBar
+            Grid.Row="1"
+            Margin="0,10,0,0"
+            Classes="page-progress"
+            IsIndeterminate="True"
+            IsVisible="{Binding IsBusy}" />
+      </Grid>
+    </Border>
 
     <ScrollViewer Grid.Row="1">
       <StackPanel Spacing="16">
-        <Border Classes="panel" Padding="18">
+        <Border Classes="card" Padding="20">
           <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
             <StackPanel Spacing="5">
               <TextBlock Text="Select export file" Classes="section-title" />
@@ -25,20 +36,20 @@
                   Classes="muted" />
             </StackPanel>
 
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
-              <Button Content="Select Scalemates CSV" Command="{Binding SelectFileCommand}" />
+            <WrapPanel Grid.Row="1" Orientation="Horizontal">
+              <Button Content="Select Scalemates CSV" Command="{Binding SelectFileCommand}" Margin="0,0,8,0" />
               <Button Content="Import selected file" Classes="primary" Command="{Binding ImportCommand}" />
-            </StackPanel>
+            </WrapPanel>
 
             <StackPanel Grid.Row="2" Spacing="5">
               <TextBlock Text="Selected file" Classes="field-label" />
-              <TextBlock Text="{Binding SelectedFileName}" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding SelectedFileName}" Foreground="{DynamicResource TextBrush}" />
               <TextBlock Text="{Binding SelectedFileLocation}" TextWrapping="Wrap" Classes="muted" />
             </StackPanel>
 
             <StackPanel Grid.Row="3" Spacing="5" Width="280" HorizontalAlignment="Left">
               <TextBlock Text="Status for imported kits" Classes="field-label" />
-              <controls:WheelComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch">
                 <controls:WheelComboBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock Text="{Binding DisplayName}" />
@@ -47,13 +58,13 @@
               </controls:WheelComboBox>
             </StackPanel>
 
-            <ProgressBar Grid.Row="4" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
+            <ProgressBar Grid.Row="4" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Classes="page-progress" />
 
             <TextBlock Grid.Row="5" Text="{Binding StatusText}" TextWrapping="Wrap" Classes="muted" />
           </Grid>
         </Border>
 
-        <Border Classes="panel" Padding="18">
+        <Border Classes="subtle-card" Padding="18">
           <StackPanel Spacing="12">
             <TextBlock Text="Field mapping" Classes="section-title" />
             <TextBlock
@@ -67,43 +78,43 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="panel" Padding="18">
+        <Border Classes="card" Padding="20">
           <StackPanel Spacing="14">
             <TextBlock Text="Last import result" Classes="section-title" />
             <TextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" Classes="muted" />
 
             <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
-              <Border Classes="metric">
+              <Border Classes="metric accent">
                 <StackPanel Spacing="3">
-                  <TextBlock Text="{Binding TotalRows}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Text="{Binding TotalRows}" Classes="metric-value" />
                   <TextBlock Text="Rows read" Classes="muted" />
                 </StackPanel>
               </Border>
               <Border Grid.Column="1" Classes="metric">
                 <StackPanel Spacing="3">
-                  <TextBlock Text="{Binding ImportedRows}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Text="{Binding ImportedRows}" Classes="metric-value" />
                   <TextBlock Text="Imported" Classes="muted" />
                 </StackPanel>
               </Border>
               <Border Grid.Column="2" Classes="metric">
                 <StackPanel Spacing="3">
-                  <TextBlock Text="{Binding SkippedExistingRows}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Text="{Binding SkippedExistingRows}" Classes="metric-value" />
                   <TextBlock Text="Already imported" Classes="muted" />
                 </StackPanel>
               </Border>
               <Border Grid.Column="3" Classes="metric">
                 <StackPanel Spacing="3">
-                  <TextBlock Text="{Binding InvalidRows}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                  <TextBlock Text="{Binding InvalidRows}" Classes="metric-value" />
                   <TextBlock Text="Invalid" Classes="muted" />
                 </StackPanel>
               </Border>
             </Grid>
 
             <DataGrid
+                Classes="modern-grid"
                 ItemsSource="{Binding Errors}"
                 IsVisible="{Binding HasErrors}"
                 AutoGenerateColumns="False"
-                GridLinesVisibility="Horizontal"
                 IsReadOnly="True"
                 Height="180">
               <DataGrid.Columns>

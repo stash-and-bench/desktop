@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ModelKitManager.Desktop.ViewModels;
 
@@ -7,9 +9,13 @@ namespace ModelKitManager.Desktop.Views;
 
 public sealed partial class KitsPage : UserControl
 {
+    private const double CompactDetailsThreshold = 720;
+    private bool _isCompactDetailsLayout;
+
     public KitsPage()
     {
         InitializeComponent();
+        SizeChanged += OnPageSizeChanged;
     }
 
     private void KitsGrid_OnDoubleTapped(object? sender, TappedEventArgs e)
@@ -26,5 +32,76 @@ public sealed partial class KitsPage : UserControl
             viewModel.EditCommand.Execute(kit);
             e.Handled = true;
         }
+    }
+
+    private void ViewDetailsButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_isCompactDetailsLayout)
+        {
+            ShowCompactDetails();
+        }
+    }
+
+    private void CloseDetailsButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_isCompactDetailsLayout)
+        {
+            ShowCompactCollection();
+        }
+    }
+
+    private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        var useCompactLayout = e.NewSize.Width < CompactDetailsThreshold;
+        FilterGrid.Columns = e.NewSize.Width < 900 ? 2 : 4;
+        if (useCompactLayout == _isCompactDetailsLayout)
+        {
+            return;
+        }
+
+        _isCompactDetailsLayout = useCompactLayout;
+        if (useCompactLayout)
+        {
+            ShowCompactCollection();
+            return;
+        }
+
+        CollectionContentGrid.ColumnDefinitions.Clear();
+        CollectionContentGrid.ColumnDefinitions.Add(
+            new ColumnDefinition(new GridLength(3, GridUnitType.Star)));
+        CollectionContentGrid.ColumnDefinitions.Add(
+            new ColumnDefinition(new GridLength(1.15, GridUnitType.Star)));
+        Grid.SetColumn(CollectionPanel, 0);
+        Grid.SetColumn(DetailsPanel, 1);
+        CollectionPanel.IsVisible = true;
+        DetailsPanel.IsVisible = true;
+        CloseDetailsButton.IsVisible = false;
+    }
+
+    private void ShowCompactCollection()
+    {
+        SetCompactColumns(collectionWidth: 1, detailsWidth: 0);
+        CollectionPanel.IsVisible = true;
+        DetailsPanel.IsVisible = false;
+        CloseDetailsButton.IsVisible = false;
+    }
+
+    private void ShowCompactDetails()
+    {
+        SetCompactColumns(collectionWidth: 0, detailsWidth: 1);
+        CollectionPanel.IsVisible = false;
+        DetailsPanel.IsVisible = true;
+        CloseDetailsButton.IsVisible = true;
+    }
+
+    private void SetCompactColumns(double collectionWidth, double detailsWidth)
+    {
+        CollectionContentGrid.ColumnDefinitions.Clear();
+        CollectionContentGrid.ColumnDefinitions.Add(
+            new ColumnDefinition(new GridLength(collectionWidth, GridUnitType.Star)));
+        CollectionContentGrid.ColumnDefinitions.Add(
+            new ColumnDefinition(new GridLength(detailsWidth, GridUnitType.Star)));
+        Grid.SetColumn(CollectionPanel, 0);
+        Grid.SetColumn(DetailsPanel, 1);
     }
 }

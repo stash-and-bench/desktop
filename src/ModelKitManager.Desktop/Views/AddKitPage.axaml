@@ -5,14 +5,21 @@
     xmlns:views="using:ModelKitManager.Desktop.Views">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <StackPanel>
-        <TextBlock Text="{Binding Title}" Classes="section-title" />
-        <TextBlock Text="{Binding LookupSummary}" Classes="muted" Margin="0,3,0,0" />
-      </StackPanel>
+    <Border Classes="command-bar">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding LookupSummary}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
+        </StackPanel>
 
-      <Button Grid.Column="1" Content="Reload Lookups" Command="{Binding LoadLookupsCommand}" VerticalAlignment="Center" />
-    </Grid>
+        <Button Grid.Column="1" Command="{Binding LoadLookupsCommand}" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Width="16" Height="16" Data="{StaticResource IconRefresh}" />
+            <TextBlock Text="Reload lookups" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
 
     <views:KitEditForm Grid.Row="1" />
   </Grid>

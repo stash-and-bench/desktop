@@ -3,24 +3,19 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <Grid RowDefinitions="Auto,*" RowSpacing="16">
-    <StackPanel Spacing="6">
-      <TextBlock Text="Database backup" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-      <TextBlock Text="Create and restore consistent SQLite backups in the configured destination." TextWrapping="Wrap" Classes="muted" />
-    </StackPanel>
-
-    <ScrollViewer Grid.Row="1">
+  <Grid>
+    <ScrollViewer>
       <StackPanel Spacing="16">
-        <Border Classes="panel" Padding="18">
+        <Border Classes="card" Padding="20">
           <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
             <StackPanel Spacing="5">
               <TextBlock Text="Current database location" Classes="field-label" />
-              <TextBlock Text="{Binding DatabaseLocation}" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding DatabaseLocation}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
             </StackPanel>
 
             <StackPanel Grid.Row="1" Spacing="5">
               <TextBlock Text="Backup folder location" Classes="field-label" />
-              <TextBlock Text="{Binding BackupDestinationLocation}" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding BackupDestinationLocation}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
               <TextBlock Text="{Binding BackupDestinationDescription}" TextWrapping="Wrap" Classes="muted" />
             </StackPanel>
 
@@ -28,7 +23,7 @@
               <Button Content="{Binding BackupButtonText}" Classes="primary" Command="{Binding BackUpToOneDriveCommand}" />
             </StackPanel>
 
-            <ProgressBar Grid.Row="3" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
+            <ProgressBar Grid.Row="3" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Classes="page-progress" />
 
             <StackPanel Grid.Row="4" Spacing="5">
               <TextBlock Text="Last backup result" Classes="field-label" />
@@ -37,7 +32,7 @@
           </Grid>
         </Border>
 
-        <Border Classes="panel" Padding="18">
+        <Border Classes="card" Padding="20">
           <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
             <StackPanel Spacing="5">
               <TextBlock Text="Restore from backup" Classes="section-title" />
@@ -48,7 +43,7 @@
               <Button Content="Refresh backups" Command="{Binding RefreshBackupsCommand}" />
               <Button
                   Content="Restore selected backup"
-                  Classes="primary"
+                  Classes="danger"
                   Command="{Binding RestoreSelectedBackupCommand}" />
             </StackPanel>
 
@@ -59,11 +54,11 @@
 
             <DataGrid
                 Grid.Row="3"
+                Classes="modern-grid"
                 ItemsSource="{Binding AvailableBackups}"
                 SelectedItem="{Binding SelectedBackup}"
                 AutoGenerateColumns="False"
                 CanUserSortColumns="True"
-                GridLinesVisibility="Horizontal"
                 IsReadOnly="True"
                 SelectionMode="Single"
                 Height="220">
@@ -77,10 +72,10 @@
 
             <StackPanel Grid.Row="4" Spacing="5">
               <TextBlock Text="Selected backup file" Classes="field-label" />
-              <TextBlock Text="{Binding SelectedBackupFilePath}" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" />
+              <TextBlock Text="{Binding SelectedBackupFilePath}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
             </StackPanel>
 
-            <ProgressBar Grid.Row="5" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
+            <ProgressBar Grid.Row="5" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Classes="page-progress" />
 
             <StackPanel Grid.Row="6" Spacing="5">
               <TextBlock Text="Last restore result" Classes="field-label" />

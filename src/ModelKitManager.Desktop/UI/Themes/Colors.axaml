@@ -1,0 +1,36 @@
+<ResourceDictionary
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Light is the packaged default. ApplicationThemeService updates these
+       semantic brushes together when the user selects another palette. -->
+  <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F5F5F5" />
+  <SolidColorBrush x:Key="NavigationBackgroundBrush" Color="#F0F0F0" />
+  <SolidColorBrush x:Key="NavigationForegroundBrush" Color="#202020" />
+  <SolidColorBrush x:Key="NavigationMutedBrush" Color="#616161" />
+  <SolidColorBrush x:Key="NavigationSelectionBrush" Color="#E2EAE7" />
+
+  <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#F8F8F8" />
+  <SolidColorBrush x:Key="ElevatedSurfaceBrush" Color="#FFFFFF" />
+
+  <SolidColorBrush x:Key="BorderBrush" Color="#E0E0E0" />
+  <SolidColorBrush x:Key="StrongBorderBrush" Color="#C7C7C7" />
+
+  <SolidColorBrush x:Key="TextBrush" Color="#1B1B1B" />
+  <SolidColorBrush x:Key="MutedTextBrush" Color="#5F5F5F" />
+  <SolidColorBrush x:Key="DisabledTextBrush" Color="#929292" />
+
+  <SolidColorBrush x:Key="AccentBrush" Color="#2F6F5E" />
+  <SolidColorBrush x:Key="AccentHoverBrush" Color="#285F50" />
+  <SolidColorBrush x:Key="AccentPressedBrush" Color="#204C40" />
+  <SolidColorBrush x:Key="AccentStrongBrush" Color="#255849" />
+  <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF" />
+
+  <SolidColorBrush x:Key="SuccessBrush" Color="#0F7B4D" />
+  <SolidColorBrush x:Key="WarningBrush" Color="#9A6700" />
+  <SolidColorBrush x:Key="ErrorBrush" Color="#B42318" />
+  <SolidColorBrush x:Key="ErrorHoverBrush" Color="#FDE7E5" />
+  <SolidColorBrush x:Key="SelectionBrush" Color="#DCEBE6" />
+  <SolidColorBrush x:Key="FocusBrush" Color="#0F6CBD" />
+</ResourceDictionary>
