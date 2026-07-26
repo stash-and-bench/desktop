@@ -9,6 +9,13 @@
       <SolidColorBrush x:Key="NavigationMutedBrush" Color="#BFDEE2E6" />
       <SolidColorBrush x:Key="NavigationSelectionBrush" Color="#031633" />
 
+      <Color x:Key="AppLeftPaneGradientStartColor">#2A2F34</Color>
+      <Color x:Key="AppLeftPaneGradientMiddleColor">#272C31</Color>
+      <Color x:Key="AppLeftPaneGradientEndColor">#23272B</Color>
+      <Color x:Key="AppMainPaneGradientStartColor">#23272B</Color>
+      <Color x:Key="AppMainPaneGradientMiddleColor">#212529</Color>
+      <Color x:Key="AppMainPaneGradientEndColor">#1D2124</Color>
+
       <SolidColorBrush x:Key="SurfaceBrush" Color="#2B3035" />
       <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#343A40" />
       <SolidColorBrush x:Key="TertiarySurfaceBrush" Color="#1A1D20" />

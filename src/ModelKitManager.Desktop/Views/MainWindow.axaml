@@ -21,7 +21,7 @@
 
     <SplitView.Pane>
       <Border
-          Background="{DynamicResource NavigationBackgroundBrush}"
+          Background="{DynamicResource AppLeftPaneBackgroundBrush}"
           BorderBrush="{DynamicResource BorderBrush}"
           BorderThickness="0,0,1,0">
         <Grid RowDefinitions="72,*,Auto">
@@ -135,9 +135,8 @@
       </Border>
     </SplitView.Pane>
 
-    <Grid RowDefinitions="Auto,*,30" Background="{DynamicResource AppBackgroundBrush}">
+    <Grid RowDefinitions="Auto,*,30" Background="{DynamicResource AppMainPaneBackgroundBrush}">
       <Border
-          Background="{DynamicResource AppBackgroundBrush}"
           BorderBrush="{DynamicResource BorderBrush}"
           BorderThickness="0,0,0,1">
         <Grid Margin="16,12,24,12" ColumnDefinitions="Auto,*" ColumnSpacing="12">

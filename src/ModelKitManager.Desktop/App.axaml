@@ -42,6 +42,7 @@
       </ResourceDictionary.ThemeDictionaries>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="/UI/Themes/Colors.axaml" />
+        <ResourceInclude Source="/UI/Themes/PaneGradients.axaml" />
         <ResourceInclude Source="/UI/Themes/Metrics.axaml" />
         <ResourceInclude Source="/UI/Themes/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
