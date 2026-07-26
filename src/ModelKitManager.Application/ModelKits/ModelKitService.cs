@@ -4,6 +4,7 @@ using ModelKitManager.Application.Results;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
 using ModelKitManager.Domain.Extensions;
+using ModelKitManager.Domain.Scales;
 using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Application.ModelKits;
@@ -118,8 +119,12 @@ public sealed class ModelKitService(
                 ? kits.OrderByDescending(modelKit => modelKit.Manufacturer == null ? null : modelKit.Manufacturer.Name)
                 : kits.OrderBy(modelKit => modelKit.Manufacturer == null ? null : modelKit.Manufacturer.Name),
             ModelKitSortField.Scale => descending
-                ? kits.OrderByDescending(modelKit => modelKit.Scale == null ? null : modelKit.Scale.Name)
-                : kits.OrderBy(modelKit => modelKit.Scale == null ? null : modelKit.Scale.Name),
+                ? kits.OrderByDescending(
+                    modelKit => modelKit.Scale == null ? null : modelKit.Scale.Name,
+                    ModelScaleComparer.Instance)
+                : kits.OrderBy(
+                    modelKit => modelKit.Scale == null ? null : modelKit.Scale.Name,
+                    ModelScaleComparer.Instance),
             ModelKitSortField.KitKind => descending
                 ? kits.OrderByDescending(modelKit => modelKit.KitKind == null ? null : modelKit.KitKind.Name)
                 : kits.OrderBy(modelKit => modelKit.KitKind == null ? null : modelKit.KitKind.Name),

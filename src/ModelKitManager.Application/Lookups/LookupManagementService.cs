@@ -1,6 +1,7 @@
 using ModelKitManager.Application.Persistence;
 using ModelKitManager.Application.Results;
 using ModelKitManager.Domain.Entities;
+using ModelKitManager.Domain.Scales;
 
 namespace ModelKitManager.Application.Lookups;
 
@@ -21,7 +22,7 @@ public sealed class LookupManagementService(
         return lookupType switch
         {
             LookupType.Manufacturer => ListAsync(manufacturers, activeOnly, cancellationToken),
-            LookupType.Scale => ListAsync(scales, activeOnly, cancellationToken),
+            LookupType.Scale => ListScalesAsync(activeOnly, cancellationToken),
             LookupType.Seller => ListAsync(sellers, activeOnly, cancellationToken),
             LookupType.KitKind => ListAsync(kitKinds, activeOnly, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
@@ -84,6 +85,19 @@ public sealed class LookupManagementService(
         var lookups = await store.ListAsync(activeOnly, cancellationToken);
 
         return lookups.Select(Map).ToArray();
+    }
+
+    private async Task<IReadOnlyList<LookupValueDto>> ListScalesAsync(
+        bool activeOnly,
+        CancellationToken cancellationToken)
+    {
+        var lookups = await scales.ListAsync(activeOnly, cancellationToken);
+
+        return lookups
+            .OrderBy(lookup => lookup.Name, ModelScaleComparer.Instance)
+            .ThenBy(lookup => lookup.Id)
+            .Select(Map)
+            .ToArray();
     }
 
     private static async Task<SaveLookupResult> CreateAsync<TLookup>(

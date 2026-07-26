@@ -25,7 +25,8 @@ Current platform and main libraries:
 
 ## Repository structure and dependency direction
 
-The solution entry point is `ModelKitManager.slnx` and contains four projects:
+The solution entry point is `ModelKitManager.slnx` and contains four production
+projects plus one test project:
 
 | Project | Responsibility |
 | --- | --- |
@@ -33,6 +34,7 @@ The solution entry point is `ModelKitManager.slnx` and contains four projects:
 | `ModelKitManager.Application` | Use cases, validation, DTOs, persistence abstractions, import/export, backup contracts, and currency conversion. It depends only on Domain. |
 | `ModelKitManager.Infrastructure` | EF Core stores, SQLite mapping/migrations, database initialization, backup, and restore. It depends on Application and Domain. |
 | `ModelKitManager.Desktop` | Avalonia views, controls, view models, dialogs, file pickers, desktop settings, navigation, and the composition root. It depends on Application and Infrastructure. |
+| `ModelKitManager.Tests` | xUnit tests for domain rules, application ordering, and focused desktop view-model behavior. It references Domain, Application, and Desktop. |
 
 Keep this direction intact. Domain must not reference EF Core or Avalonia.
 Application services must work through interfaces such as `IModelKitStore` and
@@ -102,6 +104,28 @@ Important behavior:
 - Migrations live in
   `src/ModelKitManager.Infrastructure/Persistence/Migrations` and are applied at
   application startup.
+
+## Model scale ordering
+
+Scale lookup values are stored and displayed through `Scale.Name`; sorting must
+never normalize, trim, or rewrite that value. The reusable rule lives in
+`src/ModelKitManager.Domain/Scales`:
+
+- `ModelScaleParser` accepts only the complete grammar
+  `1[/:][1-9][0-9]*` with an `int`-range denominator. Whitespace, leading
+  zeroes, other separators, signs, and overflow are invalid.
+- `ModelScaleComparer` places valid scales first by ascending numeric
+  denominator, using the original text as a deterministic tie-break. Invalid
+  non-empty values follow using `CurrentCultureIgnoreCase` plus an ordinal
+  tie-break; empty string and `null` are last, in that order.
+
+Apply this comparer in C# rather than provider-specific SQL whenever a
+user-visible scale collection, kit scale sort, or scale report is ordered.
+`KitLookupService` supplies the sorted scale collections used by the shared
+create/edit form and Kits filter; `LookupManagementService` sorts the Scales
+management list; and Summary applies it to the scale breakdown. Preserve
+selected lookup references across collection reloads, and insert an assigned
+inactive scale at its comparer-determined position.
 
 When adding or changing a persisted kit field, trace it through all relevant
 layers: domain entity, save/details/list DTOs, `ModelKitService` validation and
@@ -260,10 +284,15 @@ dotnet restore ModelKitManager.slnx
 dotnet build ModelKitManager.slnx -v minimal
 ```
 
-There are currently no test projects. The minimum verification for every change
-is a successful full solution build plus `git diff --check`. For UI changes,
-also perform focused manual verification when it is safe to use the active local
-database.
+Run automated tests with:
+
+```powershell
+dotnet test ModelKitManager.slnx -v minimal
+```
+
+The minimum verification for every change is a successful full solution test
+run and build plus `git diff --check`. For UI changes, also perform focused
+manual verification when it is safe to use the active local database.
 
 For memo-editor changes, explicitly verify both paths: formatting with no
 selection inserts and selects a placeholder, while formatting existing selected
