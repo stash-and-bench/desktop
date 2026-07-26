@@ -7,7 +7,7 @@
       <Setter Property="Margin" Value="4,2" />
       <Setter Property="Padding" Value="8,7" />
       <Setter Property="MinHeight" Value="40" />
-      <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
       <Setter Property="Foreground" Value="{DynamicResource NavigationForegroundBrush}" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Template">

@@ -56,7 +56,7 @@
             Background="{DynamicResource SubtleSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
-            CornerRadius="{StaticResource ControlCornerRadius}">
+            CornerRadius="{DynamicResource ControlCornerRadius}">
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <controls:MarkdownMemoViewer
                 Markdown="{Binding Text, ElementName=MemoTextBox}"

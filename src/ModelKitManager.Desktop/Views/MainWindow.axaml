@@ -123,7 +123,7 @@
               Grid.Row="2"
               Margin="12"
               Padding="10"
-              CornerRadius="{StaticResource ControlCornerRadius}"
+              CornerRadius="{DynamicResource ControlCornerRadius}"
               Background="{DynamicResource SubtleSurfaceBrush}"
               IsVisible="{Binding #NavigationSplitView.IsPaneOpen}">
             <StackPanel Spacing="3">
@@ -162,7 +162,7 @@
 
       <Border
           Grid.Row="1"
-          Padding="{StaticResource PagePadding}"
+          Padding="{DynamicResource PagePadding}"
           ClipToBounds="True">
         <ContentControl
             Content="{Binding CurrentPage}"

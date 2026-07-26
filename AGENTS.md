@@ -139,6 +139,9 @@ the desktop UI presents them as a formatted Memo.
   paragraphs, preserved line breaks, headings, emphasis, lists, safe links, and
   inline code. Unsupported blocks, raw HTML, images, tables, and task lists are
   non-active/plain content.
+- `MarkdownMemoViewer` resolves its inline-code background from semantic
+  resources and rebuilds generated runs when `ActualThemeVariant` changes.
+  Keep non-XAML rendering theme-aware when adding cached brushes or visuals.
 - Bold and italic preview styling is applied directly to generated Avalonia
   `Run` instances through the viewer's inline-style context. Do not replace
   this with nested Avalonia `Bold`/`Italic` span containers: those containers
@@ -176,6 +179,12 @@ raises `LocalCurrencyChanged`; affected view models subscribe and refresh their
 labels/values. `ApplicationThemeService` updates the Avalonia theme variant and
 the color resources defined in `App.axaml`.
 
+Theme choices are persisted by enum name in `desktop-settings.json`.
+`ApplicationTheme` uses explicit numeric values; append new choices without
+renaming, reordering, or reusing existing values. The legacy light `Bootstrap`
+palette and the independent `BootstrapDark` custom variant must remain distinct
+for saved-setting compatibility.
+
 The application currently registers `MockExchangeRateProvider`; the configured
 API base URL is not yet used by a live provider. Do not describe conversions as
 live network rates unless that registration changes.
@@ -207,8 +216,14 @@ Do not test restore behavior against the user's active database casually.
   application design system under `src/ModelKitManager.Desktop/UI/Themes`.
   Keep semantic colors in `Colors.axaml`, dimensions in `Metrics.axaml`, shared
   icon paths in `Icons.axaml`, and class-scoped styles in the remaining theme
-  files. Update every palette in `ApplicationThemeService` when adding a new
-  semantic brush; do not add view-specific literal colors.
+  files. `BootstrapDarkTheme.axaml` is the isolated dictionary for the custom
+  `AppThemeVariants.BootstrapDark` variant, whose fallback is
+  `ThemeVariant.Dark`. `ApplicationThemeService` promotes that dictionary's
+  semantic brushes and metrics while selected, then removes those overrides
+  before applying another theme. Update every standard palette in
+  `ApplicationThemeService` and the Bootstrap Dark dictionary when adding a
+  semantic brush; use `DynamicResource` for theme-dependent colors and metrics,
+  and do not add view-specific literal colors.
 - The main shell uses `SplitView`. It is expanded inline at desktop widths and
   becomes a compact overlay below 980 px. Keep navigation icons in
   `UI/FluentIconData.cs`, retain tooltips and accessible names for icon-only
@@ -276,6 +291,12 @@ Builds currently report `NU1903` for the transitive
 `SQLitePCLRaw.lib.e_sqlite3` 2.1.11 package. Treat it as a known baseline warning,
 not as proof that a new change failed, and do not suppress or upgrade it as part
 of unrelated work.
+
+For theme changes, verify runtime switching from every existing option to the
+changed theme and back, then verify startup restoration with isolated
+application data. Exercise the shell, form controls, DataGrids, dialogs,
+flyouts, Markdown preview, focus, disabled, validation, and selection states
+without using the active user database.
 
 ## Working practices
 
