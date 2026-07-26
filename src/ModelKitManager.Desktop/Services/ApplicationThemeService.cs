@@ -15,6 +15,12 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         "NavigationForegroundBrush",
         "NavigationMutedBrush",
         "NavigationSelectionBrush",
+        "AppLeftPaneGradientStartColor",
+        "AppLeftPaneGradientMiddleColor",
+        "AppLeftPaneGradientEndColor",
+        "AppMainPaneGradientStartColor",
+        "AppMainPaneGradientMiddleColor",
+        "AppMainPaneGradientEndColor",
         "SurfaceBrush",
         "SubtleSurfaceBrush",
         "TertiarySurfaceBrush",
@@ -105,6 +111,12 @@ public sealed class ApplicationThemeService : IApplicationThemeService
                 NavigationForeground = Parse("#202020"),
                 NavigationMuted = Parse("#616161"),
                 NavigationSelection = Parse("#E2EAE7"),
+                LeftPaneGradientStart = Parse("#F1F5F3"),
+                LeftPaneGradientMiddle = Parse("#EFF2F1"),
+                LeftPaneGradientEnd = Parse("#EBEEED"),
+                MainPaneGradientStart = Parse("#F8F9F9"),
+                MainPaneGradientMiddle = Parse("#F5F6F6"),
+                MainPaneGradientEnd = Parse("#F2F4F3"),
                 Surface = Parse("#FFFFFF"),
                 SubtleSurface = Parse("#F8F8F8"),
                 ElevatedSurface = Parse("#FFFFFF"),
@@ -133,6 +145,12 @@ public sealed class ApplicationThemeService : IApplicationThemeService
                 NavigationForeground = Parse("#F4F4F4"),
                 NavigationMuted = Parse("#B7B7B7"),
                 NavigationSelection = Parse("#30473F"),
+                LeftPaneGradientStart = Parse("#222725"),
+                LeftPaneGradientMiddle = Parse("#1E2321"),
+                LeftPaneGradientEnd = Parse("#1B1F1E"),
+                MainPaneGradientStart = Parse("#232524"),
+                MainPaneGradientMiddle = Parse("#202221"),
+                MainPaneGradientEnd = Parse("#1D1F1E"),
                 Surface = Parse("#2B2B2B"),
                 SubtleSurface = Parse("#252525"),
                 ElevatedSurface = Parse("#303030"),
@@ -161,6 +179,12 @@ public sealed class ApplicationThemeService : IApplicationThemeService
                 NavigationForeground = Parse("#1B1B1B"),
                 NavigationMuted = Parse("#5C5C5C"),
                 NavigationSelection = Parse("#DCEAF7"),
+                LeftPaneGradientStart = Parse("#F3F6F9"),
+                LeftPaneGradientMiddle = Parse("#EFF2F5"),
+                LeftPaneGradientEnd = Parse("#EAEEF2"),
+                MainPaneGradientStart = Parse("#F7F8FA"),
+                MainPaneGradientMiddle = Parse("#F4F5F7"),
+                MainPaneGradientEnd = Parse("#F1F3F5"),
                 Surface = Parse("#FFFFFF"),
                 SubtleSurface = Parse("#F7F7F7"),
                 ElevatedSurface = Parse("#FFFFFF"),
@@ -187,15 +211,21 @@ public sealed class ApplicationThemeService : IApplicationThemeService
                 AppBackground = Parse("#F8F9FA"),
                 NavigationBackground = Parse("#F1F3F5"),
                 NavigationForeground = Parse("#212529"),
-                NavigationMuted = Parse("#6C757D"),
+                NavigationMuted = Parse("#626B74"),
                 NavigationSelection = Parse("#E2EAF5"),
+                LeftPaneGradientStart = Parse("#F4F6F9"),
+                LeftPaneGradientMiddle = Parse("#F0F3F6"),
+                LeftPaneGradientEnd = Parse("#ECEFF3"),
+                MainPaneGradientStart = Parse("#FAFAFB"),
+                MainPaneGradientMiddle = Parse("#F7F8F9"),
+                MainPaneGradientEnd = Parse("#F4F5F6"),
                 Surface = Parse("#FFFFFF"),
                 SubtleSurface = Parse("#F8F9FA"),
                 ElevatedSurface = Parse("#FFFFFF"),
                 Border = Parse("#DEE2E6"),
                 StrongBorder = Parse("#ADB5BD"),
                 Text = Parse("#212529"),
-                MutedText = Parse("#6C757D"),
+                MutedText = Parse("#626B74"),
                 DisabledText = Parse("#9CA2A8"),
                 Accent = Parse("#0D6EFD"),
                 AccentHover = Parse("#0B5ED7"),
@@ -275,6 +305,12 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         SetBrush(resources, "NavigationForegroundBrush", palette.NavigationForeground);
         SetBrush(resources, "NavigationMutedBrush", palette.NavigationMuted);
         SetBrush(resources, "NavigationSelectionBrush", palette.NavigationSelection);
+        SetColor(resources, "AppLeftPaneGradientStartColor", palette.LeftPaneGradientStart);
+        SetColor(resources, "AppLeftPaneGradientMiddleColor", palette.LeftPaneGradientMiddle);
+        SetColor(resources, "AppLeftPaneGradientEndColor", palette.LeftPaneGradientEnd);
+        SetColor(resources, "AppMainPaneGradientStartColor", palette.MainPaneGradientStart);
+        SetColor(resources, "AppMainPaneGradientMiddleColor", palette.MainPaneGradientMiddle);
+        SetColor(resources, "AppMainPaneGradientEndColor", palette.MainPaneGradientEnd);
         SetBrush(resources, "SurfaceBrush", palette.Surface);
         SetBrush(resources, "SubtleSurfaceBrush", palette.SubtleSurface);
         SetBrush(resources, "TertiarySurfaceBrush", palette.SubtleSurface);
@@ -378,6 +414,11 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         resources[key] = new SolidColorBrush(color);
     }
 
+    private static void SetColor(IResourceDictionary resources, string key, Color color)
+    {
+        resources[key] = color;
+    }
+
     private static Color Parse(string value)
     {
         return Color.Parse(value);
@@ -419,6 +460,18 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         public Color NavigationMuted { get; init; }
 
         public Color NavigationSelection { get; init; }
+
+        public Color LeftPaneGradientStart { get; init; }
+
+        public Color LeftPaneGradientMiddle { get; init; }
+
+        public Color LeftPaneGradientEnd { get; init; }
+
+        public Color MainPaneGradientStart { get; init; }
+
+        public Color MainPaneGradientMiddle { get; init; }
+
+        public Color MainPaneGradientEnd { get; init; }
 
         public Color Surface { get; init; }
 

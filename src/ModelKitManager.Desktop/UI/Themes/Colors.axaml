@@ -10,6 +10,14 @@
   <SolidColorBrush x:Key="NavigationMutedBrush" Color="#616161" />
   <SolidColorBrush x:Key="NavigationSelectionBrush" Color="#E2EAE7" />
 
+  <!-- Safe Light defaults for the shared pane-gradient brushes. -->
+  <Color x:Key="AppLeftPaneGradientStartColor">#F1F5F3</Color>
+  <Color x:Key="AppLeftPaneGradientMiddleColor">#EFF2F1</Color>
+  <Color x:Key="AppLeftPaneGradientEndColor">#EBEEED</Color>
+  <Color x:Key="AppMainPaneGradientStartColor">#F8F9F9</Color>
+  <Color x:Key="AppMainPaneGradientMiddleColor">#F5F6F6</Color>
+  <Color x:Key="AppMainPaneGradientEndColor">#F2F4F3</Color>
+
   <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#F8F8F8" />
   <SolidColorBrush x:Key="TertiarySurfaceBrush" Color="#F8F8F8" />

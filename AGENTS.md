@@ -215,15 +215,19 @@ Do not test restore behavior against the user's active database casually.
 - `App.axaml` loads the base Fluent and DataGrid themes, then merges the
   application design system under `src/ModelKitManager.Desktop/UI/Themes`.
   Keep semantic colors in `Colors.axaml`, dimensions in `Metrics.axaml`, shared
-  icon paths in `Icons.axaml`, and class-scoped styles in the remaining theme
-  files. `BootstrapDarkTheme.axaml` is the isolated dictionary for the custom
+  icon paths in `Icons.axaml`, shared pane-gradient geometry in
+  `PaneGradients.axaml`, and class-scoped styles in the remaining theme files.
+  `AppLeftPaneBackgroundBrush` and `AppMainPaneBackgroundBrush` are the only
+  shell pane backgrounds; their six `App*PaneGradient*Color` resources must
+  receive deliberate values in every theme and must not be hardcoded in views.
+  `BootstrapDarkTheme.axaml` is the isolated dictionary for the custom
   `AppThemeVariants.BootstrapDark` variant, whose fallback is
   `ThemeVariant.Dark`. `ApplicationThemeService` promotes that dictionary's
-  semantic brushes and metrics while selected, then removes those overrides
-  before applying another theme. Update every standard palette in
-  `ApplicationThemeService` and the Bootstrap Dark dictionary when adding a
-  semantic brush; use `DynamicResource` for theme-dependent colors and metrics,
-  and do not add view-specific literal colors.
+  semantic brushes, gradient colors, and metrics while selected, then removes
+  those overrides before applying another theme. Update every standard palette
+  in `ApplicationThemeService` and the Bootstrap Dark dictionary when adding a
+  semantic brush or color; use `DynamicResource` for theme-dependent colors and
+  metrics, and do not add view-specific literal colors.
 - The main shell uses `SplitView`. It is expanded inline at desktop widths and
   becomes a compact overlay below 980 px. Keep navigation icons in
   `UI/FluentIconData.cs`, retain tooltips and accessible names for icon-only

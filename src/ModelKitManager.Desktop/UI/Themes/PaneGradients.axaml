@@ -1,0 +1,35 @@
+<ResourceDictionary
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Pane gradient geometry is shared; every theme supplies the semantic colors. -->
+  <LinearGradientBrush
+      x:Key="AppLeftPaneBackgroundBrush"
+      StartPoint="0%,0%"
+      EndPoint="100%,100%">
+    <GradientStop
+        Color="{DynamicResource AppLeftPaneGradientStartColor}"
+        Offset="0" />
+    <GradientStop
+        Color="{DynamicResource AppLeftPaneGradientMiddleColor}"
+        Offset="0.55" />
+    <GradientStop
+        Color="{DynamicResource AppLeftPaneGradientEndColor}"
+        Offset="1" />
+  </LinearGradientBrush>
+
+  <LinearGradientBrush
+      x:Key="AppMainPaneBackgroundBrush"
+      StartPoint="0%,0%"
+      EndPoint="100%,100%">
+    <GradientStop
+        Color="{DynamicResource AppMainPaneGradientStartColor}"
+        Offset="0" />
+    <GradientStop
+        Color="{DynamicResource AppMainPaneGradientMiddleColor}"
+        Offset="0.5" />
+    <GradientStop
+        Color="{DynamicResource AppMainPaneGradientEndColor}"
+        Offset="1" />
+  </LinearGradientBrush>
+</ResourceDictionary>
