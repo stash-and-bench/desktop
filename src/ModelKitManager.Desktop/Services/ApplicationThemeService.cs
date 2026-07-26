@@ -8,12 +8,90 @@ namespace ModelKitManager.Desktop.Services;
 
 public sealed class ApplicationThemeService : IApplicationThemeService
 {
+    private static readonly string[] BootstrapDarkOverrideKeys =
+    [
+        "AppBackgroundBrush",
+        "NavigationBackgroundBrush",
+        "NavigationForegroundBrush",
+        "NavigationMutedBrush",
+        "NavigationSelectionBrush",
+        "SurfaceBrush",
+        "SubtleSurfaceBrush",
+        "TertiarySurfaceBrush",
+        "ElevatedSurfaceBrush",
+        "InputBackgroundBrush",
+        "DialogBackgroundBrush",
+        "InlineCodeBackgroundBrush",
+        "TextBrush",
+        "MutedTextBrush",
+        "TertiaryTextBrush",
+        "EmphasizedTextBrush",
+        "DisabledTextBrush",
+        "LinkBrush",
+        "LinkHoverBrush",
+        "BorderBrush",
+        "TranslucentBorderBrush",
+        "StrongBorderBrush",
+        "FocusBrush",
+        "FocusRingBrush",
+        "AccentBrush",
+        "AccentHoverBrush",
+        "AccentPressedBrush",
+        "AccentStrongBrush",
+        "AccentForegroundBrush",
+        "SecondaryAccentBrush",
+        "SecondaryAccentHoverBrush",
+        "SecondaryAccentPressedBrush",
+        "SecondaryEmphasisBrush",
+        "SuccessBrush",
+        "SuccessHoverBrush",
+        "SuccessPressedBrush",
+        "SuccessEmphasisBrush",
+        "InfoBrush",
+        "InfoEmphasisBrush",
+        "WarningBrush",
+        "WarningEmphasisBrush",
+        "WarningForegroundBrush",
+        "ErrorBrush",
+        "ErrorHoverBrush",
+        "ErrorPressedBrush",
+        "DangerEmphasisBrush",
+        "SelectionBrush",
+        "SelectionBorderBrush",
+        "SelectionTextBrush",
+        "ValidationSuccessBrush",
+        "ValidationErrorBrush",
+        "PrimarySubtleBrush",
+        "PrimarySubtleBorderBrush",
+        "SecondarySubtleBrush",
+        "SecondarySubtleBorderBrush",
+        "SuccessSubtleBrush",
+        "SuccessSubtleBorderBrush",
+        "InfoSubtleBrush",
+        "InfoSubtleBorderBrush",
+        "WarningSubtleBrush",
+        "WarningSubtleBorderBrush",
+        "DangerSubtleBrush",
+        "DangerSubtleBorderBrush",
+        "PagePadding",
+        "CardPadding",
+        "CompactCardPadding",
+        "ControlPadding",
+        "CompactControlPadding",
+        "DialogBorderThickness",
+        "ControlCornerRadius",
+        "CardCornerRadius",
+        "DialogCornerRadius",
+        "ControlMinHeight"
+    ];
+
     private static readonly ApplicationThemeOption[] ThemeOptions =
     [
         new(ApplicationTheme.Light, "Light", "Light surfaces with the current green accent."),
         new(ApplicationTheme.Dark, "Dark", "Dark surfaces with a softened green accent."),
         new(ApplicationTheme.Windows, "Standard Windows colors", "Windows-style neutral surfaces and blue accent."),
-        new(ApplicationTheme.Bootstrap, "Bootstrap-like colors", "Bootstrap-inspired blue accent with clean light surfaces.")
+        new(ApplicationTheme.Bootstrap, "Bootstrap-like colors", "Bootstrap-inspired blue accent with clean light surfaces."),
+        new(ApplicationTheme.BootstrapDark, "Bootstrap Dark", "Compact dark surfaces inspired by Bootstrap 5.3 dark color mode.")
     ];
 
     private static readonly IReadOnlyDictionary<ApplicationTheme, ThemePalette> Palettes =
@@ -130,6 +208,11 @@ public sealed class ApplicationThemeService : IApplicationThemeService
                 ErrorHover = Parse("#F8D7DA"),
                 Selection = Parse("#E7F1FF"),
                 Focus = Parse("#0D6EFD")
+            },
+            [ApplicationTheme.BootstrapDark] = new ThemePalette
+            {
+                ThemeVariant = AppThemeVariants.BootstrapDark,
+                ApplySemanticBrushes = false
             }
         };
 
@@ -165,8 +248,18 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         var application = Avalonia.Application.Current;
         if (application is not null)
         {
+            RemoveBootstrapDarkOverrides(application.Resources);
+
+            if (palette.ApplySemanticBrushes)
+            {
+                ApplyPalette(application.Resources, palette);
+            }
+            else
+            {
+                ApplyBootstrapDarkOverrides(application.Resources);
+            }
+
             application.RequestedThemeVariant = palette.ThemeVariant;
-            ApplyPalette(application.Resources, palette);
         }
 
         if (save)
@@ -184,8 +277,13 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         SetBrush(resources, "NavigationSelectionBrush", palette.NavigationSelection);
         SetBrush(resources, "SurfaceBrush", palette.Surface);
         SetBrush(resources, "SubtleSurfaceBrush", palette.SubtleSurface);
+        SetBrush(resources, "TertiarySurfaceBrush", palette.SubtleSurface);
         SetBrush(resources, "ElevatedSurfaceBrush", palette.ElevatedSurface);
+        SetBrush(resources, "InputBackgroundBrush", palette.Surface);
+        SetBrush(resources, "DialogBackgroundBrush", palette.AppBackground);
+        SetBrush(resources, "InlineCodeBackgroundBrush", WithAlpha(palette.MutedText, 0x1C));
         SetBrush(resources, "BorderBrush", palette.Border);
+        SetBrush(resources, "TranslucentBorderBrush", WithAlpha(palette.StrongBorder, 0x66));
         SetBrush(resources, "StrongBorderBrush", palette.StrongBorder);
         SetBrush(resources, "AccentBrush", palette.Accent);
         SetBrush(resources, "AccentHoverBrush", palette.AccentHover);
@@ -194,13 +292,79 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         SetBrush(resources, "AccentForegroundBrush", palette.AccentForeground);
         SetBrush(resources, "TextBrush", palette.Text);
         SetBrush(resources, "MutedTextBrush", palette.MutedText);
+        SetBrush(resources, "TertiaryTextBrush", WithAlpha(palette.MutedText, 0xBF));
+        SetBrush(resources, "EmphasizedTextBrush", palette.Text);
         SetBrush(resources, "DisabledTextBrush", palette.DisabledText);
+        SetBrush(resources, "LinkBrush", palette.AccentStrong);
+        SetBrush(resources, "LinkHoverBrush", palette.AccentHover);
+        SetBrush(resources, "SecondaryAccentBrush", palette.MutedText);
+        SetBrush(resources, "SecondaryAccentHoverBrush", palette.StrongBorder);
+        SetBrush(resources, "SecondaryAccentPressedBrush", palette.DisabledText);
+        SetBrush(resources, "SecondaryEmphasisBrush", palette.MutedText);
         SetBrush(resources, "SuccessBrush", palette.Success);
+        SetBrush(resources, "SuccessHoverBrush", palette.Success);
+        SetBrush(resources, "SuccessPressedBrush", palette.Success);
+        SetBrush(resources, "SuccessEmphasisBrush", palette.Success);
+        SetBrush(resources, "InfoBrush", palette.Focus);
+        SetBrush(resources, "InfoEmphasisBrush", palette.Focus);
         SetBrush(resources, "WarningBrush", palette.Warning);
+        SetBrush(resources, "WarningEmphasisBrush", palette.Warning);
+        SetBrush(resources, "WarningForegroundBrush", palette.Text);
         SetBrush(resources, "ErrorBrush", palette.Error);
         SetBrush(resources, "ErrorHoverBrush", palette.ErrorHover);
+        SetBrush(resources, "ErrorPressedBrush", palette.Error);
+        SetBrush(resources, "DangerEmphasisBrush", palette.Error);
         SetBrush(resources, "SelectionBrush", palette.Selection);
+        SetBrush(resources, "SelectionBorderBrush", palette.Accent);
+        SetBrush(resources, "SelectionTextBrush", palette.Text);
         SetBrush(resources, "FocusBrush", palette.Focus);
+        SetBrush(resources, "FocusRingBrush", WithAlpha(palette.Focus, 0x40));
+        SetBrush(resources, "ValidationSuccessBrush", palette.Success);
+        SetBrush(resources, "ValidationErrorBrush", palette.Error);
+        SetBrush(resources, "PrimarySubtleBrush", palette.Selection);
+        SetBrush(resources, "PrimarySubtleBorderBrush", palette.Accent);
+        SetBrush(resources, "SecondarySubtleBrush", WithAlpha(palette.MutedText, 0x20));
+        SetBrush(resources, "SecondarySubtleBorderBrush", palette.MutedText);
+        SetBrush(resources, "SuccessSubtleBrush", WithAlpha(palette.Success, 0x20));
+        SetBrush(resources, "SuccessSubtleBorderBrush", palette.Success);
+        SetBrush(resources, "InfoSubtleBrush", WithAlpha(palette.Focus, 0x20));
+        SetBrush(resources, "InfoSubtleBorderBrush", palette.Focus);
+        SetBrush(resources, "WarningSubtleBrush", WithAlpha(palette.Warning, 0x20));
+        SetBrush(resources, "WarningSubtleBorderBrush", palette.Warning);
+        SetBrush(resources, "DangerSubtleBrush", WithAlpha(palette.Error, 0x20));
+        SetBrush(resources, "DangerSubtleBorderBrush", palette.Error);
+    }
+
+    private static void ApplyBootstrapDarkOverrides(IResourceDictionary resources)
+    {
+        if (!resources.ThemeDictionaries.TryGetValue(
+                AppThemeVariants.BootstrapDark,
+                out var bootstrapDarkResources))
+        {
+            throw new InvalidOperationException("The Bootstrap Dark theme resources are not loaded.");
+        }
+
+        foreach (var key in BootstrapDarkOverrideKeys)
+        {
+            if (!bootstrapDarkResources.TryGetResource(
+                    key,
+                    AppThemeVariants.BootstrapDark,
+                    out var resource))
+            {
+                throw new InvalidOperationException(
+                    $"The Bootstrap Dark theme resource '{key}' is missing.");
+            }
+
+            resources[key] = resource;
+        }
+    }
+
+    private static void RemoveBootstrapDarkOverrides(IResourceDictionary resources)
+    {
+        foreach (var key in BootstrapDarkOverrideKeys)
+        {
+            resources.Remove(key);
+        }
     }
 
     private static void SetBrush(IResourceDictionary resources, string key, Color color)
@@ -217,6 +381,11 @@ public sealed class ApplicationThemeService : IApplicationThemeService
     private static Color Parse(string value)
     {
         return Color.Parse(value);
+    }
+
+    private static Color WithAlpha(Color color, byte alpha)
+    {
+        return Color.FromArgb(alpha, color.R, color.G, color.B);
     }
 
     private ApplicationTheme LoadTheme()
@@ -237,6 +406,8 @@ public sealed class ApplicationThemeService : IApplicationThemeService
 
     private sealed class ThemePalette
     {
+        public bool ApplySemanticBrushes { get; init; } = true;
+
         public ThemeVariant ThemeVariant { get; init; } = ThemeVariant.Light;
 
         public Color AppBackground { get; init; }

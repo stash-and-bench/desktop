@@ -2,6 +2,7 @@
     x:Class="ModelKitManager.Desktop.App"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:ModelKitManager.Desktop.Services"
     xmlns:views="using:ModelKitManager.Desktop.Views"
     xmlns:vm="using:ModelKitManager.Desktop.ViewModels">
 
@@ -34,6 +35,11 @@
 
   <Application.Resources>
     <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceInclude
+            x:Key="{x:Static services:AppThemeVariants.BootstrapDark}"
+            Source="/UI/Themes/BootstrapDarkTheme.axaml" />
+      </ResourceDictionary.ThemeDictionaries>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="/UI/Themes/Colors.axaml" />
         <ResourceInclude Source="/UI/Themes/Metrics.axaml" />

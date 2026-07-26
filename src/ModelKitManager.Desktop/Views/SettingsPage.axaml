@@ -9,7 +9,7 @@
       <StackPanel Spacing="24">
         <StackPanel Spacing="8">
           <TextBlock Text="Theme" Classes="section-title" />
-          <TextBlock Text="Choose the application palette. The dark option uses Avalonia's dark Fluent variant." Classes="muted" TextWrapping="Wrap" />
+          <TextBlock Text="Choose the application palette. Dark themes use Avalonia's dark Fluent controls as their native fallback." Classes="muted" TextWrapping="Wrap" />
           <controls:WheelComboBox
               Classes="form-input"
               ItemsSource="{Binding Themes}"

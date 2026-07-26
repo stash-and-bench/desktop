@@ -31,6 +31,7 @@ public sealed class MarkdownMemoViewer : UserControl
     public MarkdownMemoViewer()
     {
         Content = _content;
+        ActualThemeVariantChanged += (_, _) => Render();
         Render();
     }
 
@@ -220,7 +221,7 @@ public sealed class MarkdownMemoViewer : UserControl
             case CodeInline code:
                 var codeRun = CreateStyledRun(code.Content, style);
                 codeRun.FontFamily = MonospaceFont;
-                codeRun.Background = new SolidColorBrush(Color.FromArgb(28, 127, 127, 127));
+                codeRun.Background = FindBrush("InlineCodeBackgroundBrush");
                 target.Add(codeRun);
                 break;
 
@@ -339,6 +340,14 @@ public sealed class MarkdownMemoViewer : UserControl
             Text = text,
             TextWrapping = TextWrapping.Wrap
         };
+    }
+
+    private IBrush? FindBrush(string resourceKey)
+    {
+        return TryGetResource(resourceKey, ActualThemeVariant, out var resource)
+            && resource is IBrush brush
+                ? brush
+                : null;
     }
 
     private string GetSource(MarkdownObject markdownObject)

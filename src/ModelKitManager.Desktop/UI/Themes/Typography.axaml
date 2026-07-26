@@ -26,6 +26,15 @@
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
+  <Style Selector="TextBlock.tertiary">
+    <Setter Property="Foreground" Value="{DynamicResource TertiaryTextBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.emphasized">
+    <Setter Property="Foreground" Value="{DynamicResource EmphasizedTextBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
   <Style Selector="TextBlock.caption">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
@@ -44,7 +53,13 @@
   </Style>
 
   <Style Selector="TextBlock.validation">
-    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource ValidationErrorBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <Style Selector="TextBlock.validation-success">
+    <Setter Property="Foreground" Value="{DynamicResource ValidationSuccessBrush}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

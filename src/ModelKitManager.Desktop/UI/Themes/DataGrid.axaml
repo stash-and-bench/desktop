@@ -19,14 +19,31 @@
     <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
   </Style>
 
+  <Style Selector="DataGrid.modern-grid DataGridRow:selected">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource SelectionTextBrush}" />
+  </Style>
+
+  <Style Selector="DataGrid.modern-grid DataGridRow:disabled">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DisabledTextBrush}" />
+    <Setter Property="Opacity" Value="0.7" />
+  </Style>
+
   <Style Selector="DataGrid.modern-grid DataGridColumnHeader">
     <Setter Property="MinHeight" Value="38" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
   </Style>
 
   <Style Selector="DataGrid.modern-grid DataGridCell">
     <Setter Property="Padding" Value="10,6" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+
+  <Style Selector="DataGrid.modern-grid DataGridRow:selected DataGridCell">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource SelectionTextBrush}" />
   </Style>
 </Styles>
