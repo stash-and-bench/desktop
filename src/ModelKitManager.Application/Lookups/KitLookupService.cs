@@ -2,6 +2,7 @@ using ModelKitManager.Application.Persistence;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
 using ModelKitManager.Domain.Extensions;
+using ModelKitManager.Domain.Scales;
 
 namespace ModelKitManager.Application.Lookups;
 
@@ -19,11 +20,17 @@ public sealed class KitLookupService(
         return ListLookupAsync(manufacturers, activeOnly, cancellationToken);
     }
 
-    public Task<IReadOnlyList<LookupItemDto>> ListScalesAsync(
+    public async Task<IReadOnlyList<LookupItemDto>> ListScalesAsync(
         bool activeOnly = true,
         CancellationToken cancellationToken = default)
     {
-        return ListLookupAsync(scales, activeOnly, cancellationToken);
+        var lookups = await scales.ListAsync(activeOnly, cancellationToken);
+
+        return lookups
+            .OrderBy(lookup => lookup.Name, ModelScaleComparer.Instance)
+            .ThenBy(lookup => lookup.Id)
+            .Select(Map)
+            .ToArray();
     }
 
     public Task<IReadOnlyList<LookupItemDto>> ListSellersAsync(
@@ -58,7 +65,12 @@ public sealed class KitLookupService(
         var lookups = await store.ListAsync(activeOnly, cancellationToken);
 
         return lookups
-            .Select(lookup => new LookupItemDto(lookup.Id, lookup.Name, lookup.IsActive))
+            .Select(Map)
             .ToArray();
+    }
+
+    private static LookupItemDto Map(LookupEntity lookup)
+    {
+        return new LookupItemDto(lookup.Id, lookup.Name, lookup.IsActive);
     }
 }

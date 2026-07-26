@@ -5,4 +5,7 @@
     <Project Path="src/ModelKitManager.Domain/ModelKitManager.Domain.csproj" />
     <Project Path="src/ModelKitManager.Infrastructure/ModelKitManager.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ModelKitManager.Tests/ModelKitManager.Tests.csproj" />
+  </Folder>
 </Solution>

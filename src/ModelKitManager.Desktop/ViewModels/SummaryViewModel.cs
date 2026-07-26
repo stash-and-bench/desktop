@@ -6,6 +6,7 @@ using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.Scales;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
@@ -207,7 +208,7 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
         Replace(
             ScaleBreakdown,
-            BuildNamedBreakdown(kits, kit => kit.Scale));
+            BuildScaleBreakdown(kits));
 
         Replace(
             OriginalCostTotals,
@@ -230,6 +231,17 @@ public sealed partial class SummaryViewModel : PageViewModelBase
             .OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
             .Select(group => new SummaryBreakdownItemViewModel(group.Key, group.Count(), kits.Count));
+    }
+
+    private static IEnumerable<SummaryBreakdownItemViewModel> BuildScaleBreakdown(
+        IReadOnlyCollection<ModelKitListItemDto> kits)
+    {
+        return kits.GroupBy(kit => kit.Scale)
+            .OrderBy(group => group.Key, ModelScaleComparer.Instance)
+            .Select(group => new SummaryBreakdownItemViewModel(
+                ToBreakdownLabel(group.Key),
+                group.Count(),
+                kits.Count));
     }
 
     private static bool HasRecordedCost(ModelKitListItemDto kit)

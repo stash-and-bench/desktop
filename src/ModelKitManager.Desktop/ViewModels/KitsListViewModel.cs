@@ -379,10 +379,29 @@ public sealed partial class KitsListViewModel : PageViewModelBase
 
     private async Task LoadLookupsAsync(CancellationToken cancellationToken)
     {
-        await ReplaceAsync(Manufacturers, _lookups.ListManufacturersAsync(cancellationToken: cancellationToken));
-        await ReplaceAsync(Scales, _lookups.ListScalesAsync(cancellationToken: cancellationToken));
-        await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken));
-        await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken));
+        var selectedManufacturerId = SelectedManufacturerFilter?.Id;
+        var selectedScaleId = SelectedScaleFilter?.Id;
+        var selectedSellerId = SelectedSellerFilter?.Id;
+        var selectedKitKindId = SelectedKitKindFilter?.Id;
+
+        _suppressRefresh = true;
+
+        try
+        {
+            await ReplaceAsync(Manufacturers, _lookups.ListManufacturersAsync(cancellationToken: cancellationToken));
+            await ReplaceAsync(Scales, _lookups.ListScalesAsync(cancellationToken: cancellationToken));
+            await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken));
+            await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken));
+
+            SelectedManufacturerFilter = FindById(Manufacturers, selectedManufacturerId);
+            SelectedScaleFilter = FindById(Scales, selectedScaleId);
+            SelectedSellerFilter = FindById(Sellers, selectedSellerId);
+            SelectedKitKindFilter = FindById(KitKinds, selectedKitKindId);
+        }
+        finally
+        {
+            _suppressRefresh = false;
+        }
     }
 
     private async Task RefreshCoreAsync(CancellationToken cancellationToken)
@@ -569,6 +588,15 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         {
             target.Add(item);
         }
+    }
+
+    private static LookupItemDto? FindById(
+        IEnumerable<LookupItemDto> lookups,
+        int? id)
+    {
+        return id.HasValue
+            ? lookups.FirstOrDefault(lookup => lookup.Id == id.Value)
+            : null;
     }
 }
 

@@ -7,6 +7,7 @@ using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.Scales;
 using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
@@ -421,10 +422,20 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
         try
         {
+            var selectedManufacturerId = SelectedManufacturer?.Id;
+            var selectedScale = SelectedScale;
+            var selectedSellerId = SelectedSeller?.Id;
+            var selectedKitKindId = SelectedKitKind?.Id;
+
             await ReplaceAsync(Manufacturers, _lookups.ListManufacturersAsync(cancellationToken: cancellationToken));
             await ReplaceAsync(Scales, _lookups.ListScalesAsync(cancellationToken: cancellationToken));
             await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken));
             await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken));
+
+            SelectedManufacturer = FindById(Manufacturers, selectedManufacturerId);
+            SelectedScale = RestoreSelectedScale(Scales, selectedScale);
+            SelectedSeller = FindById(Sellers, selectedSellerId);
+            SelectedKitKind = FindById(KitKinds, selectedKitKindId);
 
             _lookupsLoaded = true;
             StatusText = "Ready";
@@ -442,7 +453,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         Name = details.Name;
         ManufacturerCode = details.ManufacturerCode;
         SelectedManufacturer = FindOrAddAssignedLookup(Manufacturers, details.ManufacturerId, details.Manufacturer);
-        SelectedScale = FindOrAddAssignedLookup(Scales, details.ScaleId, details.Scale);
+        SelectedScale = FindOrAddAssignedScale(Scales, details.ScaleId, details.Scale);
         SelectedKitKind = FindOrAddAssignedLookup(KitKinds, details.KitKindId, details.KitKind);
         SelectedSeller = FindOrAddAssignedLookup(Sellers, details.SellerId, details.Seller);
         SelectedStatus = Statuses.FirstOrDefault(status => status.Status == details.Status);
@@ -777,6 +788,49 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         lookups.Add(inactiveLookup);
 
         return inactiveLookup;
+    }
+
+    private static LookupItemDto? FindOrAddAssignedScale(
+        ObservableCollection<LookupItemDto> lookups,
+        int? id,
+        string? name)
+    {
+        var existing = FindById(lookups, id);
+        if (existing is not null || !id.HasValue || string.IsNullOrWhiteSpace(name))
+        {
+            return existing;
+        }
+
+        return InsertScaleInOrder(lookups, new LookupItemDto(id.Value, name, false));
+    }
+
+    private static LookupItemDto? RestoreSelectedScale(
+        ObservableCollection<LookupItemDto> lookups,
+        LookupItemDto? selectedScale)
+    {
+        if (selectedScale is null)
+        {
+            return null;
+        }
+
+        return FindById(lookups, selectedScale.Id)
+            ?? InsertScaleInOrder(lookups, selectedScale);
+    }
+
+    private static LookupItemDto InsertScaleInOrder(
+        ObservableCollection<LookupItemDto> lookups,
+        LookupItemDto scale)
+    {
+        var insertionIndex = 0;
+
+        while (insertionIndex < lookups.Count
+               && ModelScaleComparer.Instance.Compare(lookups[insertionIndex].Name, scale.Name) <= 0)
+        {
+            insertionIndex++;
+        }
+
+        lookups.Insert(insertionIndex, scale);
+        return scale;
     }
 
     private CurrencyOption? FindCurrency(string? currencyCode)
