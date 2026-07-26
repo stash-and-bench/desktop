@@ -38,13 +38,13 @@
 
         <StackPanel Classes="filter-cell">
           <TextBlock Text="Manufacturer" Classes="field-label" />
-          <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
+          <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch">
+            <controls:LookupTypeSearchComboBox.ItemTemplate>
               <DataTemplate>
-                <TextBlock Text="{Binding Name}" />
+                <TextBlock Text="{Binding DisplayName}" />
               </DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
+            </controls:LookupTypeSearchComboBox.ItemTemplate>
+          </controls:LookupTypeSearchComboBox>
         </StackPanel>
 
         <StackPanel Classes="filter-cell">

@@ -43,13 +43,13 @@
                 <TextBlock Text="Manufacturer *" Classes="field-label" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearManufacturerCommand}" />
               </Grid>
-              <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturer}" HorizontalAlignment="Stretch">
-                <controls:WheelComboBox.ItemTemplate>
+              <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturer}" HorizontalAlignment="Stretch">
+                <controls:LookupTypeSearchComboBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock Text="{Binding DisplayName}" />
                   </DataTemplate>
-                </controls:WheelComboBox.ItemTemplate>
-              </controls:WheelComboBox>
+                </controls:LookupTypeSearchComboBox.ItemTemplate>
+              </controls:LookupTypeSearchComboBox>
               <TextBlock Text="{Binding ManufacturerValidationMessage}" Classes="validation" IsVisible="{Binding HasManufacturerValidationMessage}" />
             </StackPanel>
 
