@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 
 namespace ModelKitManager.Desktop.Controls;
 
-public sealed class WheelComboBox : ComboBox
+public class WheelComboBox : ComboBox
 {
     private static readonly AttachedProperty<bool> IsDropDownScrollViewerProperty =
         AvaloniaProperty.RegisterAttached<WheelComboBox, ScrollViewer, bool>(
