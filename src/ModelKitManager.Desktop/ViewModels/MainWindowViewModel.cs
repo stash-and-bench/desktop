@@ -32,6 +32,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public IRelayCommand NavigateToLookupsCommand => Navigation.NavigateToLookupsCommand;
 
+    public IRelayCommand NavigateToToolsCommand => Navigation.NavigateToToolsCommand;
+
     public IRelayCommand NavigateToImportCommand => Navigation.NavigateToImportCommand;
 
     public IRelayCommand NavigateToExportCommand => Navigation.NavigateToExportCommand;

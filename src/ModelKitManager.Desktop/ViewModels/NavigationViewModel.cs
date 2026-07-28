@@ -12,6 +12,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly IUserDialogService _dialogs;
     private readonly KitsListViewModel _kits;
     private readonly SummaryViewModel _summary;
+    private readonly ToolsListViewModel _tools;
+    private readonly ToolEditViewModel _toolEditor;
+    private readonly ToolCategoriesViewModel _toolCategories;
     private bool _keepEditorStateOnNextSelection;
     private bool _isUpdatingSelection;
 
@@ -27,11 +30,17 @@ public sealed partial class NavigationViewModel : ViewModelBase
     [ObservableProperty]
     private NavigationItemViewModel? selectedToolItem;
 
+    [ObservableProperty]
+    private NavigationItemViewModel? selectedWorkshopItem;
+
     public NavigationViewModel(
         KitsListViewModel kits,
         SummaryViewModel summary,
         KitEditViewModel addKit,
         LookupsViewModel lookups,
+        ToolsListViewModel tools,
+        ToolEditViewModel toolEditor,
+        ToolCategoriesViewModel toolCategories,
         ImportViewModel import,
         ExportViewModel export,
         BackupViewModel backup,
@@ -41,12 +50,21 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _kits = kits;
         _summary = summary;
         _addKit = addKit;
+        _tools = tools;
+        _toolEditor = toolEditor;
+        _toolCategories = toolCategories;
         _dialogs = dialogs;
 
         _kits.NewKitRequested += OnNewKitRequested;
         _kits.EditKitRequested += OnEditKitRequested;
         _addKit.Saved += OnKitSaved;
         _addKit.CancelRequested += OnEditCanceled;
+        _tools.NewToolRequested += OnNewToolRequested;
+        _tools.EditToolRequested += OnEditToolRequested;
+        _tools.ManageCategoriesRequested += OnManageCategoriesRequested;
+        _toolEditor.Saved += OnToolSaved;
+        _toolEditor.CancelRequested += OnToolEditCanceled;
+        _toolCategories.CloseRequested += OnToolCategoriesClosed;
         import.ImportCompleted += OnImportCompleted;
 
         PrimaryItems = new ObservableCollection<NavigationItemViewModel>
@@ -55,6 +73,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
             new("Summary", FluentIconData.Summary, NavigationPageKey.Summary, summary),
             new("Add Kit", FluentIconData.Add, NavigationPageKey.AddKit, addKit),
             new("Lookups", FluentIconData.Lookups, NavigationPageKey.Lookups, lookups)
+        };
+
+        WorkshopItems = new ObservableCollection<NavigationItemViewModel>
+        {
+            new("Tools", FluentIconData.Tools, NavigationPageKey.Tools, tools)
         };
 
         ToolItems = new ObservableCollection<NavigationItemViewModel>
@@ -69,6 +92,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     }
 
     public ObservableCollection<NavigationItemViewModel> PrimaryItems { get; }
+
+    public ObservableCollection<NavigationItemViewModel> WorkshopItems { get; }
 
     public ObservableCollection<NavigationItemViewModel> ToolItems { get; }
 
@@ -99,6 +124,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void NavigateToTools()
+    {
+        NavigateTo(NavigationPageKey.Tools);
+    }
+
+    [RelayCommand]
     private void NavigateToExport()
     {
         NavigateTo(NavigationPageKey.Export);
@@ -126,7 +157,23 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         if (value is not null && !_isUpdatingSelection)
         {
-            SelectItem(value, clearPrimarySelection: false, clearToolSelection: true);
+            SelectItem(
+                value,
+                clearPrimarySelection: false,
+                clearWorkshopSelection: true,
+                clearToolSelection: true);
+        }
+    }
+
+    partial void OnSelectedWorkshopItemChanged(NavigationItemViewModel? value)
+    {
+        if (value is not null && !_isUpdatingSelection)
+        {
+            SelectItem(
+                value,
+                clearPrimarySelection: true,
+                clearWorkshopSelection: false,
+                clearToolSelection: true);
         }
     }
 
@@ -134,7 +181,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         if (value is not null && !_isUpdatingSelection)
         {
-            SelectItem(value, clearPrimarySelection: true, clearToolSelection: false);
+            SelectItem(
+                value,
+                clearPrimarySelection: true,
+                clearWorkshopSelection: true,
+                clearToolSelection: false);
         }
     }
 
@@ -143,20 +194,41 @@ public sealed partial class NavigationViewModel : ViewModelBase
         var primaryItem = PrimaryItems.FirstOrDefault(navigationItem => navigationItem.PageKey == pageKey);
         if (primaryItem is not null)
         {
-            SelectItem(primaryItem, clearPrimarySelection: false, clearToolSelection: true);
+            SelectItem(
+                primaryItem,
+                clearPrimarySelection: false,
+                clearWorkshopSelection: true,
+                clearToolSelection: true);
+            return;
+        }
+
+        var workshopItem = WorkshopItems.FirstOrDefault(
+            navigationItem => navigationItem.PageKey == pageKey);
+        if (workshopItem is not null)
+        {
+            SelectItem(
+                workshopItem,
+                clearPrimarySelection: true,
+                clearWorkshopSelection: false,
+                clearToolSelection: true);
             return;
         }
 
         var toolItem = ToolItems.FirstOrDefault(navigationItem => navigationItem.PageKey == pageKey);
         if (toolItem is not null)
         {
-            SelectItem(toolItem, clearPrimarySelection: true, clearToolSelection: false);
+            SelectItem(
+                toolItem,
+                clearPrimarySelection: true,
+                clearWorkshopSelection: true,
+                clearToolSelection: false);
         }
     }
 
     private void SelectItem(
         NavigationItemViewModel item,
         bool clearPrimarySelection,
+        bool clearWorkshopSelection,
         bool clearToolSelection)
     {
         _isUpdatingSelection = true;
@@ -178,6 +250,15 @@ public sealed partial class NavigationViewModel : ViewModelBase
             else
             {
                 SelectedToolItem = item;
+            }
+
+            if (clearWorkshopSelection)
+            {
+                SelectedWorkshopItem = null;
+            }
+            else
+            {
+                SelectedWorkshopItem = item;
             }
 
             SelectedItem = item;
@@ -204,6 +285,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
             case LookupsViewModel lookups:
                 RunNavigationTask(() => lookups.InitializeAsync(), "Could not load lookups");
                 break;
+            case ToolsListViewModel:
+                RunNavigationTask(() => _tools.InitializeAsync(), "Could not load tools");
+                break;
             case BackupViewModel backup:
                 RunNavigationTask(backup.InitializeAsync, "Could not load backups");
                 break;
@@ -214,6 +298,94 @@ public sealed partial class NavigationViewModel : ViewModelBase
                 RunNavigationTask(() => _addKit.StartNewAsync(), "Could not open kit editor");
                 break;
         }
+    }
+
+    private async void OnNewToolRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _toolEditor.StartNewAsync();
+            ShowWorkshopSubPage(_toolEditor);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not open tool editor", ex);
+        }
+    }
+
+    private async void OnEditToolRequested(object? sender, int toolId)
+    {
+        try
+        {
+            await _toolEditor.LoadForEditAsync(toolId);
+            ShowWorkshopSubPage(_toolEditor);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not open tool editor", ex);
+        }
+    }
+
+    private async void OnManageCategoriesRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _toolCategories.InitializeAsync();
+            ShowWorkshopSubPage(_toolCategories);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not open tool categories", ex);
+        }
+    }
+
+    private async void OnToolSaved(object? sender, int toolId)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Tools);
+            await _tools.ReloadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not reload tools", ex);
+        }
+    }
+
+    private void OnToolEditCanceled(object? sender, EventArgs e)
+    {
+        NavigateTo(NavigationPageKey.Tools);
+    }
+
+    private async void OnToolCategoriesClosed(object? sender, EventArgs e)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Tools);
+            await _tools.ReloadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not reload tools", ex);
+        }
+    }
+
+    private void ShowWorkshopSubPage(PageViewModelBase page)
+    {
+        _isUpdatingSelection = true;
+        try
+        {
+            SelectedPrimaryItem = null;
+            SelectedToolItem = null;
+            SelectedWorkshopItem = WorkshopItems[0];
+            SelectedItem = WorkshopItems[0];
+        }
+        finally
+        {
+            _isUpdatingSelection = false;
+        }
+
+        CurrentPage = page;
     }
 
     private async void OnNewKitRequested(object? sender, EventArgs e)

@@ -12,15 +12,18 @@ public sealed class WorkshopLookupService : IWorkshopLookupService
     private readonly ILookupStore<ToolCategory> _toolCategories;
     private readonly ILookupStore<ConsumableCategory> _consumableCategories;
     private readonly ILookupStore<StorageLocation> _storageLocations;
+    private readonly IWorkshopStore _workshop;
 
     public WorkshopLookupService(
         ILookupStore<ToolCategory> toolCategories,
         ILookupStore<ConsumableCategory> consumableCategories,
-        ILookupStore<StorageLocation> storageLocations)
+        ILookupStore<StorageLocation> storageLocations,
+        IWorkshopStore workshop)
     {
         _toolCategories = toolCategories;
         _consumableCategories = consumableCategories;
         _storageLocations = storageLocations;
+        _workshop = workshop;
     }
 
     public Task<IReadOnlyList<WorkshopLookupValueDto>> ListAsync(
@@ -79,21 +82,36 @@ public sealed class WorkshopLookupService : IWorkshopLookupService
         };
     }
 
-    public Task<bool> DeleteAsync(
+    public async Task<DeleteWorkshopLookupResult> DeleteAsync(
         WorkshopLookupType lookupType,
         int id,
         CancellationToken cancellationToken = default)
     {
-        return lookupType switch
+        if (id <= 0)
+        {
+            return DeleteWorkshopLookupResult.Missing;
+        }
+
+        if (lookupType == WorkshopLookupType.ToolCategory
+            && await _workshop.ToolCategoryIsReferencedAsync(id, cancellationToken))
+        {
+            return DeleteWorkshopLookupResult.Referenced;
+        }
+
+        var deleted = lookupType switch
         {
             WorkshopLookupType.ToolCategory =>
-                _toolCategories.DeleteAsync(id, cancellationToken),
+                await _toolCategories.DeleteAsync(id, cancellationToken),
             WorkshopLookupType.ConsumableCategory =>
-                _consumableCategories.DeleteAsync(id, cancellationToken),
+                await _consumableCategories.DeleteAsync(id, cancellationToken),
             WorkshopLookupType.StorageLocation =>
-                _storageLocations.DeleteAsync(id, cancellationToken),
+                await _storageLocations.DeleteAsync(id, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
         };
+
+        return deleted
+            ? DeleteWorkshopLookupResult.Deleted
+            : DeleteWorkshopLookupResult.Missing;
     }
 
     private static async Task<IReadOnlyList<WorkshopLookupValueDto>> ListAsync<TLookup>(

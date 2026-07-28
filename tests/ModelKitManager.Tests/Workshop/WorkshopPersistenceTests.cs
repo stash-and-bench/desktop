@@ -2,6 +2,9 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using ModelKitManager.Application.ModelKits;
+using ModelKitManager.Application.Workshop;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
 using ModelKitManager.Infrastructure.Persistence;
@@ -12,6 +15,143 @@ public sealed class WorkshopPersistenceTests
 {
     private static readonly DateTimeOffset FixedTimestamp =
         new(2026, 7, 29, 9, 30, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void DbContextFactory_ResolvesSingleInjectedConstructor()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(FixedTimestamp));
+        services.AddDbContextFactory<ModelKitManagerDbContext>(
+            options => options.UseSqlite("Data Source=:memory:"));
+
+        using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<
+            IDbContextFactory<ModelKitManagerDbContext>>();
+        using var dbContext = factory.CreateDbContext();
+
+        Assert.NotNull(dbContext);
+    }
+
+    [Fact]
+    public async Task EfWorkshopStore_CreatesEditsAndDeletesTool()
+    {
+        await using var connection = CreateOpenConnection();
+        await using (var dbContext = CreateContext(connection))
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+            dbContext.ToolCategories.Add(new ToolCategory { Name = "Cutting" });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var factory = CreateFactory(connection);
+        var store = new EfWorkshopStore(factory);
+        int categoryId;
+        await using (var dbContext = CreateContext(connection))
+        {
+            categoryId = await dbContext.ToolCategories
+                .Select(category => category.Id)
+                .SingleAsync();
+        }
+
+        var created = await store.AddToolAsync(
+            new Tool
+            {
+                Name = "Precision knife",
+                ToolCategoryId = categoryId,
+                Quantity = 2
+            });
+
+        Assert.True(created.Id > 0);
+        created.Name = "Precision hobby knife";
+        created.Quantity = 3;
+        Assert.True(await store.UpdateToolAsync(created));
+
+        var updated = await store.GetToolDetailsAsync(created.Id);
+        Assert.NotNull(updated);
+        Assert.Equal("Precision hobby knife", updated.Name);
+        Assert.Equal(3, updated.Quantity);
+
+        Assert.True(await store.DeleteToolAsync(created.Id));
+        Assert.Null(await store.GetToolDetailsAsync(created.Id));
+    }
+
+    [Fact]
+    public async Task ToolList_SearchesAllSupportedTextFieldsCaseInsensitively()
+    {
+        await using var connection = CreateOpenConnection();
+        var seeded = await SeedQueryToolsAsync(connection);
+        var store = new EfWorkshopStore(CreateFactory(connection));
+
+        foreach (var searchText in new[]
+        {
+            "precision",
+            "iwata",
+            "hp-cs",
+            "dual action",
+            "needle"
+        })
+        {
+            var result = await store.ListToolItemsAsync(
+                new ToolListQuery { SearchText = searchText });
+
+            Assert.Single(result);
+            Assert.Equal(seeded.PrimaryToolId, result[0].Id);
+        }
+    }
+
+    [Fact]
+    public async Task ToolList_AppliesCombinedFilters()
+    {
+        await using var connection = CreateOpenConnection();
+        var seeded = await SeedQueryToolsAsync(connection);
+        var store = new EfWorkshopStore(CreateFactory(connection));
+
+        var result = await store.ListToolItemsAsync(
+            new ToolListQuery
+            {
+                CategoryId = seeded.PrimaryCategoryId,
+                ManufacturerId = seeded.PrimaryManufacturerId,
+                Status = ToolStatus.InUse,
+                Condition = ToolCondition.Excellent,
+                StorageLocationId = seeded.PrimaryStorageLocationId,
+                FavoritesOnly = true
+            });
+
+        var tool = Assert.Single(result);
+        Assert.Equal(seeded.PrimaryToolId, tool.Id);
+        Assert.Equal(new DateOnly(2026, 8, 1), tool.NextMaintenanceDate);
+    }
+
+    [Theory]
+    [InlineData(ToolSortField.Name)]
+    [InlineData(ToolSortField.Category)]
+    [InlineData(ToolSortField.Manufacturer)]
+    [InlineData(ToolSortField.PurchaseDate)]
+    [InlineData(ToolSortField.Status)]
+    [InlineData(ToolSortField.Condition)]
+    [InlineData(ToolSortField.NextMaintenanceDate)]
+    public async Task ToolList_SortsBySupportedField(ToolSortField sortField)
+    {
+        await using var connection = CreateOpenConnection();
+        await SeedQueryToolsAsync(connection);
+        var store = new EfWorkshopStore(CreateFactory(connection));
+
+        var ascending = await store.ListToolItemsAsync(
+            new ToolListQuery
+            {
+                SortBy = sortField,
+                SortDirection = SortDirection.Ascending
+            });
+        var descending = await store.ListToolItemsAsync(
+            new ToolListQuery
+            {
+                SortBy = sortField,
+                SortDirection = SortDirection.Descending
+            });
+
+        Assert.Equal(2, ascending.Count);
+        Assert.Equal(ascending.Select(tool => tool.Id).Reverse(), descending.Select(tool => tool.Id));
+    }
 
     [Fact]
     public void Model_HasRequiredIndexesKeysAndDeleteBehaviors()
@@ -282,6 +422,96 @@ public sealed class WorkshopPersistenceTests
             new FixedTimeProvider(FixedTimestamp));
     }
 
+    private static IDbContextFactory<ModelKitManagerDbContext> CreateFactory(
+        SqliteConnection connection)
+    {
+        var options = new DbContextOptionsBuilder<ModelKitManagerDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        return new TestDbContextFactory(options);
+    }
+
+    private static async Task<QuerySeedResult> SeedQueryToolsAsync(
+        SqliteConnection connection)
+    {
+        await using var dbContext = CreateContext(connection);
+        await dbContext.Database.EnsureCreatedAsync();
+
+        var airbrushes = new ToolCategory { Name = "Airbrushes", SortOrder = 1 };
+        var cutting = new ToolCategory { Name = "Cutting", SortOrder = 2 };
+        var iwata = new Manufacturer { Name = "Iwata" };
+        var tamiya = new Manufacturer { Name = "Tamiya" };
+        var bench = new StorageLocation { Name = "Workbench" };
+        var drawer = new StorageLocation { Name = "Drawer" };
+        dbContext.AddRange(airbrushes, cutting, iwata, tamiya, bench, drawer);
+        await dbContext.SaveChangesAsync();
+
+        var primary = new Tool
+        {
+            Name = "Precision airbrush",
+            ToolCategoryId = airbrushes.Id,
+            ManufacturerId = iwata.Id,
+            ProductCode = "HP-CS",
+            Description = "Dual action airbrush",
+            Notes = "Includes spare needle",
+            Quantity = 2,
+            Status = ToolStatus.InUse,
+            Condition = ToolCondition.Excellent,
+            StorageLocationId = bench.Id,
+            PurchaseDate = new DateOnly(2025, 1, 1),
+            IsFavorite = true,
+            IsMaintenanceTrackingEnabled = true
+        };
+        var secondary = new Tool
+        {
+            Name = "Side cutter",
+            ToolCategoryId = cutting.Id,
+            ManufacturerId = tamiya.Id,
+            ProductCode = "CUT-1",
+            Description = "Plastic cutter",
+            Quantity = 1,
+            Status = ToolStatus.Available,
+            Condition = ToolCondition.Good,
+            StorageLocationId = drawer.Id,
+            PurchaseDate = new DateOnly(2026, 1, 1)
+        };
+        dbContext.AddRange(primary, secondary);
+        await dbContext.SaveChangesAsync();
+        dbContext.ToolMaintenanceRecords.AddRange(
+            new ToolMaintenanceRecord
+            {
+                ToolId = primary.Id,
+                MaintenanceDate = new DateOnly(2026, 1, 1),
+                MaintenanceType = MaintenanceType.Inspection,
+                Description = "Earlier inspection",
+                NextMaintenanceDate = new DateOnly(2026, 7, 10)
+            },
+            new ToolMaintenanceRecord
+            {
+                ToolId = primary.Id,
+                MaintenanceDate = new DateOnly(2026, 7, 1),
+                MaintenanceType = MaintenanceType.Cleaning,
+                Description = "Cleaned",
+                NextMaintenanceDate = new DateOnly(2026, 8, 1)
+            },
+            new ToolMaintenanceRecord
+            {
+                ToolId = secondary.Id,
+                MaintenanceDate = new DateOnly(2026, 6, 1),
+                MaintenanceType = MaintenanceType.Inspection,
+                Description = "Inspected",
+                NextMaintenanceDate = new DateOnly(2026, 9, 1)
+            });
+        await dbContext.SaveChangesAsync();
+
+        return new QuerySeedResult(
+            primary.Id,
+            airbrushes.Id,
+            iwata.Id,
+            bench.Id);
+    }
+
     private static void AssertIndex(
         Microsoft.EntityFrameworkCore.Metadata.IEntityType entityType,
         params string[] propertyNames)
@@ -329,4 +559,33 @@ public sealed class WorkshopPersistenceTests
             return _timestamp;
         }
     }
+
+    private sealed class TestDbContextFactory : IDbContextFactory<ModelKitManagerDbContext>
+    {
+        private readonly DbContextOptions<ModelKitManagerDbContext> _options;
+
+        public TestDbContextFactory(DbContextOptions<ModelKitManagerDbContext> options)
+        {
+            _options = options;
+        }
+
+        public ModelKitManagerDbContext CreateDbContext()
+        {
+            return new ModelKitManagerDbContext(
+                _options,
+                new FixedTimeProvider(FixedTimestamp));
+        }
+
+        public Task<ModelKitManagerDbContext> CreateDbContextAsync(
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(CreateDbContext());
+        }
+    }
+
+    private sealed record QuerySeedResult(
+        int PrimaryToolId,
+        int PrimaryCategoryId,
+        int PrimaryManufacturerId,
+        int PrimaryStorageLocationId);
 }

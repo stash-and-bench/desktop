@@ -24,6 +24,7 @@ public sealed class WorkshopService : IWorkshopService
     private readonly ILookupStore<ConsumableCategory> _consumableCategories;
     private readonly ILookupStore<StorageLocation> _storageLocations;
     private readonly CurrencyOptions _currencyOptions;
+    private readonly TimeProvider _timeProvider;
 
     public WorkshopService(
         IWorkshopStore workshop,
@@ -32,7 +33,8 @@ public sealed class WorkshopService : IWorkshopService
         ILookupStore<ToolCategory> toolCategories,
         ILookupStore<ConsumableCategory> consumableCategories,
         ILookupStore<StorageLocation> storageLocations,
-        CurrencyOptions currencyOptions)
+        CurrencyOptions currencyOptions,
+        TimeProvider timeProvider)
     {
         _workshop = workshop;
         _manufacturers = manufacturers;
@@ -41,6 +43,51 @@ public sealed class WorkshopService : IWorkshopService
         _consumableCategories = consumableCategories;
         _storageLocations = storageLocations;
         _currencyOptions = currencyOptions;
+        _timeProvider = timeProvider;
+    }
+
+    public async Task<IReadOnlyList<ToolListItemDto>> ListToolItemsAsync(
+        ToolListQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var tools = await _workshop.ListToolItemsAsync(
+            query ?? new ToolListQuery(),
+            cancellationToken);
+        var today = GetLocalToday();
+
+        return tools
+            .Select(tool => tool with
+            {
+                MaintenanceState = ToolMaintenanceSummaryCalculator.Calculate(
+                    tool.IsMaintenanceTrackingEnabled,
+                    tool.NextMaintenanceDate,
+                    today)
+            })
+            .ToArray();
+    }
+
+    public async Task<ToolDetailsDto?> GetToolDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var tool = await _workshop.GetToolDetailsAsync(id, cancellationToken);
+        if (tool is null)
+        {
+            return null;
+        }
+
+        var today = GetLocalToday();
+
+        return tool with
+        {
+            WarrantyState = ToolWarrantyStateCalculator.Calculate(
+                tool.WarrantyExpirationDate,
+                today),
+            MaintenanceState = ToolMaintenanceSummaryCalculator.Calculate(
+                tool.IsMaintenanceTrackingEnabled,
+                tool.NextMaintenanceDate,
+                today)
+        };
     }
 
     public Task<IReadOnlyList<Tool>> ListToolsAsync(
@@ -947,6 +994,11 @@ public sealed class WorkshopService : IWorkshopService
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
 
         return _currencyOptions.LocalCurrency;
+    }
+
+    private DateOnly GetLocalToday()
+    {
+        return DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
     }
 
     private static ValidationResult ToValidationResult(

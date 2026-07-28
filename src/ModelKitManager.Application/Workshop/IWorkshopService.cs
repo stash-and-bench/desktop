@@ -5,6 +5,14 @@ namespace ModelKitManager.Application.Workshop;
 
 public interface IWorkshopService
 {
+    Task<IReadOnlyList<ToolListItemDto>> ListToolItemsAsync(
+        ToolListQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ToolDetailsDto?> GetToolDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Tool>> ListToolsAsync(CancellationToken cancellationToken = default);
 
     Task<Tool?> GetToolAsync(int id, CancellationToken cancellationToken = default);

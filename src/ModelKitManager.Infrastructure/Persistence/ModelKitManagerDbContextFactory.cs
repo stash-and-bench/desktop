@@ -13,6 +13,6 @@ public sealed class ModelKitManagerDbContextFactory : IDesignTimeDbContextFactor
         var optionsBuilder = new DbContextOptionsBuilder<ModelKitManagerDbContext>();
         optionsBuilder.UseSqlite(ModelKitManagerDatabase.CreateConnectionString(databasePath));
 
-        return new ModelKitManagerDbContext(optionsBuilder.Options);
+        return new ModelKitManagerDbContext(optionsBuilder.Options, TimeProvider.System);
     }
 }

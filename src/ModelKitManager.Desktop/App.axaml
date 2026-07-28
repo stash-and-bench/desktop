@@ -19,6 +19,15 @@
     <DataTemplate DataType="{x:Type vm:LookupsViewModel}">
       <views:LookupsPage />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToolsListViewModel}">
+      <views:ToolsPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToolEditViewModel}">
+      <views:ToolEditPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToolCategoriesViewModel}">
+      <views:ToolCategoriesPage />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ImportViewModel}">
       <views:ImportPage />
     </DataTemplate>
