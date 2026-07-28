@@ -4,15 +4,21 @@ using ModelKitManager.Domain.Entities;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
-public sealed class EfLookupStore<TLookup>(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
-    : ILookupStore<TLookup>
+public sealed class EfLookupStore<TLookup> : ILookupStore<TLookup>
     where TLookup : LookupEntity, new()
 {
+    private readonly IDbContextFactory<ModelKitManagerDbContext> _dbContextFactory;
+
+    public EfLookupStore(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
+    {
+        _dbContextFactory = dbContextFactory;
+    }
+
     public async Task<IReadOnlyList<TLookup>> ListAsync(
         bool activeOnly = false,
         CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var query = dbContext.Set<TLookup>().AsNoTracking();
 
@@ -29,7 +35,7 @@ public sealed class EfLookupStore<TLookup>(IDbContextFactory<ModelKitManagerDbCo
 
     public async Task<TLookup?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         return await dbContext.Set<TLookup>()
             .AsNoTracking()
@@ -43,7 +49,7 @@ public sealed class EfLookupStore<TLookup>(IDbContextFactory<ModelKitManagerDbCo
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var trimmedName = name.Trim();
 
@@ -62,13 +68,14 @@ public sealed class EfLookupStore<TLookup>(IDbContextFactory<ModelKitManagerDbCo
         ArgumentNullException.ThrowIfNull(lookup);
         ArgumentException.ThrowIfNullOrWhiteSpace(lookup.Name);
 
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        var entity = new TLookup
-        {
-            Name = lookup.Name.Trim(),
-            IsActive = lookup.IsActive
-        };
+        var entity = new TLookup();
+        dbContext.Entry(entity).CurrentValues.SetValues(lookup);
+        entity.Id = 0;
+        entity.Name = lookup.Name.Trim();
+        entity.CreatedAt = default;
+        entity.UpdatedAt = default;
 
         dbContext.Set<TLookup>().Add(entity);
 
@@ -84,7 +91,7 @@ public sealed class EfLookupStore<TLookup>(IDbContextFactory<ModelKitManagerDbCo
         ArgumentNullException.ThrowIfNull(lookup);
         ArgumentException.ThrowIfNullOrWhiteSpace(lookup.Name);
 
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var entity = await dbContext.Set<TLookup>()
             .SingleOrDefaultAsync(existingLookup => existingLookup.Id == lookup.Id, cancellationToken);
@@ -94,8 +101,11 @@ public sealed class EfLookupStore<TLookup>(IDbContextFactory<ModelKitManagerDbCo
             return false;
         }
 
+        var createdAt = entity.CreatedAt;
+        dbContext.Entry(entity).CurrentValues.SetValues(lookup);
+        entity.Id = lookup.Id;
         entity.Name = lookup.Name.Trim();
-        entity.IsActive = lookup.IsActive;
+        entity.CreatedAt = createdAt;
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -104,7 +114,7 @@ public sealed class EfLookupStore<TLookup>(IDbContextFactory<ModelKitManagerDbCo
 
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var entity = await dbContext.Set<TLookup>()
             .SingleOrDefaultAsync(lookup => lookup.Id == id, cancellationToken);

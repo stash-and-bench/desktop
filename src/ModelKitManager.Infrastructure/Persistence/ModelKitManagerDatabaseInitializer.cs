@@ -5,12 +5,15 @@ using System.Globalization;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
-public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
+public sealed class ModelKitManagerDatabaseInitializer
 {
     private const string InitialCreateMigrationId = "20260602175255_InitialCreate";
     private const string MakeKitLookupsOptionalMigrationId = "20260602202150_MakeKitLookupsOptional";
     private const string AlignLocalCurrencyColumnsMigrationId = "20260603070215_AlignLocalCurrencyColumns";
     private const string ProductVersion = "10.0.8";
+
+    private readonly IDbContextFactory<ModelKitManagerDbContext> _dbContextFactory;
+    private readonly TimeProvider _timeProvider;
 
     private static readonly string[] ScaleNames =
     [
@@ -63,13 +66,21 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
         "Other"
     ];
 
+    public ModelKitManagerDatabaseInitializer(
+        IDbContextFactory<ModelKitManagerDbContext> dbContextFactory,
+        TimeProvider timeProvider)
+    {
+        _dbContextFactory = dbContextFactory;
+        _timeProvider = timeProvider;
+    }
+
     public void Initialize()
     {
-        using var dbContext = dbContextFactory.CreateDbContext();
+        using var dbContext = _dbContextFactory.CreateDbContext();
 
         BootstrapMigrationHistoryForExistingDatabase(dbContext);
         dbContext.Database.Migrate();
-        NormalizeStoredDateColumns(dbContext);
+        NormalizeStoredDateColumns(dbContext, _timeProvider.GetUtcNow());
 
         SeedLookups(dbContext);
 
@@ -137,7 +148,9 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
         return migrationIds;
     }
 
-    private static void NormalizeStoredDateColumns(ModelKitManagerDbContext dbContext)
+    private static void NormalizeStoredDateColumns(
+        ModelKitManagerDbContext dbContext,
+        DateTimeOffset fallbackTimestamp)
     {
         var connection = dbContext.Database.GetDbConnection();
 
@@ -146,16 +159,26 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
             connection.Open();
         }
 
-        NormalizeStoredModelKitDateColumns(connection);
+        NormalizeStoredModelKitDateColumns(connection, fallbackTimestamp);
 
         foreach (var lookupTableName in new[] { "Manufacturers", "Scales", "Sellers", "KitKinds" })
         {
-            NormalizeStoredRequiredDateTimeOffsetColumn(connection, lookupTableName, "CreatedAt");
-            NormalizeStoredRequiredDateTimeOffsetColumn(connection, lookupTableName, "UpdatedAt");
+            NormalizeStoredRequiredDateTimeOffsetColumn(
+                connection,
+                lookupTableName,
+                "CreatedAt",
+                fallbackTimestamp);
+            NormalizeStoredRequiredDateTimeOffsetColumn(
+                connection,
+                lookupTableName,
+                "UpdatedAt",
+                fallbackTimestamp);
         }
     }
 
-    private static void NormalizeStoredModelKitDateColumns(System.Data.Common.DbConnection connection)
+    private static void NormalizeStoredModelKitDateColumns(
+        System.Data.Common.DbConnection connection,
+        DateTimeOffset fallbackTimestamp)
     {
         if (!TableExists(connection, "ModelKits"))
         {
@@ -176,12 +199,20 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
 
         if (modelKitColumns.Contains("CreatedAt"))
         {
-            NormalizeStoredRequiredDateTimeOffsetColumn(connection, "ModelKits", "CreatedAt");
+            NormalizeStoredRequiredDateTimeOffsetColumn(
+                connection,
+                "ModelKits",
+                "CreatedAt",
+                fallbackTimestamp);
         }
 
         if (modelKitColumns.Contains("UpdatedAt"))
         {
-            NormalizeStoredRequiredDateTimeOffsetColumn(connection, "ModelKits", "UpdatedAt");
+            NormalizeStoredRequiredDateTimeOffsetColumn(
+                connection,
+                "ModelKits",
+                "UpdatedAt",
+                fallbackTimestamp);
         }
     }
 
@@ -272,7 +303,8 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
     private static void NormalizeStoredRequiredDateTimeOffsetColumn(
         System.Data.Common.DbConnection connection,
         string tableName,
-        string columnName)
+        string columnName,
+        DateTimeOffset fallbackTimestamp)
     {
         if (!TableExists(connection, tableName)
             || !GetTableColumns(connection, tableName).Contains(columnName))
@@ -280,7 +312,8 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
             return;
         }
 
-        var fallbackTimestamp = ModelKitManagerDbContext.FormatStoredDateTimeOffset(DateTimeOffset.UtcNow);
+        var fallbackTimestampText =
+            ModelKitManagerDbContext.FormatStoredDateTimeOffset(fallbackTimestamp);
         var updates = new List<(int Id, string Value)>();
 
         using (var command = connection.CreateCommand())
@@ -297,7 +330,7 @@ public sealed class ModelKitManagerDatabaseInitializer(IDbContextFactory<ModelKi
                 var parsed = ModelKitManagerDbContext.ParseStoredDateTimeOffset(storedValue);
                 var normalizedValue = parsed.HasValue
                     ? ModelKitManagerDbContext.FormatStoredDateTimeOffset(parsed.Value)
-                    : fallbackTimestamp;
+                    : fallbackTimestampText;
 
                 if (!string.Equals(storedValue, normalizedValue, StringComparison.Ordinal))
                 {

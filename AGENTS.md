@@ -10,6 +10,9 @@ scale-model collection. It has no web server or remote database. The current
 application supports kit management, filtering and summary views, lookup
 management, Scalemates CSV import, CSV/Excel export, SQLite backup and restore,
 theme selection, configurable local currency, and Markdown-formatted kit memos.
+The solution also contains the domain, application-service, and SQLite
+persistence foundation for a future Workshop module covering tools and
+consumables; Workshop UI and navigation are not implemented yet.
 
 Current platform and main libraries:
 
@@ -31,10 +34,10 @@ projects plus one test project:
 | Project | Responsibility |
 | --- | --- |
 | `ModelKitManager.Domain` | Entities, enums, value objects, and domain display helpers. It has no project dependencies. |
-| `ModelKitManager.Application` | Use cases, validation, DTOs, persistence abstractions, import/export, backup contracts, and currency conversion. It depends only on Domain. |
-| `ModelKitManager.Infrastructure` | EF Core stores, SQLite mapping/migrations, database initialization, backup, and restore. It depends on Application and Domain. |
+| `ModelKitManager.Application` | Use cases, validation, DTOs, persistence abstractions, Workshop services, import/export, backup contracts, and currency conversion. It depends only on Domain. |
+| `ModelKitManager.Infrastructure` | EF Core stores, SQLite mapping/migrations for kits and Workshop data, database initialization, backup, and restore. It depends on Application and Domain. |
 | `ModelKitManager.Desktop` | Avalonia views, controls, view models, dialogs, file pickers, desktop settings, navigation, and the composition root. It depends on Application and Infrastructure. |
-| `ModelKitManager.Tests` | xUnit tests for domain rules, application ordering, and focused desktop view-model behavior. It references Domain, Application, and Desktop. |
+| `ModelKitManager.Tests` | xUnit tests for domain rules, application validation and ordering, EF persistence/migrations, and focused desktop view-model behavior. It references Domain, Application, Infrastructure, and Desktop. |
 
 Keep this direction intact. Domain must not reference EF Core or Avalonia.
 Application services must work through interfaces such as `IModelKitStore` and
@@ -104,6 +107,39 @@ Important behavior:
 - Migrations live in
   `src/ModelKitManager.Infrastructure/Persistence/Migrations` and are applied at
   application startup.
+
+The Workshop persistence foundation adds:
+
+- `ToolCategory`, `Tool`, and `ToolMaintenanceRecord` for durable tools and
+  deliberately simple maintenance history.
+- `ConsumableCategory` and `Consumable`, including exact-quantity,
+  approximate-level, and not-tracked stock modes.
+- `ToolConsumable`, whose composite key is tool, consumable, and relationship
+  type.
+- A shared, flat `StorageLocation` lookup. Do not introduce hierarchical
+  locations without an explicit product decision.
+- `WorkshopService` for application-boundary validation and persistence
+  workflows, `WorkshopLookupService` for the richer category/location lookups,
+  and `IWorkshopStore`/`EfWorkshopStore` for persistence.
+
+Workshop categories and storage locations derive from `WorkshopLookupEntity`,
+which extends the existing lookup convention with description and sort order.
+Their trimmed names are validated case-insensitively and backed by unique
+SQLite `NOCASE` indexes. Manufacturers and sellers remain shared lookups.
+Workshop purchase and maintenance costs use the same original, USD, EUR, local
+amount, currency-code, and exchange-rate timestamp fields as model kits.
+
+`ConsumableStockStateCalculator` must branch on tracking mode: exact stock uses
+current and minimum quantities, approximate stock uses only the approximate
+level, and not-tracked stock always returns `NotTracked`. Do not add
+stock-adjustment history or shopping-list behavior during Workshop work.
+
+Workshop category foreign keys use restricted deletion; shared manufacturer,
+seller, and storage-location foreign keys use `SetNull`; tools cascade-delete
+their maintenance and tool-consumable rows; consumables cascade-delete only
+their tool-consumable rows. Keep these behaviors explicit when changing
+relationships. Workshop timestamps are assigned through the injected
+`TimeProvider`; do not introduce direct system-clock calls in this module.
 
 ## Model scale ordering
 

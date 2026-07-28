@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\src\ModelKitManager.Application\ModelKitManager.Application.csproj" />
     <ProjectReference Include="..\..\src\ModelKitManager.Desktop\ModelKitManager.Desktop.csproj" />
     <ProjectReference Include="..\..\src\ModelKitManager.Domain\ModelKitManager.Domain.csproj" />
+    <ProjectReference Include="..\..\src\ModelKitManager.Infrastructure\ModelKitManager.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

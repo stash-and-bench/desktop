@@ -1,0 +1,73 @@
+using ModelKitManager.Domain.Entities;
+using ModelKitManager.Domain.Enums;
+
+namespace ModelKitManager.Application.Workshop;
+
+public interface IWorkshopService
+{
+    Task<IReadOnlyList<Tool>> ListToolsAsync(CancellationToken cancellationToken = default);
+
+    Task<Tool?> GetToolAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<Tool>> CreateToolAsync(
+        Tool tool,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<Tool>> UpdateToolAsync(
+        int id,
+        Tool tool,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteToolAsync(int id, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ToolMaintenanceRecord>> ListMaintenanceRecordsAsync(
+        int toolId,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<ToolMaintenanceRecord>> CreateMaintenanceRecordAsync(
+        ToolMaintenanceRecord maintenanceRecord,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<ToolMaintenanceRecord>> UpdateMaintenanceRecordAsync(
+        int id,
+        ToolMaintenanceRecord maintenanceRecord,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteMaintenanceRecordAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Consumable>> ListConsumablesAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<Consumable?> GetConsumableAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<Consumable>> CreateConsumableAsync(
+        Consumable consumable,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<Consumable>> UpdateConsumableAsync(
+        int id,
+        Consumable consumable,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteConsumableAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ToolConsumable>> ListToolConsumablesAsync(
+        int toolId,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<ToolConsumable>> AddToolConsumableAsync(
+        ToolConsumable toolConsumable,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteToolConsumableAsync(
+        int toolId,
+        int consumableId,
+        ToolConsumableRelationshipType relationshipType,
+        CancellationToken cancellationToken = default);
+}
