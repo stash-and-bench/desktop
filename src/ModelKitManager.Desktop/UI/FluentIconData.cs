@@ -10,6 +10,8 @@ internal static class FluentIconData
 
     public const string Lookups = "M4,5 H14 V7 H4 Z M4,11 H14 V13 H4 Z M4,17 H14 V19 H4 Z M17,4 H20 V8 H17 Z M17,10 H20 V14 H17 Z M17,16 H20 V20 H17 Z";
 
+    public const string Tools = "M14.7,6.3 A4,4 0 0 0 9.2,10 L3.5,15.7 A2,2 0 0 0 6.3,18.5 L12,12.8 A4,4 0 0 0 17.7,7.3 L15,10 L12.5,7.5 Z";
+
     public const string Import = "M5,3 H19 V10 H17 V5 H7 V19 H17 V14 H19 V21 H5 Z M11,8 H13 V14 L15.5,11.5 L17,13 L12,18 L7,13 L8.5,11.5 L11,14 Z";
 
     public const string Export = "M5,3 H19 V10 H17 V5 H7 V19 H17 V14 H19 V21 H5 Z M11,16 H13 V10 L15.5,12.5 L17,11 L12,6 L7,11 L8.5,12.5 L11,10 Z";

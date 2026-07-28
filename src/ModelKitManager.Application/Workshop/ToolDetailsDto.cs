@@ -1,0 +1,41 @@
+using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
+
+namespace ModelKitManager.Application.Workshop;
+
+public sealed record ToolDetailsDto(
+    int Id,
+    string Name,
+    int? ManufacturerId,
+    string? Manufacturer,
+    string? ProductCode,
+    int ToolCategoryId,
+    string Category,
+    string? Description,
+    int Quantity,
+    ToolStatus Status,
+    ToolCondition Condition,
+    int? StorageLocationId,
+    string? StorageLocation,
+    DateOnly? PurchaseDate,
+    int? SellerId,
+    string? Seller,
+    decimal? OriginalCostAmount,
+    CurrencyCode? OriginalCostCurrency,
+    decimal? CostUsd,
+    decimal? CostEur,
+    decimal? CostLocal,
+    string? LocalCurrencyCode,
+    DateTimeOffset? ExchangeRateUpdatedAt,
+    string? ProductUrl,
+    string? SerialNumber,
+    DateOnly? WarrantyExpirationDate,
+    ToolWarrantyState WarrantyState,
+    bool IsFavorite,
+    bool IsMaintenanceTrackingEnabled,
+    string? Notes,
+    DateOnly? LastMaintenanceDate,
+    DateOnly? NextMaintenanceDate,
+    ToolMaintenanceState MaintenanceState,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);

@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using ModelKitManager.Application.Persistence;
+using ModelKitManager.Application.ModelKits;
+using ModelKitManager.Application.Workshop;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
+using System.Text;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
@@ -12,6 +15,218 @@ public sealed class EfWorkshopStore : IWorkshopStore
     public EfWorkshopStore(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
     {
         _dbContextFactory = dbContextFactory;
+    }
+
+    public async Task<IReadOnlyList<ToolListItemDto>> ListToolItemsAsync(
+        ToolListQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var tools = dbContext.Tools.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(query.SearchText))
+        {
+            var pattern = CreateContainsLikePattern(query.SearchText.Trim());
+            tools = tools.Where(tool =>
+                EF.Functions.Like(
+                    EF.Functions.Collate(tool.Name, "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(tool.Manufacturer != null
+                        ? tool.Manufacturer.Name
+                        : string.Empty, "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(tool.ProductCode ?? string.Empty, "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(tool.Description ?? string.Empty, "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(tool.Notes ?? string.Empty, "NOCASE"),
+                    pattern,
+                    "\\"));
+        }
+
+        if (query.CategoryId.HasValue)
+        {
+            tools = tools.Where(tool => tool.ToolCategoryId == query.CategoryId.Value);
+        }
+
+        if (query.ManufacturerId.HasValue)
+        {
+            tools = tools.Where(tool => tool.ManufacturerId == query.ManufacturerId.Value);
+        }
+
+        if (query.Status.HasValue)
+        {
+            tools = tools.Where(tool => tool.Status == query.Status.Value);
+        }
+
+        if (query.Condition.HasValue)
+        {
+            tools = tools.Where(tool => tool.Condition == query.Condition.Value);
+        }
+
+        if (query.StorageLocationId.HasValue)
+        {
+            tools = tools.Where(
+                tool => tool.StorageLocationId == query.StorageLocationId.Value);
+        }
+
+        if (query.FavoritesOnly)
+        {
+            tools = tools.Where(tool => tool.IsFavorite);
+        }
+
+        var candidates = tools.Select(tool => new
+        {
+            Tool = tool,
+            LastMaintenanceDate = dbContext.ToolMaintenanceRecords
+                .Where(record => record.ToolId == tool.Id)
+                .OrderByDescending(record => record.MaintenanceDate)
+                .ThenByDescending(record => record.Id)
+                .Select(record => (DateOnly?)record.MaintenanceDate)
+                .FirstOrDefault(),
+            NextMaintenanceDate = dbContext.ToolMaintenanceRecords
+                .Where(record => record.ToolId == tool.Id)
+                .OrderByDescending(record => record.MaintenanceDate)
+                .ThenByDescending(record => record.Id)
+                .Select(record => record.NextMaintenanceDate)
+                .FirstOrDefault()
+        });
+
+        var descending = query.SortDirection == SortDirection.Descending;
+        var ordered = query.SortBy switch
+        {
+            ToolSortField.Category => descending
+                ? candidates.OrderByDescending(item => item.Tool.ToolCategory!.Name)
+                : candidates.OrderBy(item => item.Tool.ToolCategory!.Name),
+            ToolSortField.Manufacturer => descending
+                ? candidates.OrderBy(item => item.Tool.Manufacturer == null)
+                    .ThenByDescending(item => item.Tool.Manufacturer!.Name)
+                : candidates.OrderBy(item => item.Tool.Manufacturer == null)
+                    .ThenBy(item => item.Tool.Manufacturer!.Name),
+            ToolSortField.PurchaseDate => descending
+                ? candidates.OrderBy(item => item.Tool.PurchaseDate == null)
+                    .ThenByDescending(item => item.Tool.PurchaseDate)
+                : candidates.OrderBy(item => item.Tool.PurchaseDate == null)
+                    .ThenBy(item => item.Tool.PurchaseDate),
+            ToolSortField.Status => descending
+                ? candidates.OrderByDescending(item => item.Tool.Status)
+                : candidates.OrderBy(item => item.Tool.Status),
+            ToolSortField.Condition => descending
+                ? candidates.OrderByDescending(item => item.Tool.Condition)
+                : candidates.OrderBy(item => item.Tool.Condition),
+            ToolSortField.NextMaintenanceDate => descending
+                ? candidates.OrderBy(item => item.NextMaintenanceDate == null)
+                    .ThenByDescending(item => item.NextMaintenanceDate)
+                : candidates.OrderBy(item => item.NextMaintenanceDate == null)
+                    .ThenBy(item => item.NextMaintenanceDate),
+            _ => descending
+                ? candidates.OrderByDescending(item => item.Tool.Name)
+                : candidates.OrderBy(item => item.Tool.Name)
+        };
+
+        return await ordered
+            .ThenBy(item => item.Tool.Name)
+            .ThenBy(item => item.Tool.Id)
+            .Select(item => new ToolListItemDto(
+                item.Tool.Id,
+                item.Tool.Name,
+                item.Tool.ToolCategory!.Name,
+                item.Tool.Manufacturer != null ? item.Tool.Manufacturer.Name : null,
+                item.Tool.ProductCode,
+                item.Tool.Quantity,
+                item.Tool.Status,
+                item.Tool.Condition,
+                item.Tool.StorageLocation != null
+                    ? item.Tool.StorageLocation.Name
+                    : null,
+                item.Tool.PurchaseDate,
+                item.NextMaintenanceDate,
+                item.Tool.IsFavorite,
+                item.Tool.IsMaintenanceTrackingEnabled,
+                ToolMaintenanceState.NoSchedule))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ToolDetailsDto?> GetToolDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await dbContext.Tools
+            .AsNoTracking()
+            .Where(tool => tool.Id == id)
+            .Select(tool => new ToolDetailsDto(
+                tool.Id,
+                tool.Name,
+                tool.ManufacturerId,
+                tool.Manufacturer != null ? tool.Manufacturer.Name : null,
+                tool.ProductCode,
+                tool.ToolCategoryId,
+                tool.ToolCategory!.Name,
+                tool.Description,
+                tool.Quantity,
+                tool.Status,
+                tool.Condition,
+                tool.StorageLocationId,
+                tool.StorageLocation != null ? tool.StorageLocation.Name : null,
+                tool.PurchaseDate,
+                tool.SellerId,
+                tool.Seller != null ? tool.Seller.Name : null,
+                tool.OriginalCostAmount,
+                tool.OriginalCostCurrency,
+                tool.CostUsd,
+                tool.CostEur,
+                tool.CostLocal,
+                tool.LocalCurrencyCode,
+                tool.ExchangeRateUpdatedAt,
+                tool.ProductUrl,
+                tool.SerialNumber,
+                tool.WarrantyExpirationDate,
+                ToolWarrantyState.Unknown,
+                tool.IsFavorite,
+                tool.IsMaintenanceTrackingEnabled,
+                tool.Notes,
+                dbContext.ToolMaintenanceRecords
+                    .Where(record => record.ToolId == tool.Id)
+                    .OrderByDescending(record => record.MaintenanceDate)
+                    .ThenByDescending(record => record.Id)
+                    .Select(record => (DateOnly?)record.MaintenanceDate)
+                    .FirstOrDefault(),
+                dbContext.ToolMaintenanceRecords
+                    .Where(record => record.ToolId == tool.Id)
+                    .OrderByDescending(record => record.MaintenanceDate)
+                    .ThenByDescending(record => record.Id)
+                    .Select(record => record.NextMaintenanceDate)
+                    .FirstOrDefault(),
+                ToolMaintenanceState.NoSchedule,
+                tool.CreatedAt,
+                tool.UpdatedAt))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> ToolCategoryIsReferencedAsync(
+        int categoryId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await dbContext.Tools
+            .AsNoTracking()
+            .AnyAsync(tool => tool.ToolCategoryId == categoryId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<Tool>> ListToolsAsync(
@@ -37,6 +252,7 @@ public sealed class EfWorkshopStore : IWorkshopStore
             .Include(tool => tool.MaintenanceRecords)
             .Include(tool => tool.ToolConsumables)
                 .ThenInclude(toolConsumable => toolConsumable.Consumable)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(tool => tool.Id == id, cancellationToken);
     }
 
@@ -397,6 +613,23 @@ public sealed class EfWorkshopStore : IWorkshopStore
             .Include(tool => tool.ToolCategory)
             .Include(tool => tool.StorageLocation)
             .Include(tool => tool.Seller);
+    }
+
+    private static string CreateContainsLikePattern(string value)
+    {
+        var escaped = new StringBuilder(value.Length);
+
+        foreach (var character in value)
+        {
+            if (character is '%' or '_' or '\\')
+            {
+                escaped.Append('\\');
+            }
+
+            escaped.Append(character);
+        }
+
+        return $"%{escaped}%";
     }
 
     private static IQueryable<Consumable> WithConsumableLookups(

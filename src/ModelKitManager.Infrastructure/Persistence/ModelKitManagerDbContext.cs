@@ -37,11 +37,6 @@ public sealed class ModelKitManagerDbContext : DbContext
         currencyCode => currencyCode.HasValue ? currencyCode.Value.Value : null,
         value => string.IsNullOrWhiteSpace(value) ? null : CurrencyCode.Parse(value));
 
-    public ModelKitManagerDbContext(DbContextOptions<ModelKitManagerDbContext> options)
-        : this(options, TimeProvider.System)
-    {
-    }
-
     public ModelKitManagerDbContext(
         DbContextOptions<ModelKitManagerDbContext> options,
         TimeProvider timeProvider)

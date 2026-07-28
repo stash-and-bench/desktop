@@ -9,6 +9,48 @@ namespace ModelKitManager.Tests.Workshop;
 
 public sealed class WorkshopServiceValidationTests
 {
+    [Theory]
+    [InlineData(false, null, ToolMaintenanceState.NotTracked)]
+    [InlineData(true, null, ToolMaintenanceState.NoSchedule)]
+    [InlineData(true, "2026-07-28", ToolMaintenanceState.Overdue)]
+    [InlineData(true, "2026-07-29", ToolMaintenanceState.DueToday)]
+    [InlineData(true, "2026-07-30", ToolMaintenanceState.Scheduled)]
+    public void MaintenanceSummary_UsesTrackingAndNextDate(
+        bool trackingEnabled,
+        string? nextDateText,
+        ToolMaintenanceState expected)
+    {
+        DateOnly? nextDate = nextDateText is null
+            ? null
+            : DateOnly.Parse(nextDateText);
+
+        var actual = ToolMaintenanceSummaryCalculator.Calculate(
+            trackingEnabled,
+            nextDate,
+            new DateOnly(2026, 7, 29));
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public async Task DeleteToolCategory_ReturnsReferencedWithoutDeletingCategory()
+    {
+        var categories = new FakeLookupStore<ToolCategory>(
+        [
+            new ToolCategory { Id = 1, Name = "Cutting" }
+        ]);
+        var service = new WorkshopLookupService(
+            categories,
+            new FakeLookupStore<ConsumableCategory>(),
+            new FakeLookupStore<StorageLocation>(),
+            new FakeWorkshopStore { ReferencedCategory = true });
+
+        var result = await service.DeleteAsync(WorkshopLookupType.ToolCategory, 1);
+
+        Assert.Equal(DeleteWorkshopLookupResult.Referenced, result);
+        Assert.NotNull(await categories.GetByIdAsync(1));
+    }
+
     [Fact]
     public async Task WorkshopLookup_TrimsValuesAndRejectsCaseInsensitiveDuplicateNames()
     {
@@ -23,7 +65,8 @@ public sealed class WorkshopServiceValidationTests
         var service = new WorkshopLookupService(
             toolCategories,
             new FakeLookupStore<ConsumableCategory>(),
-            new FakeLookupStore<StorageLocation>());
+            new FakeLookupStore<StorageLocation>(),
+            new FakeWorkshopStore());
 
         var duplicate = await service.CreateAsync(
             WorkshopLookupType.ToolCategory,
@@ -267,7 +310,8 @@ public sealed class WorkshopServiceValidationTests
             new CurrencyOptions
             {
                 LocalCurrency = "UAH"
-            });
+            },
+            TimeProvider.System);
     }
 
     private static Consumable ValidConsumable()
@@ -293,6 +337,29 @@ public sealed class WorkshopServiceValidationTests
     private sealed class FakeWorkshopStore : IWorkshopStore
     {
         public bool ExistingRelationship { get; init; }
+
+        public bool ReferencedCategory { get; init; }
+
+        public Task<IReadOnlyList<ToolListItemDto>> ListToolItemsAsync(
+            ToolListQuery query,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<ToolListItemDto>>([]);
+        }
+
+        public Task<ToolDetailsDto?> GetToolDetailsAsync(
+            int id,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<ToolDetailsDto?>(null);
+        }
+
+        public Task<bool> ToolCategoryIsReferencedAsync(
+            int categoryId,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ReferencedCategory);
+        }
 
         public Task<IReadOnlyList<Tool>> ListToolsAsync(
             CancellationToken cancellationToken = default)

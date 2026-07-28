@@ -1,10 +1,23 @@
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Application.Workshop;
 
 namespace ModelKitManager.Application.Persistence;
 
 public interface IWorkshopStore
 {
+    Task<IReadOnlyList<ToolListItemDto>> ListToolItemsAsync(
+        ToolListQuery query,
+        CancellationToken cancellationToken = default);
+
+    Task<ToolDetailsDto?> GetToolDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> ToolCategoryIsReferencedAsync(
+        int categoryId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Tool>> ListToolsAsync(CancellationToken cancellationToken = default);
 
     Task<Tool?> GetToolAsync(int id, CancellationToken cancellationToken = default);

@@ -66,6 +66,26 @@ public sealed class ModelKitManagerDatabaseInitializer
         "Other"
     ];
 
+    private static readonly string[] ToolCategoryNames =
+    [
+        "Airbrushes",
+        "Compressors",
+        "Cutting Tools",
+        "Sanding and Polishing",
+        "Drilling",
+        "Files",
+        "Tweezers and Gripping Tools",
+        "Painting Accessories",
+        "Assembly Tools",
+        "Lighting and Magnification",
+        "Spray Booths and Extraction",
+        "Measuring Tools",
+        "Electrical Tools",
+        "Safety Equipment",
+        "Storage and Organization",
+        "Other"
+    ];
+
     public ModelKitManagerDatabaseInitializer(
         IDbContextFactory<ModelKitManagerDbContext> dbContextFactory,
         TimeProvider timeProvider)
@@ -497,6 +517,7 @@ public sealed class ModelKitManagerDatabaseInitializer
         AddMissingLookups(dbContext.Scales, ScaleNames);
         AddMissingLookups(dbContext.Manufacturers, ManufacturerNames);
         AddMissingLookups(dbContext.KitKinds, KitKindNames);
+        AddMissingToolCategories(dbContext.ToolCategories);
     }
 
     private static void AddMissingLookups<TLookup>(DbSet<TLookup> lookups, IEnumerable<string> names)
@@ -514,6 +535,27 @@ public sealed class ModelKitManagerDatabaseInitializer
                 lookups.Add(new TLookup
                 {
                     Name = name
+                });
+            }
+        }
+    }
+
+    private static void AddMissingToolCategories(DbSet<ToolCategory> categories)
+    {
+        var existingNames = categories
+            .AsNoTracking()
+            .Select(category => category.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        for (var index = 0; index < ToolCategoryNames.Length; index++)
+        {
+            var name = ToolCategoryNames[index];
+            if (existingNames.Add(name))
+            {
+                categories.Add(new ToolCategory
+                {
+                    Name = name,
+                    SortOrder = index
                 });
             }
         }

@@ -87,7 +87,39 @@
 
               <StackPanel Spacing="4">
                 <TextBlock
-                    Text="TOOLS"
+                    Text="WORKSHOP"
+                    Margin="16,4,8,0"
+                    Classes="navigation-group"
+                    IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
+                <ListBox
+                    Classes="navigation"
+                    ItemContainerTheme="{StaticResource NavigationListBoxItemTheme}"
+                    ItemsSource="{Binding Navigation.WorkshopItems}"
+                    SelectedItem="{Binding Navigation.SelectedWorkshopItem}"
+                    SelectionChanged="NavigationList_OnSelectionChanged">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <Grid
+                          ColumnDefinitions="28,*"
+                          ColumnSpacing="8"
+                          AutomationProperties.Name="{Binding Label}"
+                          ToolTip.Tip="{Binding Label}">
+                        <PathIcon Data="{Binding Icon}" VerticalAlignment="Center" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="{Binding Label}"
+                            VerticalAlignment="Center"
+                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                            IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock
+                    Text="UTILITIES"
                     Margin="16,4,8,0"
                     Classes="navigation-group"
                     IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />

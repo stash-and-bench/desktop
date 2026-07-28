@@ -18,7 +18,7 @@ public interface IWorkshopLookupService
         WorkshopLookupSaveDto value,
         CancellationToken cancellationToken = default);
 
-    Task<bool> DeleteAsync(
+    Task<DeleteWorkshopLookupResult> DeleteAsync(
         WorkshopLookupType lookupType,
         int id,
         CancellationToken cancellationToken = default);
