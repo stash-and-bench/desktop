@@ -6,6 +6,7 @@ using ModelKitManager.Application.Export;
 using ModelKitManager.Application.Import;
 using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
+using ModelKitManager.Application.Workshop;
 
 namespace ModelKitManager.Application;
 
@@ -20,6 +21,8 @@ public static class DependencyInjection
         services.AddSingleton<IModelKitService, ModelKitService>();
         services.AddSingleton<IKitLookupService, KitLookupService>();
         services.AddSingleton<ILookupManagementService, LookupManagementService>();
+        services.AddSingleton<IWorkshopService, WorkshopService>();
+        services.AddSingleton<IWorkshopLookupService, WorkshopLookupService>();
         services.AddSingleton<IModelKitExportRowProvider, ModelKitExportRowProvider>();
         services.AddSingleton<IModelKitExcelExporter, ModelKitExcelExporter>();
         services.AddSingleton<IModelKitCsvExporter, ModelKitCsvExporter>();

@@ -7,6 +7,10 @@ The app focuses on practical collection management: tracking kits, normalizing
 lookup values, importing existing Scalemates stash data, exporting the catalog,
 and keeping local database backups.
 
+The repository also includes the domain, validation, and SQLite persistence
+foundation for a future Workshop module with tools and consumables. The
+Workshop UI is not implemented yet.
+
 ## Features
 
 - Manage model kits with manufacturer, kit number, scale, type, status, seller,
@@ -36,8 +40,8 @@ and keeping local database backups.
 | --- | --- |
 | `ModelKitManager.slnx` | Solution entry point. |
 | `src/ModelKitManager.Domain` | Domain entities, value objects, and enums. |
-| `src/ModelKitManager.Application` | Application services for kits, lookups, import, export, backup, and currency conversion. |
-| `src/ModelKitManager.Infrastructure` | EF Core SQLite persistence, migrations, and database backup/restore implementations. |
+| `src/ModelKitManager.Application` | Application services for kits, Workshop data, lookups, import, export, backup, and currency conversion. |
+| `src/ModelKitManager.Infrastructure` | EF Core SQLite persistence and migrations for kits and Workshop data, plus database backup/restore implementations. |
 | `src/ModelKitManager.Desktop` | Avalonia desktop app, views, view models, configuration, and desktop services. |
 | `docs/ef-core-migrations.md` | Migration creation and manual update commands. |
 | `docs/windows-publishing.md` | Windows publish commands and publish output details. |
@@ -150,7 +154,11 @@ publish by default.
 - Prefer adding migrations through the infrastructure project so startup
   initialization and manual EF commands stay aligned.
 
-There are currently no dedicated test projects in the solution. Use
-`dotnet build ModelKitManager.slnx` as the baseline verification command after
-changes, and add focused tests when introducing behavior that can be validated
-outside the desktop UI.
+Run the complete automated suite with:
+
+```powershell
+dotnet test ModelKitManager.slnx -v minimal
+```
+
+Use a successful full solution test run and build as the baseline verification
+after changes.
