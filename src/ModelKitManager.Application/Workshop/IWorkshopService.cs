@@ -57,6 +57,14 @@ public interface IWorkshopService
         int id,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ConsumableListItemDto>> ListConsumableItemsAsync(
+        ConsumableListQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ConsumableDetailsDto?> GetConsumableDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Consumable>> ListConsumablesAsync(
         CancellationToken cancellationToken = default);
 
@@ -75,6 +83,21 @@ public interface IWorkshopService
 
     Task<bool> DeleteConsumableAsync(
         int id,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<Consumable>> AdjustConsumableQuantityAsync(
+        int id,
+        decimal adjustment,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<Consumable>> SetConsumableQuantityAsync(
+        int id,
+        decimal quantity,
+        CancellationToken cancellationToken = default);
+
+    Task<WorkshopSaveResult<Consumable>> SetConsumableApproximateLevelAsync(
+        int id,
+        ConsumableApproximateLevel level,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ToolConsumable>> ListToolConsumablesAsync(

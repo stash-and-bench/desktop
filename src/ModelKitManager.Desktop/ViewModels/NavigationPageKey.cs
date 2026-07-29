@@ -11,5 +11,6 @@ public enum NavigationPageKey
     Backup = 6,
     Settings = 7,
     Tools = 8,
-    MaintenanceDue = 9
+    MaintenanceDue = 9,
+    Consumables = 10
 }

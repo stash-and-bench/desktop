@@ -1,0 +1,41 @@
+using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
+
+namespace ModelKitManager.Application.Workshop;
+
+public sealed record ConsumableDetailsDto(
+    int Id,
+    string Name,
+    int? ManufacturerId,
+    string? Manufacturer,
+    string? ProductCode,
+    int ConsumableCategoryId,
+    string Category,
+    string? Description,
+    ConsumableTrackingMode TrackingMode,
+    decimal? CurrentQuantity,
+    ConsumableQuantityUnit? QuantityUnit,
+    ConsumableApproximateLevel? ApproximateLevel,
+    decimal? MinimumQuantity,
+    decimal? TargetQuantity,
+    decimal? PackageSize,
+    int? StorageLocationId,
+    string? StorageLocation,
+    int? SellerId,
+    string? Seller,
+    decimal? OriginalCostAmount,
+    CurrencyCode? OriginalCostCurrency,
+    decimal? CostUsd,
+    decimal? CostEur,
+    decimal? CostLocal,
+    string? LocalCurrencyCode,
+    DateTimeOffset? ExchangeRateUpdatedAt,
+    string? ProductUrl,
+    DateOnly? PurchaseDate,
+    DateOnly? OpenedDate,
+    DateOnly? ExpirationDate,
+    string? Notes,
+    ConsumableStockState StockState,
+    ConsumableExpirationState ExpirationState,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);

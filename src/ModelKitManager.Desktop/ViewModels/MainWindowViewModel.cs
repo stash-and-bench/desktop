@@ -34,6 +34,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public IRelayCommand NavigateToToolsCommand => Navigation.NavigateToToolsCommand;
 
+    public IRelayCommand NavigateToConsumablesCommand =>
+        Navigation.NavigateToConsumablesCommand;
+
     public IRelayCommand NavigateToMaintenanceDueCommand =>
         Navigation.NavigateToMaintenanceDueCommand;
 

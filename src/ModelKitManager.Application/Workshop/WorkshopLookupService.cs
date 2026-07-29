@@ -98,6 +98,14 @@ public sealed class WorkshopLookupService : IWorkshopLookupService
             return DeleteWorkshopLookupResult.Referenced;
         }
 
+        if (lookupType == WorkshopLookupType.ConsumableCategory
+            && await _workshop.ConsumableCategoryIsReferencedAsync(
+                id,
+                cancellationToken))
+        {
+            return DeleteWorkshopLookupResult.Referenced;
+        }
+
         var deleted = lookupType switch
         {
             WorkshopLookupType.ToolCategory =>

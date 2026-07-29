@@ -14,6 +14,8 @@ internal static class FluentIconData
 
     public const string Maintenance = "M12,3 A9,9 0 1 0 21,12 A9,9 0 0 0 12,3 Z M11,7 H13 V11 H17 V13 H11 Z";
 
+    public const string Consumables = "M8,3 H16 V6 L18,9 V20 H6 V9 L8,6 Z M8,10 H16 V18 H8 Z M10,5 H14 V7 H10 Z";
+
     public const string Import = "M5,3 H19 V10 H17 V5 H7 V19 H17 V14 H19 V21 H5 Z M11,8 H13 V14 L15.5,11.5 L17,13 L12,18 L7,13 L8.5,11.5 L11,14 Z";
 
     public const string Export = "M5,3 H19 V10 H17 V5 H7 V19 H17 V14 H19 V21 H5 Z M11,16 H13 V10 L15.5,12.5 L17,11 L12,6 L7,11 L8.5,12.5 L11,10 Z";

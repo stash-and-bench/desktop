@@ -86,6 +86,24 @@ public sealed class ModelKitManagerDatabaseInitializer
         "Other"
     ];
 
+    private static readonly string[] ConsumableCategoryNames =
+    [
+        "Blades",
+        "Sandpaper and Sanding Media",
+        "Masking Materials",
+        "Adhesives",
+        "Putty and Fillers",
+        "Airbrush Cleaning",
+        "Painting Supplies",
+        "Polishing Materials",
+        "Cotton Swabs and Applicators",
+        "Pipettes and Mixing Supplies",
+        "Gloves and Safety Supplies",
+        "Filters",
+        "Replacement Parts",
+        "Other"
+    ];
+
     public ModelKitManagerDatabaseInitializer(
         IDbContextFactory<ModelKitManagerDbContext> dbContextFactory,
         TimeProvider timeProvider)
@@ -517,7 +535,10 @@ public sealed class ModelKitManagerDatabaseInitializer
         AddMissingLookups(dbContext.Scales, ScaleNames);
         AddMissingLookups(dbContext.Manufacturers, ManufacturerNames);
         AddMissingLookups(dbContext.KitKinds, KitKindNames);
-        AddMissingToolCategories(dbContext.ToolCategories);
+        AddMissingWorkshopCategories(dbContext.ToolCategories, ToolCategoryNames);
+        AddMissingWorkshopCategories(
+            dbContext.ConsumableCategories,
+            ConsumableCategoryNames);
     }
 
     private static void AddMissingLookups<TLookup>(DbSet<TLookup> lookups, IEnumerable<string> names)
@@ -540,19 +561,22 @@ public sealed class ModelKitManagerDatabaseInitializer
         }
     }
 
-    private static void AddMissingToolCategories(DbSet<ToolCategory> categories)
+    private static void AddMissingWorkshopCategories<TCategory>(
+        DbSet<TCategory> categories,
+        IReadOnlyList<string> names)
+        where TCategory : WorkshopLookupEntity, new()
     {
         var existingNames = categories
             .AsNoTracking()
             .Select(category => category.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        for (var index = 0; index < ToolCategoryNames.Length; index++)
+        for (var index = 0; index < names.Count; index++)
         {
-            var name = ToolCategoryNames[index];
+            var name = names[index];
             if (existingNames.Add(name))
             {
-                categories.Add(new ToolCategory
+                categories.Add(new TCategory
                 {
                     Name = name,
                     SortOrder = index

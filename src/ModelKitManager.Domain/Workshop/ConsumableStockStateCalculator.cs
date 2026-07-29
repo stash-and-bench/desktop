@@ -25,8 +25,8 @@ public static class ConsumableStockStateCalculator
     {
         return level switch
         {
-            ConsumableApproximateLevel.Empty => ConsumableStockState.Empty,
-            ConsumableApproximateLevel.Low => ConsumableStockState.Low,
+            ConsumableApproximateLevel.Empty => ConsumableStockState.OutOfStock,
+            ConsumableApproximateLevel.Low => ConsumableStockState.LowStock,
             ConsumableApproximateLevel.Full
                 or ConsumableApproximateLevel.High
                 or ConsumableApproximateLevel.Half => ConsumableStockState.InStock,
@@ -43,13 +43,18 @@ public static class ConsumableStockStateCalculator
             return ConsumableStockState.Unknown;
         }
 
-        if (currentQuantity.Value <= 0)
+        if (currentQuantity.Value < 0)
         {
-            return ConsumableStockState.Empty;
+            return ConsumableStockState.Unknown;
         }
 
-        return minimumQuantity.HasValue && currentQuantity.Value <= minimumQuantity.Value
-            ? ConsumableStockState.Low
+        if (currentQuantity.Value == 0)
+        {
+            return ConsumableStockState.OutOfStock;
+        }
+
+        return minimumQuantity.HasValue && currentQuantity.Value < minimumQuantity.Value
+            ? ConsumableStockState.LowStock
             : ConsumableStockState.InStock;
     }
 }

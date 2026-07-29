@@ -7,9 +7,9 @@ The app focuses on practical collection management: tracking kits, normalizing
 lookup values, importing existing Scalemates stash data, exporting the catalog,
 and keeping local database backups.
 
-The app also includes a Workshop Tools inventory with category management,
-maintenance history, and a 30-day Maintenance Due view. Consumables have domain
-and SQLite persistence foundations but no UI yet.
+The app also includes Workshop inventories for tools and consumables, category
+management, maintenance history, stock and expiration states, and a 30-day
+Maintenance Due view.
 
 ## Features
 
@@ -22,6 +22,11 @@ and SQLite persistence foundations but no UI yet.
   edit, view, or delete maintenance records.
 - Review tracked tools that are overdue, due today, or due for maintenance
   within 30 days, with status, category, and maintenance-type filters.
+- Browse, search, filter, sort, add, edit, and delete Workshop consumables using
+  exact-quantity, approximate-level, or not-tracked stock modes.
+- Review low/out-of-stock items, track expiration dates, use quick stock
+  actions, and manage consumable categories without creating stock history or
+  shopping lists.
 - View a read-only summary dashboard for collection totals and breakdowns.
 - Manage lookup values for manufacturers, scales, kit types, and sellers.
 - Import Scalemates "My stash" CSV exports.
