@@ -91,8 +91,12 @@ public sealed partial class BackupViewModel : PageViewModelBase
         }
         catch (Exception ex)
         {
-            LastBackupResultMessage = $"Backup failed: {ex.Message}";
-            await _dialogService.ShowErrorAsync("Backup failed", LastBackupResultMessage);
+            LastBackupResultMessage =
+                "Backup failed. No backup file was created.";
+            await _dialogService.ShowErrorAsync(
+                "Backup failed",
+                LastBackupResultMessage,
+                ex);
         }
         finally
         {
@@ -116,8 +120,11 @@ public sealed partial class BackupViewModel : PageViewModelBase
         }
         catch (Exception ex)
         {
-            AvailableBackupsMessage = $"Could not load backups: {ex.Message}";
-            await _dialogService.ShowErrorAsync("Could not load backups", AvailableBackupsMessage);
+            AvailableBackupsMessage = "Could not load available backups.";
+            await _dialogService.ShowErrorAsync(
+                "Could not load backups",
+                AvailableBackupsMessage,
+                ex);
         }
         finally
         {

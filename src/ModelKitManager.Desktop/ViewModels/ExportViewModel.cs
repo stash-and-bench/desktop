@@ -38,9 +38,10 @@ public sealed partial class ExportViewModel : PageViewModelBase
     }
 
     public string ExportColumnsText =>
-        "Name, Manufacturer, Manufacturer Code, Scale, Kit Type / Kind, Status, Bought Date, Seller, "
-        + "Original Cost Amount, Original Cost Currency, Cost USD, Cost EUR, "
-        + $"Cost {_currencyOptions.LocalCurrency}, Exchange Rate Updated At, External Link, Notes.";
+        "Excel creates one workbook with Model Kits, Tools, Tool Maintenance, "
+        + "Consumables, Tool Consumable Relationships, Tool Categories, "
+        + "Consumable Categories, and Storage Locations sheets. "
+        + "CSV remains a Model Kits-only export.";
 
     [RelayCommand(CanExecute = nameof(CanExport))]
     private async Task ExportExcelAsync(CancellationToken cancellationToken)
@@ -93,7 +94,10 @@ public sealed partial class ExportViewModel : PageViewModelBase
         catch (Exception ex)
         {
             StatusText = $"{formatLabel} export failed";
-            await _dialogs.ShowErrorAsync($"{formatLabel} export failed", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                $"{formatLabel} export failed",
+                "The export could not be completed. No file was changed.",
+                ex);
         }
         finally
         {

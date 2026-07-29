@@ -174,7 +174,8 @@ public sealed partial class MaintenanceDueViewModel : PageViewModelBase
             StatusText = "Could not load maintenance schedule";
             await _dialogs.ShowErrorAsync(
                 "Could not load maintenance due",
-                ex.Message);
+                "The maintenance schedule could not be loaded.",
+                ex);
         }
         finally
         {

@@ -289,7 +289,10 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Could not load consumable";
-            await _dialogs.ShowErrorAsync("Could not load consumable", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not load consumable",
+                "The consumable could not be loaded for editing.",
+                ex);
             return false;
         }
         finally
@@ -341,8 +344,13 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            FormValidationMessage = ex.Message;
+            FormValidationMessage =
+                "The consumable could not be saved. Review the form and try again.";
             StatusText = "Could not save consumable";
+            await _dialogs.ShowErrorAsync(
+                "Could not save consumable",
+                FormValidationMessage,
+                ex);
         }
         finally
         {

@@ -31,10 +31,12 @@ replacement-part, recommended, or compatible.
 - Manage tool-consumable relationships from either details pane, review a
   tool's required-consumable stock summary, and navigate directly between
   related tools and consumables.
-- View a read-only summary dashboard for collection totals and breakdowns.
+- View collection totals plus actionable Workshop counts for active/broken
+  tools, maintenance due, stock attention, and expiration attention.
 - Manage lookup values for manufacturers, scales, kit types, and sellers.
 - Import Scalemates "My stash" CSV exports.
-- Export the catalog to CSV or Excel.
+- Export model kits to CSV or the complete catalog and Workshop data to a
+  multi-sheet Excel workbook.
 - Back up and restore the local SQLite database.
 - Apply EF Core migrations automatically at startup.
 
@@ -99,8 +101,54 @@ Backups default to:
 ```
 
 The Backup page can create database backups and restore from existing backup
-files. Restores replace the active local database, so create a fresh backup
-before restoring older data.
+files. A backup is a complete SQLite database and includes model kits, tools,
+maintenance history, consumables, relationships, categories, and storage
+locations. Restore validates the selected database and creates a safety backup
+before replacing the active file. Pending migrations are applied at the next
+startup, so valid databases created before the Workshop module remain
+supported.
+
+## Workshop
+
+Workshop keeps durable equipment and replaceable supplies distinct:
+
+- **Tools** are reusable equipment such as airbrushes, cutters, compressors,
+  and drills. Tools have status, condition, quantity, warranty information,
+  optional maintenance tracking, and maintenance history.
+- **Consumables** are supplies that are depleted or replaced, such as blades,
+  filters, adhesives, and sanding media. Consumables have stock and expiration
+  information but no stock-adjustment history.
+
+The Workshop navigation contains Tools, Consumables, Maintenance Due, and Low
+Stock. The Summary page also provides focused links for active and broken tools,
+maintenance attention, low/out-of-stock consumables, and expired/expiring
+consumables.
+
+Maintenance status uses only the newest maintenance record by maintenance date,
+then greatest record ID for a same-day tie. Tracking disabled is **Not
+tracked**; tracking enabled without an active next date is **No schedule**.
+Dates before today are **Overdue**, today is **Due today**, and later dates are
+**Upcoming**. Maintenance Due includes overdue, due-today, and next-30-day
+records.
+
+Consumable stock tracking supports:
+
+- **Exact quantity**: zero is Out of stock; a positive quantity below the
+  minimum is Low stock; the minimum or above is In stock. Missing or invalid
+  quantities are Unknown.
+- **Approximate level**: Empty is Out of stock, Low is Low stock, and Half,
+  High, or Full is In stock.
+- **Not tracked**: stock status is always Not tracked.
+
+An expiration date before today is Expired. Today through 30 days ahead,
+inclusive, is Expiring soon; later dates are Valid. A missing date is shown as
+No expiration date.
+
+Tools and consumables can be linked as **Required**, **Replacement part**,
+**Recommended**, or **Compatible**. The same pair may have multiple types, but
+an exact tool/consumable/type duplicate is rejected. Removing a link preserves
+both records. Deleting either endpoint warns about affected links and removes
+only those relationship rows plus data owned by the deleted endpoint.
 
 ## Configuration
 
@@ -133,9 +181,33 @@ row-level validation errors. Lookup values are created as needed during import.
 
 ## Exporting Data
 
-Use the Export page to write the catalog as CSV or Excel. Exported rows include
-the main kit fields, original and converted costs, exchange-rate timestamp,
-external link, and notes.
+Use the Export page to write model kits to CSV or create one Excel workbook.
+CSV retains the existing model-kit-only schema. Excel contains separate
+`Model Kits`, `Tools`, `Tool Maintenance`, `Consumables`,
+`Tool Consumable Relationships`, `Tool Categories`,
+`Consumable Categories`, and `Storage Locations` sheets. Workshop sheets
+include stable IDs where they are needed to understand tool, maintenance, and
+consumable relationships. Consumable rows include their calculated stock and
+expiration statuses.
+
+Workshop import is not implemented.
+
+## Current Workshop Limitations
+
+The initial Workshop release deliberately defers:
+
+- Shopping lists
+- Stock-adjustment history
+- Automatic ordering
+- Notifications
+- Maintenance photos and attachments
+- Consumable usage prediction
+- Model-kit build integration
+- Specialized paint inventory
+- Consumable import
+
+The app remains fully offline. It does not run background maintenance or stock
+jobs and does not automatically change stock from relationships.
 
 ## Database Migrations
 

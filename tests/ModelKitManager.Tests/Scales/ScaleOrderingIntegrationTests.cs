@@ -192,6 +192,7 @@ public sealed class ScaleOrderingIntegrationTests
         };
         var viewModel = new SummaryViewModel(
             modelKits,
+            new StubWorkshopReportingService(),
             new StubDialogService(),
             new CurrencyOptions(),
             new StubLocalCurrencySettingsService());

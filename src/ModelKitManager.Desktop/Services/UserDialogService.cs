@@ -1,11 +1,19 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Microsoft.Extensions.Logging;
 using ModelKitManager.Desktop.Views;
 
 namespace ModelKitManager.Desktop.Services;
 
 public sealed class UserDialogService : IUserDialogService
 {
+    private readonly ILogger<UserDialogService> _logger;
+
+    public UserDialogService(ILogger<UserDialogService> logger)
+    {
+        _logger = logger;
+    }
+
     public Task<bool> ConfirmAsync(
         string title,
         string message,
@@ -34,6 +42,16 @@ public sealed class UserDialogService : IUserDialogService
             isError: true);
 
         await ShowDialogAsync(dialog, defaultResult: true);
+    }
+
+    public Task ShowErrorAsync(
+        string title,
+        string message,
+        Exception exception)
+    {
+        _logger.LogError(exception, "User operation failed: {ErrorTitle}", title);
+
+        return ShowErrorAsync(title, message);
     }
 
     private static Task<bool> ShowDialogAsync(Window dialog, bool defaultResult)

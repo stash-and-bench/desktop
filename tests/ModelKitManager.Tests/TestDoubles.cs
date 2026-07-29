@@ -1,7 +1,9 @@
 using ModelKitManager.Application.Currencies;
+using ModelKitManager.Application.Export;
 using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Application.Persistence;
+using ModelKitManager.Application.Workshop;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
@@ -194,6 +196,25 @@ internal sealed class StubModelKitService : IModelKitService
         CancellationToken cancellationToken = default)
     {
         throw new NotSupportedException();
+    }
+}
+
+internal sealed class StubWorkshopReportingService : IWorkshopReportingService
+{
+    public WorkshopSummaryDto Summary { get; set; } = new();
+
+    public WorkshopExportData ExportData { get; set; } = new();
+
+    public Task<WorkshopSummaryDto> GetSummaryAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Summary);
+    }
+
+    public Task<WorkshopExportData> GetExportDataAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(ExportData);
     }
 }
 

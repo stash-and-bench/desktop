@@ -19,6 +19,8 @@ public sealed class ToolListQuery
 
     public bool FavoritesOnly { get; init; }
 
+    public bool ActiveOnly { get; init; }
+
     public ToolSortField SortBy { get; init; } = ToolSortField.Name;
 
     public SortDirection SortDirection { get; init; } = SortDirection.Ascending;

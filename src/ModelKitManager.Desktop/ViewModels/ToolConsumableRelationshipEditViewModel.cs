@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ModelKitManager.Application.Results;
 using ModelKitManager.Application.Workshop;
+using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
 
@@ -13,6 +14,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
 {
     private const int MaxNotesLength = 4000;
     private readonly IWorkshopService _workshop;
+    private readonly IUserDialogService _dialogs;
     private CancellationTokenSource? _searchDebounce;
     private RelationshipEditorOrigin _origin;
     private bool _isEditMode;
@@ -58,10 +60,13 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     [ObservableProperty]
     private string statusText = "Ready";
 
-    public ToolConsumableRelationshipEditViewModel(IWorkshopService workshop)
+    public ToolConsumableRelationshipEditViewModel(
+        IWorkshopService workshop,
+        IUserDialogService dialogs)
         : base("Add Relationship", "Connect a tool and consumable")
     {
         _workshop = workshop;
+        _dialogs = dialogs;
 
         AddRelationshipType(ToolConsumableRelationshipType.Required);
         AddRelationshipType(ToolConsumableRelationshipType.ReplacementPart);
@@ -276,8 +281,13 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            FormValidationMessage = ex.Message;
+            FormValidationMessage =
+                "The relationship could not be saved. Review the selection and try again.";
             StatusText = "Could not save relationship";
+            await _dialogs.ShowErrorAsync(
+                "Could not save relationship",
+                FormValidationMessage,
+                ex);
         }
         finally
         {
@@ -348,8 +358,13 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            FormValidationMessage = ex.Message;
+            FormValidationMessage =
+                "Relationship candidates could not be searched.";
             StatusText = "Could not search";
+            await _dialogs.ShowErrorAsync(
+                "Could not search relationships",
+                FormValidationMessage,
+                ex);
         }
         finally
         {

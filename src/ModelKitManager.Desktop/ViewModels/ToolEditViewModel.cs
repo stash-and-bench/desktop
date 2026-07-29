@@ -287,7 +287,10 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Failed to load tool";
-            await _dialogs.ShowErrorAsync("Could not load tool", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not load tool",
+                "The tool could not be loaded for editing.",
+                ex);
         }
         finally
         {
@@ -341,8 +344,13 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            FormValidationMessage = ex.Message;
+            FormValidationMessage =
+                "The tool could not be saved. Review the form and try again.";
             StatusText = "Could not save tool";
+            await _dialogs.ShowErrorAsync(
+                "Could not save tool",
+                FormValidationMessage,
+                ex);
         }
         finally
         {

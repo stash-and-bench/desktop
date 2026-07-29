@@ -1,0 +1,442 @@
+using ClosedXML.Excel;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using ModelKitManager.Application;
+using ModelKitManager.Application.Backup;
+using ModelKitManager.Application.Export;
+using ModelKitManager.Application.Workshop;
+using ModelKitManager.Domain.Entities;
+using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
+using ModelKitManager.Infrastructure;
+using ModelKitManager.Infrastructure.Persistence;
+
+namespace ModelKitManager.Tests.Workshop;
+
+public sealed class WorkshopReleaseIntegrationTests
+{
+    private static readonly DateTimeOffset FixedTimestamp =
+        new(2026, 7, 29, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task SummaryAndExcelExport_IncludeCompleteWorkshopData()
+    {
+        using var environment = new TemporaryDatabaseEnvironment();
+        await using var services = CreateServices(environment);
+        SeedCompleteDatabase(services);
+
+        var workshop = services.GetRequiredService<IWorkshopService>();
+        Assert.Equal(
+            2,
+            (await workshop.ListToolItemsAsync(
+                new ToolListQuery { ActiveOnly = true })).Count);
+        Assert.Single(
+            await workshop.ListMaintenanceDueAsync(new MaintenanceDueQuery()));
+        Assert.Single(
+            await workshop.ListConsumableItemsAsync(
+                new ConsumableListQuery
+                {
+                    StockState = ConsumableStockState.LowStock
+                }));
+        Assert.Single(
+            await workshop.ListConsumableItemsAsync(
+                new ConsumableListQuery
+                {
+                    StockState = ConsumableStockState.OutOfStock
+                }));
+        Assert.Single(
+            await workshop.ListConsumableItemsAsync(
+                new ConsumableListQuery
+                {
+                    ExpirationState = ConsumableExpirationState.Expired
+                }));
+        Assert.Single(
+            await workshop.ListConsumableItemsAsync(
+                new ConsumableListQuery
+                {
+                    ExpirationState =
+                        ConsumableExpirationState.ExpiringSoon
+                }));
+
+        var reporting =
+            services.GetRequiredService<IWorkshopReportingService>();
+        var summary = await reporting.GetSummaryAsync();
+
+        Assert.Equal(2, summary.ActiveToolCount);
+        Assert.Equal(1, summary.MaintenanceDueToolCount);
+        Assert.Equal(1, summary.BrokenToolCount);
+        Assert.Equal(1, summary.LowStockConsumableCount);
+        Assert.Equal(1, summary.OutOfStockConsumableCount);
+        Assert.Equal(1, summary.ExpiredConsumableCount);
+        Assert.Equal(1, summary.ExpiringSoonConsumableCount);
+
+        var exporter = services.GetRequiredService<IModelKitExcelExporter>();
+        var contents = await exporter.ExportAsync(CancellationToken.None);
+
+        using var stream = new MemoryStream(contents);
+        using var workbook = new XLWorkbook(stream);
+
+        Assert.Equal(
+            [
+                "Model Kits",
+                "Tools",
+                "Tool Maintenance",
+                "Consumables",
+                "Tool Consumable Relationships",
+                "Tool Categories",
+                "Consumable Categories",
+                "Storage Locations"
+            ],
+            workbook.Worksheets.Select(worksheet => worksheet.Name));
+
+        var modelKits = workbook.Worksheet("Model Kits");
+        Assert.Equal("Workshop test kit", modelKits.Cell(2, 1).GetString());
+
+        var tools = workbook.Worksheet("Tools");
+        Assert.Equal("Id", tools.Cell(1, 1).GetString());
+        Assert.Equal("Airbrush", tools.Cell(2, 2).GetString());
+        Assert.Equal("Yes", tools.Cell(2, 17).GetString());
+
+        var maintenance = workbook.Worksheet("Tool Maintenance");
+        Assert.Equal("Airbrush", maintenance.Cell(2, 3).GetString());
+        Assert.Equal("Cleaning", maintenance.Cell(2, 5).GetString());
+
+        var consumables = workbook.Worksheet("Consumables");
+        Assert.Equal("Airbrush Cleaner", consumables.Cell(2, 2).GetString());
+        Assert.Equal("Low stock", consumables.Cell(2, 12).GetString());
+        Assert.Equal("Expiring soon", consumables.Cell(2, 19).GetString());
+
+        var relationships =
+            workbook.Worksheet("Tool Consumable Relationships");
+        Assert.Equal("Airbrush", relationships.Cell(2, 2).GetString());
+        Assert.Equal("Airbrush Cleaner", relationships.Cell(2, 4).GetString());
+        Assert.Equal("Required", relationships.Cell(2, 5).GetString());
+
+        var storageLocations = workbook.Worksheet("Storage Locations");
+        Assert.Equal("Workbench drawer", storageLocations.Cell(2, 2).GetString());
+    }
+
+    [Fact]
+    public async Task BackupAndRestore_PreserveModelKitAndEveryWorkshopTable()
+    {
+        using var environment = new TemporaryDatabaseEnvironment();
+        await using var services = CreateServices(environment);
+        SeedCompleteDatabase(services);
+
+        var backupService =
+            services.GetRequiredService<IDatabaseBackupService>();
+        var backup = await backupService.BackupAsync(CancellationToken.None);
+
+        Assert.True(backup.Succeeded, backup.Message);
+        Assert.NotNull(backup.BackupPath);
+
+        var factory =
+            services.GetRequiredService<
+                IDbContextFactory<ModelKitManagerDbContext>>();
+        await using (var dbContext =
+            await factory.CreateDbContextAsync())
+        {
+            dbContext.ModelKits.RemoveRange(dbContext.ModelKits);
+            dbContext.Tools.RemoveRange(dbContext.Tools);
+            dbContext.Consumables.RemoveRange(dbContext.Consumables);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var restoreService =
+            services.GetRequiredService<IDatabaseRestoreService>();
+        var restore = await restoreService.RestoreAsync(
+            backup.BackupPath!,
+            CancellationToken.None);
+
+        Assert.True(restore.Success, restore.ErrorMessage);
+
+        await using var restored = await factory.CreateDbContextAsync();
+        Assert.Equal(1, await restored.ModelKits.CountAsync());
+        Assert.Equal(3, await restored.Tools.CountAsync());
+        Assert.Equal(1, await restored.ToolMaintenanceRecords.CountAsync());
+        Assert.Equal(2, await restored.Consumables.CountAsync());
+        Assert.Equal(1, await restored.ToolConsumables.CountAsync());
+        Assert.True(await restored.ToolCategories.AnyAsync());
+        Assert.True(await restored.ConsumableCategories.AnyAsync());
+        Assert.Equal(1, await restored.StorageLocations.CountAsync());
+    }
+
+    [Fact]
+    public async Task RestoredPreWorkshopDatabase_MigratesSafelyOnInitialization()
+    {
+        using var environment = new TemporaryDatabaseEnvironment();
+        await using var services = CreateServices(environment);
+
+        var preWorkshopPath =
+            Path.Combine(environment.RootPath, "pre-workshop.db");
+        var options = new DbContextOptionsBuilder<ModelKitManagerDbContext>()
+            .UseSqlite(
+                ModelKitManagerDatabase.CreateConnectionString(
+                    preWorkshopPath))
+            .Options;
+
+        await using (var preWorkshop =
+            new ModelKitManagerDbContext(
+                options,
+                new FixedTimeProvider(FixedTimestamp)))
+        {
+            var migrator = preWorkshop.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync(
+                "20260603070215_AlignLocalCurrencyColumns");
+            preWorkshop.ModelKits.Add(
+                new ModelKit
+                {
+                    Name = "Pre-Workshop kit",
+                    Status = KitStatus.Owned
+                });
+            await preWorkshop.SaveChangesAsync();
+        }
+
+        SqliteConnection.ClearAllPools();
+
+        var restoreService =
+            services.GetRequiredService<IDatabaseRestoreService>();
+        var restore = await restoreService.RestoreAsync(
+            preWorkshopPath,
+            CancellationToken.None);
+
+        Assert.True(restore.Success, restore.ErrorMessage);
+
+        services
+            .GetRequiredService<ModelKitManagerDatabaseInitializer>()
+            .Initialize();
+
+        var factory =
+            services.GetRequiredService<
+                IDbContextFactory<ModelKitManagerDbContext>>();
+        await using var migrated = await factory.CreateDbContextAsync();
+
+        Assert.Equal(
+            "Pre-Workshop kit",
+            (await migrated.ModelKits.SingleAsync()).Name);
+        Assert.True(
+            await migrated.Database
+                .SqlQueryRaw<int>(
+                    """
+                    SELECT COUNT(*) AS "Value"
+                    FROM sqlite_master
+                    WHERE type = 'table' AND name = 'Tools'
+                    """)
+                .SingleAsync() > 0);
+        Assert.True(await migrated.ToolCategories.AnyAsync());
+        Assert.True(await migrated.ConsumableCategories.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Restore_InvalidDatabase_ReturnsFriendlyFailure()
+    {
+        using var environment = new TemporaryDatabaseEnvironment();
+        await using var services = CreateServices(environment);
+
+        var invalidPath = Path.Combine(environment.RootPath, "invalid.db");
+        await File.WriteAllTextAsync(invalidPath, "not a database");
+
+        var restoreService =
+            services.GetRequiredService<IDatabaseRestoreService>();
+        var result = await restoreService.RestoreAsync(
+            invalidPath,
+            CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal(
+            "Selected backup file does not look like a SQLite database.",
+            result.ErrorMessage);
+    }
+
+    private static ServiceProvider CreateServices(
+        TemporaryDatabaseEnvironment environment)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<TimeProvider>(
+            new FixedTimeProvider(FixedTimestamp));
+        services.AddSingleton(
+            new DatabaseBackupOptions
+            {
+                FallbackBackupFolder = environment.BackupPath,
+                UseOneDriveWhenAvailable = false
+            });
+        services.AddApplication();
+        services.AddInfrastructure(environment.DatabasePath);
+
+        var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions
+            {
+                ValidateOnBuild = true,
+                ValidateScopes = true
+            });
+        provider
+            .GetRequiredService<ModelKitManagerDatabaseInitializer>()
+            .Initialize();
+
+        return provider;
+    }
+
+    private static void SeedCompleteDatabase(IServiceProvider services)
+    {
+        var factory =
+            services.GetRequiredService<
+                IDbContextFactory<ModelKitManagerDbContext>>();
+        using var dbContext = factory.CreateDbContext();
+
+        var toolCategory = dbContext.ToolCategories
+            .OrderBy(category => category.Id)
+            .First();
+        var consumableCategory = dbContext.ConsumableCategories
+            .OrderBy(category => category.Id)
+            .First();
+        var storageLocation =
+            new StorageLocation
+            {
+                Name = "Workbench drawer",
+                Description = "Primary Workshop storage",
+                SortOrder = 1,
+                IsActive = true
+            };
+
+        var airbrush =
+            new Tool
+            {
+                Name = "Airbrush",
+                ToolCategoryId = toolCategory.Id,
+                Quantity = 1,
+                Status = ToolStatus.Available,
+                Condition = ToolCondition.Excellent,
+                StorageLocation = storageLocation,
+                OriginalCostAmount = 120m,
+                OriginalCostCurrency = CurrencyCode.Parse("USD"),
+                IsMaintenanceTrackingEnabled = true,
+                ProductUrl = "https://example.com/airbrush",
+                Notes = "Primary airbrush"
+            };
+        var brokenTool =
+            new Tool
+            {
+                Name = "Broken Drill",
+                ToolCategoryId = toolCategory.Id,
+                Quantity = 1,
+                Status = ToolStatus.Broken,
+                Condition = ToolCondition.Damaged
+            };
+        var retiredTool =
+            new Tool
+            {
+                Name = "Retired Cutter",
+                ToolCategoryId = toolCategory.Id,
+                Quantity = 1,
+                Status = ToolStatus.Retired,
+                Condition = ToolCondition.Worn
+            };
+
+        airbrush.MaintenanceRecords.Add(
+            new ToolMaintenanceRecord
+            {
+                MaintenanceDate = new DateOnly(2026, 7, 20),
+                MaintenanceType = MaintenanceType.Cleaning,
+                Description = "Deep clean",
+                OriginalCostAmount = 5m,
+                OriginalCostCurrency = CurrencyCode.Parse("USD"),
+                PerformedBy = "Owner",
+                NextMaintenanceDate = new DateOnly(2026, 8, 5)
+            });
+
+        var lowStock =
+            new Consumable
+            {
+                Name = "Airbrush Cleaner",
+                ConsumableCategoryId = consumableCategory.Id,
+                TrackingMode = ConsumableTrackingMode.ExactQuantity,
+                CurrentQuantity = 1m,
+                MinimumQuantity = 2m,
+                TargetQuantity = 5m,
+                QuantityUnit = ConsumableQuantityUnit.Bottles,
+                ExpirationDate = new DateOnly(2026, 8, 5),
+                StorageLocation = storageLocation,
+                Notes = "Keep sealed"
+            };
+        var outOfStock =
+            new Consumable
+            {
+                Name = "Expired Filter",
+                ConsumableCategoryId = consumableCategory.Id,
+                TrackingMode = ConsumableTrackingMode.ExactQuantity,
+                CurrentQuantity = 0m,
+                MinimumQuantity = 1m,
+                QuantityUnit = ConsumableQuantityUnit.Pieces,
+                ExpirationDate = new DateOnly(2026, 7, 28)
+            };
+
+        airbrush.ToolConsumables.Add(
+            new ToolConsumable
+            {
+                Consumable = lowStock,
+                RelationshipType =
+                    ToolConsumableRelationshipType.Required,
+                Notes = "Required for cleaning"
+            });
+
+        dbContext.ModelKits.Add(
+            new ModelKit
+            {
+                Name = "Workshop test kit",
+                Status = KitStatus.Owned
+            });
+        dbContext.Tools.AddRange(airbrush, brokenTool, retiredTool);
+        dbContext.Consumables.Add(outOfStock);
+        dbContext.SaveChanges();
+    }
+
+    private sealed class FixedTimeProvider : TimeProvider
+    {
+        private readonly DateTimeOffset _timestamp;
+
+        public FixedTimeProvider(DateTimeOffset timestamp)
+        {
+            _timestamp = timestamp;
+        }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            return _timestamp;
+        }
+
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    }
+
+    private sealed class TemporaryDatabaseEnvironment : IDisposable
+    {
+        public TemporaryDatabaseEnvironment()
+        {
+            RootPath = Path.Combine(
+                Path.GetTempPath(),
+                "ModelKitManager.Tests",
+                Guid.NewGuid().ToString("N"));
+            BackupPath = Path.Combine(RootPath, "Backups");
+            DatabasePath = Path.Combine(RootPath, "active.db");
+            Directory.CreateDirectory(RootPath);
+        }
+
+        public string RootPath { get; }
+
+        public string BackupPath { get; }
+
+        public string DatabasePath { get; }
+
+        public void Dispose()
+        {
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(RootPath))
+            {
+                Directory.Delete(RootPath, recursive: true);
+            }
+        }
+    }
+}

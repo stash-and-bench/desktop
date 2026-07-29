@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.ModelKits;
+using ModelKitManager.Application.Workshop;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Enums;
 using ModelKitManager.Domain.Scales;
@@ -16,6 +17,7 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
     private readonly IUserDialogService _dialogs;
     private readonly IModelKitService _modelKitService;
+    private readonly IWorkshopReportingService _workshopReporting;
     private readonly CurrencyOptions _currencyOptions;
     private readonly ILocalCurrencySettingsService _localCurrencySettings;
 
@@ -25,6 +27,13 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private int completedCount;
     private int kitsWithRecordedCost;
     private int kitsMissingCost;
+    private int activeToolCount;
+    private int maintenanceDueToolCount;
+    private int brokenToolCount;
+    private int lowStockConsumableCount;
+    private int outOfStockConsumableCount;
+    private int expiredConsumableCount;
+    private int expiringSoonConsumableCount;
     private string totalUsdText = FormatAmount(0m);
     private string totalEurText = FormatAmount(0m);
     private string totalLocalText;
@@ -38,12 +47,14 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
     public SummaryViewModel(
         IModelKitService modelKitService,
+        IWorkshopReportingService workshopReporting,
         IUserDialogService dialogs,
         CurrencyOptions currencyOptions,
         ILocalCurrencySettingsService localCurrencySettings)
         : base("Summary", "Collection statistics and cost totals")
     {
         _modelKitService = modelKitService;
+        _workshopReporting = workshopReporting;
         _dialogs = dialogs;
         _currencyOptions = currencyOptions;
         _localCurrencySettings = localCurrencySettings;
@@ -60,6 +71,9 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     public ObservableCollection<SummaryBreakdownItemViewModel> ScaleBreakdown { get; } = new();
 
     public ObservableCollection<OriginalCostTotalViewModel> OriginalCostTotals { get; } = new();
+
+    public event EventHandler<WorkshopSummaryNavigationTarget>?
+        OpenWorkshopViewRequested;
 
     public int TotalKits
     {
@@ -95,6 +109,48 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     {
         get => kitsMissingCost;
         private set => SetProperty(ref kitsMissingCost, value);
+    }
+
+    public int ActiveToolCount
+    {
+        get => activeToolCount;
+        private set => SetProperty(ref activeToolCount, value);
+    }
+
+    public int MaintenanceDueToolCount
+    {
+        get => maintenanceDueToolCount;
+        private set => SetProperty(ref maintenanceDueToolCount, value);
+    }
+
+    public int BrokenToolCount
+    {
+        get => brokenToolCount;
+        private set => SetProperty(ref brokenToolCount, value);
+    }
+
+    public int LowStockConsumableCount
+    {
+        get => lowStockConsumableCount;
+        private set => SetProperty(ref lowStockConsumableCount, value);
+    }
+
+    public int OutOfStockConsumableCount
+    {
+        get => outOfStockConsumableCount;
+        private set => SetProperty(ref outOfStockConsumableCount, value);
+    }
+
+    public int ExpiredConsumableCount
+    {
+        get => expiredConsumableCount;
+        private set => SetProperty(ref expiredConsumableCount, value);
+    }
+
+    public int ExpiringSoonConsumableCount
+    {
+        get => expiringSoonConsumableCount;
+        private set => SetProperty(ref expiringSoonConsumableCount, value);
     }
 
     public string TotalUsdText
@@ -147,6 +203,52 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         return !IsBusy;
     }
 
+    [RelayCommand]
+    private void OpenActiveTools()
+    {
+        RequestWorkshopView(WorkshopSummaryNavigationTarget.ActiveTools);
+    }
+
+    [RelayCommand]
+    private void OpenMaintenanceDue()
+    {
+        RequestWorkshopView(WorkshopSummaryNavigationTarget.MaintenanceDue);
+    }
+
+    [RelayCommand]
+    private void OpenBrokenTools()
+    {
+        RequestWorkshopView(WorkshopSummaryNavigationTarget.BrokenTools);
+    }
+
+    [RelayCommand]
+    private void OpenLowStockConsumables()
+    {
+        RequestWorkshopView(
+            WorkshopSummaryNavigationTarget.LowStockConsumables);
+    }
+
+    [RelayCommand]
+    private void OpenOutOfStockConsumables()
+    {
+        RequestWorkshopView(
+            WorkshopSummaryNavigationTarget.OutOfStockConsumables);
+    }
+
+    [RelayCommand]
+    private void OpenExpiredConsumables()
+    {
+        RequestWorkshopView(
+            WorkshopSummaryNavigationTarget.ExpiredConsumables);
+    }
+
+    [RelayCommand]
+    private void OpenExpiringSoonConsumables()
+    {
+        RequestWorkshopView(
+            WorkshopSummaryNavigationTarget.ExpiringSoonConsumables);
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         if (IsBusy)
@@ -159,11 +261,15 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
         try
         {
-            var kits = await _modelKitService.ListAsync(
+            var kitsTask = _modelKitService.ListAsync(
                 new ModelKitListQuery { IncludeTrashed = false },
                 cancellationToken);
+            var workshopSummaryTask =
+                _workshopReporting.GetSummaryAsync(cancellationToken);
+            await Task.WhenAll(kitsTask, workshopSummaryTask);
 
-            ApplySummary(kits);
+            ApplySummary(await kitsTask);
+            ApplyWorkshopSummary(await workshopSummaryTask);
             RefreshedAtText = $"Updated {DateTimeOffset.Now.ToString("g", CultureInfo.CurrentCulture)}";
             StatusText = "Ready";
         }
@@ -174,13 +280,32 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         catch (Exception ex)
         {
             StatusText = "Failed to load summary";
-            await _dialogs.ShowErrorAsync("Failed to load summary", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Failed to load summary",
+                "The collection and Workshop summary could not be loaded.",
+                ex);
         }
         finally
         {
             IsBusy = false;
             NotifyAvailabilityChanged();
         }
+    }
+
+    private void ApplyWorkshopSummary(WorkshopSummaryDto summary)
+    {
+        ActiveToolCount = summary.ActiveToolCount;
+        MaintenanceDueToolCount = summary.MaintenanceDueToolCount;
+        BrokenToolCount = summary.BrokenToolCount;
+        LowStockConsumableCount = summary.LowStockConsumableCount;
+        OutOfStockConsumableCount = summary.OutOfStockConsumableCount;
+        ExpiredConsumableCount = summary.ExpiredConsumableCount;
+        ExpiringSoonConsumableCount = summary.ExpiringSoonConsumableCount;
+    }
+
+    private void RequestWorkshopView(WorkshopSummaryNavigationTarget target)
+    {
+        OpenWorkshopViewRequested?.Invoke(this, target);
     }
 
     private void ApplySummary(IReadOnlyCollection<ModelKitListItemDto> kits)
@@ -292,6 +417,17 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     {
         OnPropertyChanged(nameof(LocalCurrencyLabel));
     }
+}
+
+public enum WorkshopSummaryNavigationTarget
+{
+    ActiveTools = 0,
+    MaintenanceDue = 1,
+    BrokenTools = 2,
+    LowStockConsumables = 3,
+    OutOfStockConsumables = 4,
+    ExpiredConsumables = 5,
+    ExpiringSoonConsumables = 6
 }
 
 public sealed class SummaryBreakdownItemViewModel

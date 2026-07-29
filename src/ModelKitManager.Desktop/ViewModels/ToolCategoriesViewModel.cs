@@ -131,7 +131,10 @@ public sealed partial class ToolCategoriesViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Could not save category";
-            await _dialogs.ShowErrorAsync("Could not save category", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not save category",
+                "The tool category could not be saved.",
+                ex);
         }
         finally
         {
@@ -190,7 +193,10 @@ public sealed partial class ToolCategoriesViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Could not delete category";
-            await _dialogs.ShowErrorAsync("Could not delete category", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not delete category",
+                "The tool category could not be deleted.",
+                ex);
         }
         finally
         {
@@ -241,7 +247,10 @@ public sealed partial class ToolCategoriesViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Could not load categories";
-            await _dialogs.ShowErrorAsync("Could not load categories", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not load categories",
+                "Tool categories could not be loaded.",
+                ex);
         }
         finally
         {

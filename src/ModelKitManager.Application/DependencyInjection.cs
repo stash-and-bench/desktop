@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddSingleton<ILookupManagementService, LookupManagementService>();
         services.AddSingleton<IWorkshopService, WorkshopService>();
         services.AddSingleton<IWorkshopLookupService, WorkshopLookupService>();
+        services.AddSingleton<IWorkshopReportingService, WorkshopReportingService>();
         services.AddSingleton<IModelKitExportRowProvider, ModelKitExportRowProvider>();
         services.AddSingleton<IModelKitExcelExporter, ModelKitExcelExporter>();
         services.AddSingleton<IModelKitCsvExporter, ModelKitCsvExporter>();

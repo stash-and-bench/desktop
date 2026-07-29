@@ -1,25 +1,41 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using ModelKitManager.Application.Backup;
 using ModelKitManager.Infrastructure.Persistence;
 
 namespace ModelKitManager.Infrastructure.Backup;
 
-public sealed class SqliteDatabaseBackupService(
-    IDbContextFactory<ModelKitManagerDbContext> dbContextFactory,
-    ModelKitDatabaseOptions databaseOptions,
-    DatabaseBackupOptions backupOptions)
+public sealed class SqliteDatabaseBackupService
     : IDatabaseBackupService, IDatabaseBackupLocationProvider
 {
     private const string BackupFolderName = "Backups";
     private const string BackupFilePrefix = "model-kits-backup";
+
+    private readonly IDbContextFactory<ModelKitManagerDbContext>
+        _dbContextFactory;
+    private readonly ModelKitDatabaseOptions _databaseOptions;
+    private readonly DatabaseBackupOptions _backupOptions;
+    private readonly ILogger<SqliteDatabaseBackupService> _logger;
+
+    public SqliteDatabaseBackupService(
+        IDbContextFactory<ModelKitManagerDbContext> dbContextFactory,
+        ModelKitDatabaseOptions databaseOptions,
+        DatabaseBackupOptions backupOptions,
+        ILogger<SqliteDatabaseBackupService> logger)
+    {
+        _dbContextFactory = dbContextFactory;
+        _databaseOptions = databaseOptions;
+        _backupOptions = backupOptions;
+        _logger = logger;
+    }
 
     public DatabaseBackupLocations GetLocations()
     {
         var destination = ResolveBackupDestination();
 
         return new DatabaseBackupLocations(
-            databaseOptions.DatabasePath,
+            _databaseOptions.DatabasePath,
             destination.Path ?? string.Empty,
             destination.IsAvailable,
             destination.Description);
@@ -34,9 +50,10 @@ public sealed class SqliteDatabaseBackupService(
             return DatabaseBackupResult.Failure(locations.BackupDestinationDescription);
         }
 
-        if (!File.Exists(databaseOptions.DatabasePath))
+        if (!File.Exists(_databaseOptions.DatabasePath))
         {
-            return DatabaseBackupResult.Failure($"Database file was not found at {databaseOptions.DatabasePath}.");
+            return DatabaseBackupResult.Failure(
+                $"Database file was not found at {_databaseOptions.DatabasePath}.");
         }
 
         try
@@ -46,9 +63,13 @@ public sealed class SqliteDatabaseBackupService(
             var backupPath = CreateAvailableBackupPath(locations.BackupDestinationPath, DateTime.Now);
             var backupSql = $"VACUUM INTO {CreateSqlStringLiteral(backupPath)}";
 
-            await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var dbContext =
+                await _dbContextFactory.CreateDbContextAsync(cancellationToken);
             await dbContext.Database.ExecuteSqlRawAsync(backupSql, cancellationToken);
 
+            _logger.LogInformation(
+                "Database backup created at {BackupPath}.",
+                backupPath);
             return DatabaseBackupResult.Success(backupPath);
         }
         catch (OperationCanceledException)
@@ -57,14 +78,17 @@ public sealed class SqliteDatabaseBackupService(
         }
         catch (Exception ex)
         {
-            return DatabaseBackupResult.Failure($"Backup failed: {ex.Message}");
+            _logger.LogError(ex, "Database backup failed.");
+            return DatabaseBackupResult.Failure(
+                "Backup failed. No backup file was created.");
         }
     }
 
     private BackupDestinationResolution ResolveBackupDestination()
     {
         var oneDriveRoot = Environment.GetEnvironmentVariable("OneDrive");
-        if (!string.IsNullOrWhiteSpace(oneDriveRoot))
+        if (_backupOptions.UseOneDriveWhenAvailable
+            && !string.IsNullOrWhiteSpace(oneDriveRoot))
         {
             var expandedOneDriveRoot = Environment.ExpandEnvironmentVariables(oneDriveRoot.Trim());
             if (Directory.Exists(expandedOneDriveRoot))
@@ -78,14 +102,18 @@ public sealed class SqliteDatabaseBackupService(
         var fallbackBackupFolder = ResolveFallbackBackupFolder();
         if (!string.IsNullOrWhiteSpace(fallbackBackupFolder))
         {
-            var description = string.IsNullOrWhiteSpace(oneDriveRoot)
-                ? "Configured fallback backup folder because the OneDrive environment variable is not available"
-                : "Configured fallback backup folder because the OneDrive folder could not be found";
+            var description = !_backupOptions.UseOneDriveWhenAvailable
+                ? "Configured backup folder"
+                : string.IsNullOrWhiteSpace(oneDriveRoot)
+                    ? "Configured fallback backup folder because the OneDrive environment variable is not available"
+                    : "Configured fallback backup folder because the OneDrive folder could not be found";
 
             return BackupDestinationResolution.Available(fallbackBackupFolder, description);
         }
 
-        var failure = string.IsNullOrWhiteSpace(oneDriveRoot)
+        var failure = !_backupOptions.UseOneDriveWhenAvailable
+            ? "No backup folder is configured."
+            : string.IsNullOrWhiteSpace(oneDriveRoot)
             ? "OneDrive environment variable is not available and no fallback backup folder is configured."
             : $"OneDrive folder could not be found at {oneDriveRoot} and no fallback backup folder is configured.";
 
@@ -94,12 +122,13 @@ public sealed class SqliteDatabaseBackupService(
 
     private string? ResolveFallbackBackupFolder()
     {
-        if (string.IsNullOrWhiteSpace(backupOptions.FallbackBackupFolder))
+        if (string.IsNullOrWhiteSpace(_backupOptions.FallbackBackupFolder))
         {
             return null;
         }
 
-        var expandedPath = Environment.ExpandEnvironmentVariables(backupOptions.FallbackBackupFolder.Trim());
+        var expandedPath = Environment.ExpandEnvironmentVariables(
+            _backupOptions.FallbackBackupFolder.Trim());
 
         return string.IsNullOrWhiteSpace(expandedPath)
             ? null
