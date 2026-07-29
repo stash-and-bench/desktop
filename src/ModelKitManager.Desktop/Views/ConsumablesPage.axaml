@@ -4,6 +4,62 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
+  <UserControl.Resources>
+    <DataTemplate x:Key="RelatedToolRelationshipTemplate">
+      <Border
+          Margin="0,0,0,8"
+          Padding="10"
+          CornerRadius="{DynamicResource ControlCornerRadius}"
+          BorderBrush="{DynamicResource BorderBrush}"
+          BorderThickness="1"
+          Background="{DynamicResource SubtleSurfaceBrush}">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel>
+              <TextBlock Text="{Binding ToolName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding ToolCategory}" Classes="caption" />
+            </StackPanel>
+            <TextBlock
+                Grid.Column="1"
+                Text="{Binding RelationshipType}"
+                FontWeight="SemiBold"
+                VerticalAlignment="Center" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="3">
+            <TextBlock Text="Manufacturer" Classes="muted" />
+            <TextBlock Grid.Column="1" Text="{Binding ToolManufacturer}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="1" Text="Tool status" Classes="muted" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ToolStatus}" />
+          </Grid>
+          <TextBlock Text="{Binding Notes}" Classes="muted" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button
+                Content="Open"
+                Classes="compact"
+                Command="{Binding DataContext.OpenToolCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}" />
+            <Button
+                Classes="compact icon"
+                ToolTip.Tip="Edit relationship"
+                AutomationProperties.Name="Edit relationship"
+                Command="{Binding DataContext.EditToolRelationshipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}">
+              <PathIcon Data="{StaticResource IconEdit}" />
+            </Button>
+            <Button
+                Classes="compact icon danger"
+                ToolTip.Tip="Remove relationship"
+                AutomationProperties.Name="Remove relationship"
+                Command="{Binding DataContext.RemoveToolRelationshipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}">
+              <PathIcon Data="{StaticResource IconDelete}" />
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
     <Border Classes="command-bar">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -223,6 +279,39 @@
                 </Grid>
                 <TextBlock Text="{Binding SelectedConsumableDetails.ProductUrl}" Classes="muted" TextWrapping="Wrap" />
                 <Button Content="Open product URL" Command="{Binding OpenProductUrlCommand}" IsVisible="{Binding SelectedConsumableDetails.HasProductUrl}" HorizontalAlignment="Left" />
+              </StackPanel>
+
+              <Border Height="1" Background="{DynamicResource BorderBrush}" />
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock Text="Related Tools" Classes="field-label" />
+                    <TextBlock
+                        Text="Shows every required, replacement-part, recommended, and compatible relationship."
+                        Classes="caption"
+                        TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button
+                      Grid.Column="1"
+                      Content="Add relationship"
+                      Classes="compact"
+                      Command="{Binding AddToolRelationshipCommand}" />
+                </Grid>
+
+                <ItemsControl
+                    ItemsSource="{Binding RelatedTools}"
+                    ItemTemplate="{StaticResource RelatedToolRelationshipTemplate}"
+                    IsVisible="{Binding HasRelatedTools}" />
+
+                <Border
+                    IsVisible="{Binding HasNoRelatedTools}"
+                    Classes="empty-state"
+                    Padding="12">
+                  <TextBlock
+                      Text="No tools are linked to this consumable."
+                      Classes="muted"
+                      HorizontalAlignment="Center" />
+                </Border>
               </StackPanel>
             </StackPanel>
           </ScrollViewer>

@@ -11,9 +11,8 @@ application supports kit management, filtering and summary views, lookup
 management, Scalemates CSV import, CSV/Excel export, SQLite backup and restore,
 theme selection, configurable local currency, Markdown-formatted kit memos,
 and Workshop inventories for tools and consumables with category, maintenance,
-stock-state, and expiration management. The solution also contains the domain,
-application-service, and SQLite persistence foundation for future
-tool-consumable relationship UI.
+stock-state, expiration, and bidirectional tool-consumable relationship
+management.
 
 Current platform and main libraries:
 
@@ -64,8 +63,9 @@ The main navigation is owned by `NavigationViewModel`:
 
 - Primary pages: Kits, Summary, Add Kit, and Lookups.
 - Workshop pages: Tools, Consumables, and Maintenance Due. Tool and consumable
-  editors, both category managers, and the maintenance editor are hidden
-  subpages reached from those pages.
+  editors, both category managers, the maintenance editor, and the shared
+  tool-consumable relationship editor are hidden subpages reached from those
+  pages.
 - Utility pages: Import, Export, Backup, and Settings.
 - `App.axaml` maps page view-model types to views with data templates.
 - Kit creation and editing both use `KitEditViewModel`, `AddKitPage`, and the
@@ -175,9 +175,31 @@ history:
   name, description, sort order, and active state. Referenced category deletion
   is blocked through `WorkshopLookupService`. Startup seeds only missing
   suggested category names and never overwrites existing rows.
-- Tool-consumable relationship UI, shopping lists, stock-adjustment history,
-  photos, attachments, recurring schedules, reminders, notifications, and
-  background processing are not implemented.
+- Tool details group linked consumables as Required, Replacement Parts,
+  Recommended, and Compatible. Required links form a prominent informational
+  stock summary. Consumable details expose the reverse Related Tools list.
+  Both directions support add, edit type/notes, confirmed removal, and direct
+  navigation to the other entity.
+- `ToolConsumableRelationshipEditViewModel` is the shared hidden editor. New
+  links use projected, debounced candidate searches limited to 50 rows; tool-side
+  search covers consumable name/manufacturer/product code and includes computed
+  stock, while consumable-side search covers the corresponding tool fields.
+  Candidate queries exclude only the already-linked combination of tool,
+  consumable, and selected relationship type.
+- Relationship list, candidate, and distinct-count reads are projected queries
+  in `EfWorkshopStore`; do not replace them with complete inventory or entity
+  graph loads. `WorkshopService` applies `ConsumableStockStateCalculator` to
+  projected consumable stock inputs.
+- The composite key permits different relationship types for the same
+  tool-consumable pair and prevents an exact duplicate type. Editing a type
+  must reject a collision with an existing key; editing notes keeps the same
+  link. Removing only a relationship never deletes either endpoint.
+- Tool and consumable deletion confirmations query distinct related-entity
+  counts and warn that relationship rows will be removed. Existing cascade
+  mappings delete those rows while preserving the opposite endpoint.
+- Shopping lists, purchase planning, automatic stock changes,
+  stock-adjustment history, photos, attachments, recurring schedules,
+  reminders, notifications, and background processing are not implemented.
 
 Workshop categories and storage locations derive from `WorkshopLookupEntity`,
 which extends the existing lookup convention with description and sort order.

@@ -19,6 +19,7 @@ public sealed class WorkshopService : IWorkshopService
     private const int MaxPerformedByLength = 200;
     private const int MaintenanceUpcomingWindowDays = 30;
     private const int ExpiringSoonWindowDays = 30;
+    private const int RelationshipCandidateLimit = 50;
 
     private readonly IWorkshopStore _workshop;
     private readonly ILookupStore<Manufacturer> _manufacturers;
@@ -581,6 +582,165 @@ public sealed class WorkshopService : IWorkshopService
             toolId,
             consumableId,
             relationshipType,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+        ListToolConsumableRelationshipsForToolAsync(
+            int toolId,
+            CancellationToken cancellationToken = default)
+    {
+        var relationships =
+            await _workshop.ListToolConsumableRelationshipsForToolAsync(
+                toolId,
+                cancellationToken);
+
+        return relationships.Select(WithCalculatedStockState).ToArray();
+    }
+
+    public async Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+        ListToolConsumableRelationshipsForConsumableAsync(
+            int consumableId,
+            CancellationToken cancellationToken = default)
+    {
+        var relationships =
+            await _workshop.ListToolConsumableRelationshipsForConsumableAsync(
+                consumableId,
+                cancellationToken);
+
+        return relationships.Select(WithCalculatedStockState).ToArray();
+    }
+
+    public async Task<IReadOnlyList<ConsumableRelationshipCandidateDto>>
+        SearchConsumableRelationshipCandidatesAsync(
+            int toolId,
+            ToolConsumableRelationshipType relationshipType,
+            string? searchText,
+            CancellationToken cancellationToken = default)
+    {
+        if (toolId <= 0 || !Enum.IsDefined(relationshipType))
+        {
+            return [];
+        }
+
+        var candidates =
+            await _workshop.SearchConsumableRelationshipCandidatesAsync(
+                toolId,
+                relationshipType,
+                searchText,
+                RelationshipCandidateLimit,
+                cancellationToken);
+
+        return candidates.Select(WithCalculatedStockState).ToArray();
+    }
+
+    public Task<IReadOnlyList<ToolRelationshipCandidateDto>>
+        SearchToolRelationshipCandidatesAsync(
+            int consumableId,
+            ToolConsumableRelationshipType relationshipType,
+            string? searchText,
+            CancellationToken cancellationToken = default)
+    {
+        if (consumableId <= 0 || !Enum.IsDefined(relationshipType))
+        {
+            return Task.FromResult<IReadOnlyList<ToolRelationshipCandidateDto>>(
+                []);
+        }
+
+        return _workshop.SearchToolRelationshipCandidatesAsync(
+            consumableId,
+            relationshipType,
+            searchText,
+            RelationshipCandidateLimit,
+            cancellationToken);
+    }
+
+    public async Task<WorkshopSaveResult<ToolConsumable>>
+        UpdateToolConsumableAsync(
+            int toolId,
+            int consumableId,
+            ToolConsumableRelationshipType originalRelationshipType,
+            ToolConsumable toolConsumable,
+            CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(toolConsumable);
+
+        var errors = new List<ValidationError>();
+        if (toolConsumable.ToolId != toolId
+            || toolConsumable.ConsumableId != consumableId)
+        {
+            errors.Add(new ValidationError(
+                nameof(ToolConsumable.ConsumableId),
+                "A relationship cannot change its tool or consumable."));
+        }
+
+        if (!Enum.IsDefined(originalRelationshipType)
+            || !Enum.IsDefined(toolConsumable.RelationshipType))
+        {
+            errors.Add(new ValidationError(
+                nameof(ToolConsumable.RelationshipType),
+                "Relationship type is not valid."));
+        }
+
+        if (toolConsumable.Notes?.Trim().Length > MaxNotesLength)
+        {
+            errors.Add(new ValidationError(
+                nameof(ToolConsumable.Notes),
+                $"Notes must be {MaxNotesLength} characters or fewer."));
+        }
+
+        if (errors.Count == 0
+            && toolConsumable.RelationshipType != originalRelationshipType
+            && await _workshop.ToolConsumableExistsAsync(
+                toolId,
+                consumableId,
+                toolConsumable.RelationshipType,
+                cancellationToken))
+        {
+            errors.Add(new ValidationError(
+                nameof(ToolConsumable.RelationshipType),
+                "This tool-consumable relationship already exists."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return WorkshopSaveResult<ToolConsumable>.Invalid(
+                ValidationResult.FromErrors(errors));
+        }
+
+        var saved = await _workshop.UpdateToolConsumableAsync(
+            toolId,
+            consumableId,
+            originalRelationshipType,
+            new ToolConsumable
+            {
+                ToolId = toolId,
+                ConsumableId = consumableId,
+                RelationshipType = toolConsumable.RelationshipType,
+                Notes = ToNullIfWhiteSpace(toolConsumable.Notes)
+            },
+            cancellationToken);
+
+        return saved is null
+            ? WorkshopSaveResult<ToolConsumable>.Missing()
+            : WorkshopSaveResult<ToolConsumable>.Success(saved);
+    }
+
+    public Task<int> CountRelatedConsumablesForToolAsync(
+        int toolId,
+        CancellationToken cancellationToken = default)
+    {
+        return _workshop.CountRelatedConsumablesForToolAsync(
+            toolId,
+            cancellationToken);
+    }
+
+    public Task<int> CountRelatedToolsForConsumableAsync(
+        int consumableId,
+        CancellationToken cancellationToken = default)
+    {
+        return _workshop.CountRelatedToolsForConsumableAsync(
+            consumableId,
             cancellationToken);
     }
 
@@ -1207,6 +1367,49 @@ public sealed class WorkshopService : IWorkshopService
             [
                 new ValidationError(field, message)
             ]));
+    }
+
+    private static ToolConsumableRelationshipDto WithCalculatedStockState(
+        ToolConsumableRelationshipDto relationship)
+    {
+        return relationship with
+        {
+            StockState = ConsumableStockStateCalculator.Calculate(
+                CreateStockStateConsumable(
+                    relationship.ConsumableTrackingMode,
+                    relationship.CurrentQuantity,
+                    relationship.MinimumQuantity,
+                    relationship.ApproximateLevel))
+        };
+    }
+
+    private static ConsumableRelationshipCandidateDto WithCalculatedStockState(
+        ConsumableRelationshipCandidateDto candidate)
+    {
+        return candidate with
+        {
+            StockState = ConsumableStockStateCalculator.Calculate(
+                CreateStockStateConsumable(
+                    candidate.TrackingMode,
+                    candidate.CurrentQuantity,
+                    candidate.MinimumQuantity,
+                    candidate.ApproximateLevel))
+        };
+    }
+
+    private static Consumable CreateStockStateConsumable(
+        ConsumableTrackingMode trackingMode,
+        decimal? currentQuantity,
+        decimal? minimumQuantity,
+        ConsumableApproximateLevel? approximateLevel)
+    {
+        return new Consumable
+        {
+            TrackingMode = trackingMode,
+            CurrentQuantity = currentQuantity,
+            MinimumQuantity = minimumQuantity,
+            ApproximateLevel = approximateLevel
+        };
     }
 
     private static ValidationResult ToValidationResult(

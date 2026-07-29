@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Application.Workshop;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Desktop.UI;
 
@@ -20,6 +21,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly ConsumablesListViewModel _consumables;
     private readonly ConsumableEditViewModel _consumableEditor;
     private readonly ConsumableCategoriesViewModel _consumableCategories;
+    private readonly ToolConsumableRelationshipEditViewModel _relationshipEditor;
     private bool _keepEditorStateOnNextSelection;
     private bool _isUpdatingSelection;
 
@@ -51,6 +53,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         ConsumablesListViewModel consumables,
         ConsumableEditViewModel consumableEditor,
         ConsumableCategoriesViewModel consumableCategories,
+        ToolConsumableRelationshipEditViewModel relationshipEditor,
         ImportViewModel import,
         ExportViewModel export,
         BackupViewModel backup,
@@ -68,6 +71,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _consumables = consumables;
         _consumableEditor = consumableEditor;
         _consumableCategories = consumableCategories;
+        _relationshipEditor = relationshipEditor;
         _dialogs = dialogs;
 
         _kits.NewKitRequested += OnNewKitRequested;
@@ -79,6 +83,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _tools.ManageCategoriesRequested += OnManageCategoriesRequested;
         _tools.AddMaintenanceRequested += OnAddMaintenanceRequested;
         _tools.EditMaintenanceRequested += OnEditMaintenanceRequested;
+        _tools.AddConsumableRelationshipRequested +=
+            OnAddConsumableRelationshipRequested;
+        _tools.EditConsumableRelationshipRequested +=
+            OnEditConsumableRelationshipRequested;
+        _tools.OpenConsumableRequested += OnToolConsumableOpenRequested;
         _toolEditor.Saved += OnToolSaved;
         _toolEditor.CancelRequested += OnToolEditCanceled;
         _toolCategories.CloseRequested += OnToolCategoriesClosed;
@@ -89,9 +98,16 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _consumables.EditConsumableRequested += OnEditConsumableRequested;
         _consumables.ManageCategoriesRequested +=
             OnManageConsumableCategoriesRequested;
+        _consumables.AddToolRelationshipRequested +=
+            OnAddToolRelationshipRequested;
+        _consumables.EditToolRelationshipRequested +=
+            OnEditToolRelationshipRequested;
+        _consumables.OpenToolRequested += OnConsumableToolOpenRequested;
         _consumableEditor.Saved += OnConsumableSaved;
         _consumableEditor.CancelRequested += OnConsumableEditCanceled;
         _consumableCategories.CloseRequested += OnConsumableCategoriesClosed;
+        _relationshipEditor.Saved += OnRelationshipSaved;
+        _relationshipEditor.CancelRequested += OnRelationshipCanceled;
         import.ImportCompleted += OnImportCompleted;
 
         PrimaryItems = new ObservableCollection<NavigationItemViewModel>
@@ -425,6 +441,164 @@ public sealed partial class NavigationViewModel : ViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await ShowNavigationErrorAsync("Could not edit maintenance", ex);
+        }
+    }
+
+    private async void OnAddConsumableRelationshipRequested(
+        object? sender,
+        int toolId)
+    {
+        try
+        {
+            await _relationshipEditor.StartAddForToolAsync(
+                toolId,
+                _tools.SelectedToolDetails?.Name ?? "Selected tool");
+            ShowWorkshopSubPage(
+                _relationshipEditor,
+                NavigationPageKey.Tools);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync(
+                "Could not add consumable relationship",
+                ex);
+        }
+    }
+
+    private void OnEditConsumableRelationshipRequested(
+        object? sender,
+        ToolConsumableRelationshipDto relationship)
+    {
+        _relationshipEditor.StartEdit(
+            relationship,
+            RelationshipEditorOrigin.Tool);
+        ShowWorkshopSubPage(
+            _relationshipEditor,
+            NavigationPageKey.Tools);
+    }
+
+    private async void OnToolConsumableOpenRequested(
+        object? sender,
+        int consumableId)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Consumables);
+            await _consumables.OpenConsumableDetailsAsync(consumableId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync(
+                "Could not open consumable details",
+                ex);
+        }
+    }
+
+    private async void OnAddToolRelationshipRequested(
+        object? sender,
+        int consumableId)
+    {
+        try
+        {
+            await _relationshipEditor.StartAddForConsumableAsync(
+                consumableId,
+                _consumables.SelectedConsumableDetails?.Name
+                    ?? "Selected consumable");
+            ShowWorkshopSubPage(
+                _relationshipEditor,
+                NavigationPageKey.Consumables);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync(
+                "Could not add tool relationship",
+                ex);
+        }
+    }
+
+    private void OnEditToolRelationshipRequested(
+        object? sender,
+        ToolConsumableRelationshipDto relationship)
+    {
+        _relationshipEditor.StartEdit(
+            relationship,
+            RelationshipEditorOrigin.Consumable);
+        ShowWorkshopSubPage(
+            _relationshipEditor,
+            NavigationPageKey.Consumables);
+    }
+
+    private async void OnConsumableToolOpenRequested(
+        object? sender,
+        int toolId)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Tools);
+            await _tools.OpenToolDetailsAsync(toolId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync(
+                "Could not open tool details",
+                ex);
+        }
+    }
+
+    private async void OnRelationshipSaved(
+        object? sender,
+        ToolConsumableRelationshipSavedEventArgs e)
+    {
+        try
+        {
+            if (e.Origin == RelationshipEditorOrigin.Tool)
+            {
+                NavigateTo(NavigationPageKey.Tools);
+                await _tools.OpenToolDetailsAsync(e.ToolId);
+            }
+            else
+            {
+                NavigateTo(NavigationPageKey.Consumables);
+                await _consumables.OpenConsumableDetailsAsync(e.ConsumableId);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync(
+                "Could not reopen relationship details",
+                ex);
+        }
+    }
+
+    private async void OnRelationshipCanceled(
+        object? sender,
+        ToolConsumableRelationshipCanceledEventArgs e)
+    {
+        try
+        {
+            if (e.Origin == RelationshipEditorOrigin.Tool)
+            {
+                NavigateTo(NavigationPageKey.Tools);
+                if (e.ToolId > 0)
+                {
+                    await _tools.OpenToolDetailsAsync(e.ToolId);
+                }
+            }
+            else
+            {
+                NavigateTo(NavigationPageKey.Consumables);
+                if (e.ConsumableId > 0)
+                {
+                    await _consumables.OpenConsumableDetailsAsync(
+                        e.ConsumableId);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync(
+                "Could not reopen relationship details",
+                ex);
         }
     }
 

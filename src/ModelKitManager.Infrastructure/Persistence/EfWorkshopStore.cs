@@ -4,12 +4,26 @@ using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Application.Workshop;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
+using System.Linq.Expressions;
 using System.Text;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
 public sealed class EfWorkshopStore : IWorkshopStore
 {
+    private static readonly Expression<Func<ToolConsumable, int>>
+        RelationshipTypeSortOrder = relationship =>
+            relationship.RelationshipType
+                == ToolConsumableRelationshipType.Required
+                ? 0
+                : relationship.RelationshipType
+                    == ToolConsumableRelationshipType.ReplacementPart
+                    ? 1
+                    : relationship.RelationshipType
+                        == ToolConsumableRelationshipType.Recommended
+                        ? 2
+                        : 3;
+
     private readonly IDbContextFactory<ModelKitManagerDbContext> _dbContextFactory;
 
     public EfWorkshopStore(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
@@ -923,6 +937,252 @@ public sealed class EfWorkshopStore : IWorkshopStore
         return true;
     }
 
+    public async Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+        ListToolConsumableRelationshipsForToolAsync(
+            int toolId,
+            CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await ProjectToolConsumableRelationships(
+                dbContext.ToolConsumables
+                    .AsNoTracking()
+                    .Where(relationship => relationship.ToolId == toolId)
+                    .OrderBy(RelationshipTypeSortOrder)
+                    .ThenBy(relationship => relationship.Consumable!.Name)
+                    .ThenBy(relationship => relationship.ConsumableId))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+        ListToolConsumableRelationshipsForConsumableAsync(
+            int consumableId,
+            CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await ProjectToolConsumableRelationships(
+                dbContext.ToolConsumables
+                    .AsNoTracking()
+                    .Where(
+                        relationship =>
+                            relationship.ConsumableId == consumableId)
+                    .OrderBy(RelationshipTypeSortOrder)
+                    .ThenBy(relationship => relationship.Tool!.Name)
+                    .ThenBy(relationship => relationship.ToolId))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ConsumableRelationshipCandidateDto>>
+        SearchConsumableRelationshipCandidatesAsync(
+            int toolId,
+            ToolConsumableRelationshipType relationshipType,
+            string? searchText,
+            int maximumResults,
+            CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var consumables = dbContext.Consumables
+            .AsNoTracking()
+            .Where(consumable =>
+                !dbContext.ToolConsumables.Any(relationship =>
+                    relationship.ToolId == toolId
+                    && relationship.ConsumableId == consumable.Id
+                    && relationship.RelationshipType == relationshipType));
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var pattern = CreateContainsLikePattern(searchText.Trim());
+            consumables = consumables.Where(consumable =>
+                EF.Functions.Like(
+                    EF.Functions.Collate(consumable.Name, "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(
+                        consumable.Manufacturer != null
+                            ? consumable.Manufacturer.Name
+                            : string.Empty,
+                        "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(
+                        consumable.ProductCode ?? string.Empty,
+                        "NOCASE"),
+                    pattern,
+                    "\\"));
+        }
+
+        return await consumables
+            .OrderBy(consumable => consumable.Name)
+            .ThenBy(consumable => consumable.Id)
+            .Take(maximumResults)
+            .Select(consumable => new ConsumableRelationshipCandidateDto(
+                consumable.Id,
+                consumable.Name,
+                consumable.Manufacturer != null
+                    ? consumable.Manufacturer.Name
+                    : null,
+                consumable.ProductCode,
+                consumable.TrackingMode,
+                consumable.CurrentQuantity,
+                consumable.QuantityUnit,
+                consumable.ApproximateLevel,
+                consumable.MinimumQuantity,
+                ConsumableStockState.Unknown,
+                consumable.StorageLocation != null
+                    ? consumable.StorageLocation.Name
+                    : null))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ToolRelationshipCandidateDto>>
+        SearchToolRelationshipCandidatesAsync(
+            int consumableId,
+            ToolConsumableRelationshipType relationshipType,
+            string? searchText,
+            int maximumResults,
+            CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var tools = dbContext.Tools
+            .AsNoTracking()
+            .Where(tool =>
+                !dbContext.ToolConsumables.Any(relationship =>
+                    relationship.ToolId == tool.Id
+                    && relationship.ConsumableId == consumableId
+                    && relationship.RelationshipType == relationshipType));
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var pattern = CreateContainsLikePattern(searchText.Trim());
+            tools = tools.Where(tool =>
+                EF.Functions.Like(
+                    EF.Functions.Collate(tool.Name, "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(
+                        tool.Manufacturer != null
+                            ? tool.Manufacturer.Name
+                            : string.Empty,
+                        "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(
+                        tool.ProductCode ?? string.Empty,
+                        "NOCASE"),
+                    pattern,
+                    "\\"));
+        }
+
+        return await tools
+            .OrderBy(tool => tool.Name)
+            .ThenBy(tool => tool.Id)
+            .Take(maximumResults)
+            .Select(tool => new ToolRelationshipCandidateDto(
+                tool.Id,
+                tool.Name,
+                tool.ToolCategory!.Name,
+                tool.Manufacturer != null ? tool.Manufacturer.Name : null,
+                tool.ProductCode,
+                tool.Status))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ToolConsumable?> UpdateToolConsumableAsync(
+        int toolId,
+        int consumableId,
+        ToolConsumableRelationshipType originalRelationshipType,
+        ToolConsumable toolConsumable,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(toolConsumable);
+
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var entity = await dbContext.ToolConsumables.SingleOrDefaultAsync(
+            relationship => relationship.ToolId == toolId
+                && relationship.ConsumableId == consumableId
+                && relationship.RelationshipType == originalRelationshipType,
+            cancellationToken);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        if (entity.RelationshipType == toolConsumable.RelationshipType)
+        {
+            entity.Notes = toolConsumable.Notes;
+        }
+        else
+        {
+            var replacement = new ToolConsumable
+            {
+                ToolId = entity.ToolId,
+                ConsumableId = entity.ConsumableId,
+                RelationshipType = toolConsumable.RelationshipType,
+                Notes = toolConsumable.Notes,
+                CreatedAt = entity.CreatedAt
+            };
+
+            dbContext.ToolConsumables.Remove(entity);
+            dbContext.ToolConsumables.Add(replacement);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return await dbContext.ToolConsumables
+            .AsNoTracking()
+            .Include(relationship => relationship.Tool)
+            .Include(relationship => relationship.Consumable)
+            .SingleAsync(
+                relationship => relationship.ToolId == toolId
+                    && relationship.ConsumableId == consumableId
+                    && relationship.RelationshipType
+                        == toolConsumable.RelationshipType,
+                cancellationToken);
+    }
+
+    public async Task<int> CountRelatedConsumablesForToolAsync(
+        int toolId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await dbContext.ToolConsumables
+            .AsNoTracking()
+            .Where(relationship => relationship.ToolId == toolId)
+            .Select(relationship => relationship.ConsumableId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+    }
+
+    public async Task<int> CountRelatedToolsForConsumableAsync(
+        int consumableId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await dbContext.ToolConsumables
+            .AsNoTracking()
+            .Where(relationship => relationship.ConsumableId == consumableId)
+            .Select(relationship => relationship.ToolId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+    }
+
     private static IQueryable<Tool> WithToolLookups(IQueryable<Tool> query)
     {
         return query
@@ -955,6 +1215,39 @@ public sealed class EfWorkshopStore : IWorkshopStore
             record.Notes,
             record.CreatedAt,
             record.UpdatedAt));
+    }
+
+    private static IQueryable<ToolConsumableRelationshipDto>
+        ProjectToolConsumableRelationships(
+            IQueryable<ToolConsumable> relationships)
+    {
+        return relationships.Select(relationship =>
+            new ToolConsumableRelationshipDto(
+                relationship.ToolId,
+                relationship.Tool!.Name,
+                relationship.Tool.ToolCategory!.Name,
+                relationship.Tool.Manufacturer != null
+                    ? relationship.Tool.Manufacturer.Name
+                    : null,
+                relationship.Tool.Status,
+                relationship.ConsumableId,
+                relationship.Consumable!.Name,
+                relationship.Consumable.Manufacturer != null
+                    ? relationship.Consumable.Manufacturer.Name
+                    : null,
+                relationship.Consumable.ProductCode,
+                relationship.Consumable.TrackingMode,
+                relationship.Consumable.CurrentQuantity,
+                relationship.Consumable.QuantityUnit,
+                relationship.Consumable.ApproximateLevel,
+                relationship.Consumable.MinimumQuantity,
+                ConsumableStockState.Unknown,
+                relationship.Consumable.StorageLocation != null
+                    ? relationship.Consumable.StorageLocation.Name
+                    : null,
+                relationship.RelationshipType,
+                relationship.Notes,
+                relationship.CreatedAt));
     }
 
     private static string CreateContainsLikePattern(string value)

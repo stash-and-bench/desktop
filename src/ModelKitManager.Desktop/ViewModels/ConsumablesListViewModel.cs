@@ -147,8 +147,19 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
 
     public event EventHandler? ManageCategoriesRequested;
 
+    public event EventHandler<int>? AddToolRelationshipRequested;
+
+    public event EventHandler<ToolConsumableRelationshipDto>?
+        EditToolRelationshipRequested;
+
+    public event EventHandler<int>? OpenToolRequested;
+
     public ObservableCollection<ConsumableListItemViewModel> Consumables { get; } =
         new();
+
+    public ObservableCollection<ToolConsumableRelationshipViewModel>
+        RelatedTools
+    { get; } = new();
 
     public ObservableCollection<WorkshopLookupValueDto> Categories { get; } = new();
 
@@ -190,6 +201,10 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
     public bool HasSelectedConsumableDetails => SelectedConsumableDetails is not null;
 
     public bool HasNoSelectedConsumableDetails => SelectedConsumableDetails is null;
+
+    public bool HasRelatedTools => RelatedTools.Count > 0;
+
+    public bool HasNoRelatedTools => RelatedTools.Count == 0;
 
     public bool IsExactQuantity =>
         SelectedConsumableDetails?.IsExactQuantity == true;
@@ -289,6 +304,94 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private void AddToolRelationship()
+    {
+        if (SelectedConsumableDetails is not null)
+        {
+            AddToolRelationshipRequested?.Invoke(
+                this,
+                SelectedConsumableDetails.Id);
+        }
+    }
+
+    [RelayCommand]
+    private void EditToolRelationship(
+        ToolConsumableRelationshipViewModel? relationship)
+    {
+        if (relationship is not null)
+        {
+            EditToolRelationshipRequested?.Invoke(
+                this,
+                relationship.Relationship);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenTool(
+        ToolConsumableRelationshipViewModel? relationship)
+    {
+        if (relationship is not null)
+        {
+            OpenToolRequested?.Invoke(this, relationship.ToolId);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveToolRelationshipAsync(
+        ToolConsumableRelationshipViewModel? relationship,
+        CancellationToken cancellationToken)
+    {
+        if (relationship is null)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Remove relationship",
+            $"Remove the {relationship.RelationshipType.ToLowerInvariant()} "
+                + $"relationship to \"{relationship.ToolName}\"? "
+                + "Neither the consumable nor tool will be deleted.",
+            "Remove");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Removing relationship";
+        try
+        {
+            if (!await _workshop.DeleteToolConsumableAsync(
+                    relationship.ToolId,
+                    relationship.ConsumableId,
+                    relationship.RelationshipTypeValue,
+                    cancellationToken))
+            {
+                await _dialogs.ShowErrorAsync(
+                    "Could not remove relationship",
+                    "The selected relationship no longer exists.");
+                return;
+            }
+
+            await LoadRelatedToolsAsync(
+                relationship.ConsumableId,
+                cancellationToken);
+            StatusText = "Relationship removed";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Could not remove relationship";
+            await _dialogs.ShowErrorAsync(
+                "Could not remove relationship",
+                ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
     private async Task ViewDetailsAsync(
         ConsumableListItemViewModel? consumable,
         CancellationToken cancellationToken)
@@ -321,9 +424,27 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
             return;
         }
 
+        int relatedToolCount;
+        try
+        {
+            relatedToolCount =
+                await _workshop.CountRelatedToolsForConsumableAsync(
+                    consumable.Id,
+                    cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _dialogs.ShowErrorAsync(
+                "Could not inspect consumable relationships",
+                ex.Message);
+            return;
+        }
+
         var confirmed = await _dialogs.ConfirmAsync(
             "Delete consumable",
-            $"Delete \"{consumable.Name}\"? This cannot be undone.",
+            WorkshopRelationshipDeletionMessages.ForConsumable(
+                consumable.Name,
+                relatedToolCount),
             "Delete");
         if (!confirmed)
         {
@@ -533,9 +654,17 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         StatusText = "Loading consumable";
         try
         {
-            var details = await _workshop.GetConsumableDetailsAsync(
+            var detailsTask = _workshop.GetConsumableDetailsAsync(
                 consumableId,
                 cancellationToken);
+            var relationshipsTask =
+                _workshop.ListToolConsumableRelationshipsForConsumableAsync(
+                    consumableId,
+                    cancellationToken);
+            await Task.WhenAll(detailsTask, relationshipsTask);
+
+            var details = await detailsTask;
+            var relationships = await relationshipsTask;
             if (loadVersion != _detailsLoadVersion)
             {
                 return;
@@ -544,6 +673,7 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
             if (details is null)
             {
                 SelectedConsumableDetails = null;
+                ReplaceRelatedTools([]);
                 await _dialogs.ShowErrorAsync(
                     "Consumable not found",
                     "The selected consumable no longer exists.");
@@ -552,6 +682,7 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
 
             SelectedConsumableDetails =
                 new ConsumableDetailsSummaryViewModel(details, _currencyOptions);
+            ReplaceRelatedTools(relationships);
             SetQuantityText = details.CurrentQuantity?.ToString(
                 "0.##",
                 CultureInfo.CurrentCulture);
@@ -576,6 +707,31 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
                 IsBusy = false;
             }
         }
+    }
+
+    private async Task LoadRelatedToolsAsync(
+        int consumableId,
+        CancellationToken cancellationToken)
+    {
+        var relationships =
+            await _workshop.ListToolConsumableRelationshipsForConsumableAsync(
+                consumableId,
+                cancellationToken);
+        ReplaceRelatedTools(relationships);
+    }
+
+    private void ReplaceRelatedTools(
+        IReadOnlyList<ToolConsumableRelationshipDto> relationships)
+    {
+        RelatedTools.Clear();
+        foreach (var relationship in relationships)
+        {
+            RelatedTools.Add(
+                new ToolConsumableRelationshipViewModel(relationship));
+        }
+
+        OnPropertyChanged(nameof(HasRelatedTools));
+        OnPropertyChanged(nameof(HasNoRelatedTools));
     }
 
     private async Task LoadLookupsAsync(CancellationToken cancellationToken)
@@ -702,6 +858,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         OnPropertyChanged(nameof(IsExactQuantity));
         OnPropertyChanged(nameof(IsApproximateLevel));
         OnPropertyChanged(nameof(IsNotTracked));
+        OnPropertyChanged(nameof(HasRelatedTools));
+        OnPropertyChanged(nameof(HasNoRelatedTools));
     }
 
     partial void OnSearchTextChanged(string? value) => RequestRefresh();
@@ -750,6 +908,7 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         {
             _detailsLoadVersion++;
             SelectedConsumableDetails = null;
+            ReplaceRelatedTools([]);
             IsBusy = false;
             StatusText = "Ready";
             return;

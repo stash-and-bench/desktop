@@ -186,6 +186,55 @@ public sealed class ToolEditViewModelTests
             ToolConsumableRelationshipType relationshipType,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
+
+        public Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+            ListToolConsumableRelationshipsForToolAsync(
+                int toolId,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ToolConsumableRelationshipDto>>([]);
+
+        public Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+            ListToolConsumableRelationshipsForConsumableAsync(
+                int consumableId,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ToolConsumableRelationshipDto>>([]);
+
+        public Task<IReadOnlyList<ConsumableRelationshipCandidateDto>>
+            SearchConsumableRelationshipCandidatesAsync(
+                int toolId,
+                ToolConsumableRelationshipType relationshipType,
+                string? searchText,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ConsumableRelationshipCandidateDto>>(
+                []);
+
+        public Task<IReadOnlyList<ToolRelationshipCandidateDto>>
+            SearchToolRelationshipCandidatesAsync(
+                int consumableId,
+                ToolConsumableRelationshipType relationshipType,
+                string? searchText,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ToolRelationshipCandidateDto>>([]);
+
+        public Task<WorkshopSaveResult<ToolConsumable>>
+            UpdateToolConsumableAsync(
+                int toolId,
+                int consumableId,
+                ToolConsumableRelationshipType originalRelationshipType,
+                ToolConsumable toolConsumable,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult(
+                WorkshopSaveResult<ToolConsumable>.Success(toolConsumable));
+
+        public Task<int> CountRelatedConsumablesForToolAsync(
+            int toolId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(0);
+
+        public Task<int> CountRelatedToolsForConsumableAsync(
+            int consumableId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(0);
     }
 
     private sealed class StubKitLookupService : IKitLookupService
