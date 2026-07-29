@@ -784,6 +784,14 @@ public sealed class WorkshopPersistenceTests
                     ConsumableId = consumableId,
                     RelationshipType = ToolConsumableRelationshipType.Required
                 });
+            firstContext.Add(
+                new ToolConsumable
+                {
+                    ToolId = toolId,
+                    ConsumableId = consumableId,
+                    RelationshipType =
+                        ToolConsumableRelationshipType.Recommended
+                });
             await firstContext.SaveChangesAsync();
         }
 
@@ -798,6 +806,350 @@ public sealed class WorkshopPersistenceTests
 
         await Assert.ThrowsAsync<DbUpdateException>(
             () => secondContext.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task RelationshipQueries_ProjectBothDirectionsAndRequiredStock()
+    {
+        await using var connection = CreateOpenConnection();
+        int airbrushId;
+        int compressorId;
+        int bladeId;
+        int cleanerId;
+
+        await using (var dbContext = CreateContext(connection))
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+
+            var toolCategory = new ToolCategory { Name = "Air tools" };
+            var consumableCategory = new ConsumableCategory
+            {
+                Name = "Replacement Parts"
+            };
+            var toolMaker = new Manufacturer { Name = "Iwata" };
+            var consumableMaker = new Manufacturer { Name = "Olfa" };
+            var drawer = new StorageLocation { Name = "Parts drawer" };
+            dbContext.AddRange(
+                toolCategory,
+                consumableCategory,
+                toolMaker,
+                consumableMaker,
+                drawer);
+            await dbContext.SaveChangesAsync();
+
+            var airbrush = new Tool
+            {
+                Name = "Airbrush",
+                ToolCategoryId = toolCategory.Id,
+                ManufacturerId = toolMaker.Id,
+                ProductCode = "AB-1",
+                Status = ToolStatus.InUse
+            };
+            var compressor = new Tool
+            {
+                Name = "Compressor",
+                ToolCategoryId = toolCategory.Id,
+                ManufacturerId = toolMaker.Id,
+                ProductCode = "CP-1",
+                Status = ToolStatus.Available
+            };
+            var blade = new Consumable
+            {
+                Name = "No. 11 blade",
+                ConsumableCategoryId = consumableCategory.Id,
+                ManufacturerId = consumableMaker.Id,
+                ProductCode = "BL-11",
+                TrackingMode = ConsumableTrackingMode.ExactQuantity,
+                CurrentQuantity = 1,
+                QuantityUnit = ConsumableQuantityUnit.Pieces,
+                MinimumQuantity = 2,
+                StorageLocationId = drawer.Id
+            };
+            var needle = new Consumable
+            {
+                Name = "0.35 mm needle",
+                ConsumableCategoryId = consumableCategory.Id,
+                TrackingMode = ConsumableTrackingMode.ExactQuantity,
+                CurrentQuantity = 2,
+                QuantityUnit = ConsumableQuantityUnit.Pieces
+            };
+            var filter = new Consumable
+            {
+                Name = "Spray booth filter",
+                ConsumableCategoryId = consumableCategory.Id,
+                TrackingMode = ConsumableTrackingMode.ApproximateLevel,
+                ApproximateLevel = ConsumableApproximateLevel.Empty
+            };
+            var cleaner = new Consumable
+            {
+                Name = "Airbrush cleaner",
+                ConsumableCategoryId = consumableCategory.Id,
+                TrackingMode = ConsumableTrackingMode.ApproximateLevel,
+                ApproximateLevel = ConsumableApproximateLevel.Half
+            };
+            dbContext.AddRange(
+                airbrush,
+                compressor,
+                blade,
+                needle,
+                filter,
+                cleaner);
+            await dbContext.SaveChangesAsync();
+
+            airbrushId = airbrush.Id;
+            compressorId = compressor.Id;
+            bladeId = blade.Id;
+            cleanerId = cleaner.Id;
+
+            dbContext.ToolConsumables.AddRange(
+                new ToolConsumable
+                {
+                    ToolId = airbrush.Id,
+                    ConsumableId = blade.Id,
+                    RelationshipType = ToolConsumableRelationshipType.Required,
+                    Notes = "Keep a spare"
+                },
+                new ToolConsumable
+                {
+                    ToolId = airbrush.Id,
+                    ConsumableId = needle.Id,
+                    RelationshipType = ToolConsumableRelationshipType.Required
+                },
+                new ToolConsumable
+                {
+                    ToolId = airbrush.Id,
+                    ConsumableId = filter.Id,
+                    RelationshipType = ToolConsumableRelationshipType.Required
+                },
+                new ToolConsumable
+                {
+                    ToolId = airbrush.Id,
+                    ConsumableId = cleaner.Id,
+                    RelationshipType =
+                        ToolConsumableRelationshipType.ReplacementPart
+                },
+                new ToolConsumable
+                {
+                    ToolId = airbrush.Id,
+                    ConsumableId = blade.Id,
+                    RelationshipType =
+                        ToolConsumableRelationshipType.Recommended
+                },
+                new ToolConsumable
+                {
+                    ToolId = compressor.Id,
+                    ConsumableId = blade.Id,
+                    RelationshipType =
+                        ToolConsumableRelationshipType.Compatible
+                });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var store = new EfWorkshopStore(CreateFactory(connection));
+        var service = CreateWorkshopService(store, TimeProvider.System);
+
+        var toolRelationships =
+            await service.ListToolConsumableRelationshipsForToolAsync(
+                airbrushId);
+        var required = toolRelationships
+            .Where(relationship =>
+                relationship.RelationshipType
+                    == ToolConsumableRelationshipType.Required)
+            .ToArray();
+
+        Assert.Equal(5, toolRelationships.Count);
+        Assert.Equal(3, required.Length);
+        Assert.Equal(
+            [
+                ConsumableStockState.InStock,
+                ConsumableStockState.LowStock,
+                ConsumableStockState.OutOfStock
+            ],
+            required.Select(relationship => relationship.StockState));
+        Assert.Equal(
+            [
+                ToolConsumableRelationshipType.Required,
+                ToolConsumableRelationshipType.Required,
+                ToolConsumableRelationshipType.Required,
+                ToolConsumableRelationshipType.ReplacementPart,
+                ToolConsumableRelationshipType.Recommended
+            ],
+            toolRelationships.Select(
+                relationship => relationship.RelationshipType));
+
+        var reverse =
+            await service.ListToolConsumableRelationshipsForConsumableAsync(
+                bladeId);
+        Assert.Equal(3, reverse.Count);
+        Assert.Contains(
+            reverse,
+            relationship =>
+                relationship.ToolId == compressorId
+                && relationship.RelationshipType
+                    == ToolConsumableRelationshipType.Compatible);
+        Assert.All(reverse, relationship => Assert.Equal("Olfa", relationship.ConsumableManufacturer));
+
+        Assert.Equal(
+            4,
+            await service.CountRelatedConsumablesForToolAsync(airbrushId));
+        Assert.Equal(
+            2,
+            await service.CountRelatedToolsForConsumableAsync(bladeId));
+
+        Assert.Empty(
+            await service.SearchConsumableRelationshipCandidatesAsync(
+                airbrushId,
+                ToolConsumableRelationshipType.Required,
+                "BL-11"));
+        var cleanerCandidate = Assert.Single(
+            await service.SearchConsumableRelationshipCandidatesAsync(
+                airbrushId,
+                ToolConsumableRelationshipType.Required,
+                "cleaner"));
+        Assert.Equal(cleanerId, cleanerCandidate.Id);
+        Assert.Equal(
+            ConsumableStockState.InStock,
+            cleanerCandidate.StockState);
+
+        var toolCandidate = Assert.Single(
+            await service.SearchToolRelationshipCandidatesAsync(
+                bladeId,
+                ToolConsumableRelationshipType.Required,
+                "CP-1"));
+        Assert.Equal(compressorId, toolCandidate.Id);
+    }
+
+    [Fact]
+    public async Task RelationshipUpdateAndRemoval_PreserveToolAndConsumable()
+    {
+        await using var connection = CreateOpenConnection();
+        int toolId;
+        int consumableId;
+
+        await using (var dbContext = CreateContext(connection))
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+            var toolCategory = new ToolCategory { Name = "Cutting" };
+            var consumableCategory = new ConsumableCategory { Name = "Blades" };
+            dbContext.AddRange(toolCategory, consumableCategory);
+            await dbContext.SaveChangesAsync();
+
+            var tool = new Tool
+            {
+                Name = "Knife",
+                ToolCategoryId = toolCategory.Id
+            };
+            var consumable = new Consumable
+            {
+                Name = "Blade",
+                ConsumableCategoryId = consumableCategory.Id
+            };
+            dbContext.AddRange(tool, consumable);
+            await dbContext.SaveChangesAsync();
+            toolId = tool.Id;
+            consumableId = consumable.Id;
+
+            dbContext.ToolConsumables.Add(
+                new ToolConsumable
+                {
+                    ToolId = toolId,
+                    ConsumableId = consumableId,
+                    RelationshipType =
+                        ToolConsumableRelationshipType.Compatible,
+                    Notes = "Old"
+                });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var store = new EfWorkshopStore(CreateFactory(connection));
+        var service = CreateWorkshopService(store, TimeProvider.System);
+        var updated = await service.UpdateToolConsumableAsync(
+            toolId,
+            consumableId,
+            ToolConsumableRelationshipType.Compatible,
+            new ToolConsumable
+            {
+                ToolId = toolId,
+                ConsumableId = consumableId,
+                RelationshipType = ToolConsumableRelationshipType.Required,
+                Notes = "New note"
+            });
+
+        Assert.True(updated.IsSuccess);
+        var relationship = Assert.Single(
+            await service.ListToolConsumableRelationshipsForToolAsync(toolId));
+        Assert.Equal(
+            ToolConsumableRelationshipType.Required,
+            relationship.RelationshipType);
+        Assert.Equal("New note", relationship.Notes);
+
+        Assert.True(
+            await service.DeleteToolConsumableAsync(
+                toolId,
+                consumableId,
+                ToolConsumableRelationshipType.Required));
+
+        await using var verification = CreateContext(connection);
+        Assert.Empty(await verification.ToolConsumables.ToListAsync());
+        Assert.NotNull(
+            await verification.Tools.SingleOrDefaultAsync(
+                tool => tool.Id == toolId));
+        Assert.NotNull(
+            await verification.Consumables.SingleOrDefaultAsync(
+                consumable => consumable.Id == consumableId));
+    }
+
+    [Fact]
+    public async Task DeletingConsumable_CascadesRelationshipAndPreservesTool()
+    {
+        await using var connection = CreateOpenConnection();
+        int toolId;
+        int consumableId;
+
+        await using (var dbContext = CreateContext(connection))
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+            var toolCategory = new ToolCategory { Name = "Airbrushes" };
+            var consumableCategory = new ConsumableCategory { Name = "Filters" };
+            dbContext.AddRange(toolCategory, consumableCategory);
+            await dbContext.SaveChangesAsync();
+
+            var tool = new Tool
+            {
+                Name = "Spray booth",
+                ToolCategoryId = toolCategory.Id
+            };
+            var consumable = new Consumable
+            {
+                Name = "Filter",
+                ConsumableCategoryId = consumableCategory.Id
+            };
+            dbContext.AddRange(tool, consumable);
+            await dbContext.SaveChangesAsync();
+            toolId = tool.Id;
+            consumableId = consumable.Id;
+
+            dbContext.ToolConsumables.Add(
+                new ToolConsumable
+                {
+                    ToolId = toolId,
+                    ConsumableId = consumableId,
+                    RelationshipType = ToolConsumableRelationshipType.Required
+                });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var store = new EfWorkshopStore(CreateFactory(connection));
+        Assert.True(await store.DeleteConsumableAsync(consumableId));
+
+        await using var verification = CreateContext(connection);
+        Assert.Empty(await verification.ToolConsumables.ToListAsync());
+        Assert.NotNull(
+            await verification.Tools.SingleOrDefaultAsync(
+                tool => tool.Id == toolId));
+        Assert.Null(
+            await verification.Consumables.SingleOrDefaultAsync(
+                consumable => consumable.Id == consumableId));
     }
 
     [Fact]

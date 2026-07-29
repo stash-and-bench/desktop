@@ -54,6 +54,15 @@ internal static class WorkshopDisplayNames
     public static string ToDisplayName(this ConsumableApproximateLevel value) =>
         SplitPascalCase(value.ToString());
 
+    public static string ToDisplayName(
+        this ToolConsumableRelationshipType value) =>
+        value switch
+        {
+            ToolConsumableRelationshipType.ReplacementPart =>
+                "Replacement part",
+            _ => SplitPascalCase(value.ToString())
+        };
+
     public static string ToDisplayName(this ToolMaintenanceState value)
     {
         return value switch

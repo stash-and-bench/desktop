@@ -124,4 +124,45 @@ public interface IWorkshopStore
         int consumableId,
         ToolConsumableRelationshipType relationshipType,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+        ListToolConsumableRelationshipsForToolAsync(
+            int toolId,
+            CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+        ListToolConsumableRelationshipsForConsumableAsync(
+            int consumableId,
+            CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ConsumableRelationshipCandidateDto>>
+        SearchConsumableRelationshipCandidatesAsync(
+            int toolId,
+            ToolConsumableRelationshipType relationshipType,
+            string? searchText,
+            int maximumResults,
+            CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ToolRelationshipCandidateDto>>
+        SearchToolRelationshipCandidatesAsync(
+            int consumableId,
+            ToolConsumableRelationshipType relationshipType,
+            string? searchText,
+            int maximumResults,
+            CancellationToken cancellationToken = default);
+
+    Task<ToolConsumable?> UpdateToolConsumableAsync(
+        int toolId,
+        int consumableId,
+        ToolConsumableRelationshipType originalRelationshipType,
+        ToolConsumable toolConsumable,
+        CancellationToken cancellationToken = default);
+
+    Task<int> CountRelatedConsumablesForToolAsync(
+        int toolId,
+        CancellationToken cancellationToken = default);
+
+    Task<int> CountRelatedToolsForConsumableAsync(
+        int consumableId,
+        CancellationToken cancellationToken = default);
 }

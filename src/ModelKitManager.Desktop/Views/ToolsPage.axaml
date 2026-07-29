@@ -4,6 +4,66 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
+  <UserControl.Resources>
+    <DataTemplate x:Key="ToolConsumableRelationshipTemplate">
+      <Border
+          Margin="0,0,0,8"
+          Padding="10"
+          CornerRadius="{DynamicResource ControlCornerRadius}"
+          BorderBrush="{DynamicResource BorderBrush}"
+          BorderThickness="1"
+          Background="{DynamicResource SubtleSurfaceBrush}">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel>
+              <TextBlock Text="{Binding ConsumableName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding RelationshipType}" Classes="caption" />
+            </StackPanel>
+            <TextBlock
+                Grid.Column="1"
+                Text="{Binding StockState}"
+                FontWeight="SemiBold"
+                VerticalAlignment="Center" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="3">
+            <TextBlock Text="Manufacturer" Classes="muted" />
+            <TextBlock Grid.Column="1" Text="{Binding ConsumableManufacturer}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="1" Text="Product code" Classes="muted" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ConsumableProductCode}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="2" Text="Current stock" Classes="muted" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CurrentStock}" />
+            <TextBlock Grid.Row="3" Text="Storage" Classes="muted" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding StorageLocation}" />
+          </Grid>
+          <TextBlock Text="{Binding Notes}" Classes="muted" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button
+                Content="Open"
+                Classes="compact"
+                Command="{Binding DataContext.OpenConsumableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}" />
+            <Button
+                Classes="compact icon"
+                ToolTip.Tip="Edit relationship"
+                AutomationProperties.Name="Edit relationship"
+                Command="{Binding DataContext.EditConsumableRelationshipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}">
+              <PathIcon Data="{StaticResource IconEdit}" />
+            </Button>
+            <Button
+                Classes="compact icon danger"
+                ToolTip.Tip="Remove relationship"
+                AutomationProperties.Name="Remove relationship"
+                Command="{Binding DataContext.RemoveConsumableRelationshipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}">
+              <PathIcon Data="{StaticResource IconDelete}" />
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
     <Border Classes="command-bar">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -235,6 +295,71 @@
                     HorizontalAlignment="Left"
                     Command="{Binding OpenProductUrlCommand}"
                     IsVisible="{Binding SelectedToolDetails.HasProductUrl}" />
+              </StackPanel>
+
+              <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock Text="Consumables" Classes="field-label" />
+                    <TextBlock
+                        Text="Informational links only; relationships never change stock automatically."
+                        Classes="caption"
+                        TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button
+                      Grid.Column="1"
+                      Content="Add relationship"
+                      Classes="compact"
+                      Command="{Binding AddConsumableRelationshipCommand}" />
+                </Grid>
+
+                <Border
+                    IsVisible="{Binding HasRequiredConsumables}"
+                    Padding="10"
+                    CornerRadius="{DynamicResource ControlCornerRadius}"
+                    Background="{DynamicResource PrimarySubtleBrush}"
+                    BorderBrush="{DynamicResource SelectionBorderBrush}"
+                    BorderThickness="1">
+                  <StackPanel Spacing="7">
+                    <TextBlock Text="Required consumables" FontWeight="SemiBold" />
+                    <ItemsControl
+                        ItemsSource="{Binding RequiredConsumables}"
+                        ItemTemplate="{StaticResource ToolConsumableRelationshipTemplate}" />
+                  </StackPanel>
+                </Border>
+
+                <StackPanel IsVisible="{Binding HasReplacementPartConsumables}" Spacing="6">
+                  <TextBlock Text="Replacement Parts" FontWeight="SemiBold" />
+                  <ItemsControl
+                      ItemsSource="{Binding ReplacementPartConsumables}"
+                      ItemTemplate="{StaticResource ToolConsumableRelationshipTemplate}" />
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding HasRecommendedConsumables}" Spacing="6">
+                  <TextBlock Text="Recommended" FontWeight="SemiBold" />
+                  <ItemsControl
+                      ItemsSource="{Binding RecommendedConsumables}"
+                      ItemTemplate="{StaticResource ToolConsumableRelationshipTemplate}" />
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding HasCompatibleConsumables}" Spacing="6">
+                  <TextBlock Text="Compatible" FontWeight="SemiBold" />
+                  <ItemsControl
+                      ItemsSource="{Binding CompatibleConsumables}"
+                      ItemTemplate="{StaticResource ToolConsumableRelationshipTemplate}" />
+                </StackPanel>
+
+                <Border
+                    IsVisible="{Binding HasNoConsumableRelationships}"
+                    Classes="empty-state"
+                    Padding="12">
+                  <TextBlock
+                      Text="No consumables are linked to this tool."
+                      Classes="muted"
+                      HorizontalAlignment="Center" />
+                </Border>
               </StackPanel>
 
               <Border Height="1" Background="{DynamicResource BorderBrush}" />

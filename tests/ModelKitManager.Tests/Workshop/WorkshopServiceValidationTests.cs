@@ -294,6 +294,187 @@ public sealed class WorkshopServiceValidationTests
             error => error.Message.Contains("already exists", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(ToolConsumableRelationshipType.Required)]
+    [InlineData(ToolConsumableRelationshipType.ReplacementPart)]
+    [InlineData(ToolConsumableRelationshipType.Recommended)]
+    [InlineData(ToolConsumableRelationshipType.Compatible)]
+    public async Task AddToolConsumable_CreatesEveryRelationshipType(
+        ToolConsumableRelationshipType relationshipType)
+    {
+        var store = new FakeWorkshopStore();
+        var service = CreateService(store);
+
+        var result = await service.AddToolConsumableAsync(
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType = relationshipType,
+                Notes = "  Relationship note  "
+            });
+
+        Assert.True(result.IsSuccess);
+        var saved = Assert.Single(store.Relationships);
+        Assert.Equal(relationshipType, saved.RelationshipType);
+        Assert.Equal("Relationship note", saved.Notes);
+    }
+
+    [Fact]
+    public async Task AddToolConsumable_AllowsDifferentTypesForSamePair()
+    {
+        var store = new FakeWorkshopStore();
+        var service = CreateService(store);
+
+        var required = await service.AddToolConsumableAsync(
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType = ToolConsumableRelationshipType.Required
+            });
+        var compatible = await service.AddToolConsumableAsync(
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType = ToolConsumableRelationshipType.Compatible
+            });
+
+        Assert.True(required.IsSuccess);
+        Assert.True(compatible.IsSuccess);
+        Assert.Equal(2, store.Relationships.Count);
+    }
+
+    [Fact]
+    public async Task UpdateToolConsumable_ChangesTypeAndNotes()
+    {
+        var store = new FakeWorkshopStore();
+        store.Relationships.Add(
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType = ToolConsumableRelationshipType.Compatible,
+                Notes = "Old"
+            });
+        var service = CreateService(store);
+
+        var notesOnly = await service.UpdateToolConsumableAsync(
+            1,
+            1,
+            ToolConsumableRelationshipType.Compatible,
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType =
+                    ToolConsumableRelationshipType.Compatible,
+                Notes = "Updated note"
+            });
+        var result = await service.UpdateToolConsumableAsync(
+            1,
+            1,
+            ToolConsumableRelationshipType.Compatible,
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType = ToolConsumableRelationshipType.Required,
+                Notes = "  New note  "
+            });
+
+        Assert.True(notesOnly.IsSuccess);
+        Assert.True(result.IsSuccess);
+        var saved = Assert.Single(store.Relationships);
+        Assert.Equal(
+            ToolConsumableRelationshipType.Required,
+            saved.RelationshipType);
+        Assert.Equal("New note", saved.Notes);
+    }
+
+    [Fact]
+    public async Task UpdateToolConsumable_RejectsDuplicateTargetType()
+    {
+        var store = new FakeWorkshopStore();
+        store.Relationships.AddRange(
+        [
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType = ToolConsumableRelationshipType.Compatible
+            },
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType = ToolConsumableRelationshipType.Required
+            }
+        ]);
+        var service = CreateService(store);
+
+        var result = await service.UpdateToolConsumableAsync(
+            1,
+            1,
+            ToolConsumableRelationshipType.Compatible,
+            new ToolConsumable
+            {
+                ToolId = 1,
+                ConsumableId = 1,
+                RelationshipType = ToolConsumableRelationshipType.Required
+            });
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(
+            result.Validation.Errors,
+            error => error.Message.Contains(
+                "already exists",
+                StringComparison.Ordinal));
+        Assert.Equal(2, store.Relationships.Count);
+    }
+
+    [Fact]
+    public async Task RelationshipProjectionAndCandidates_CalculateStockState()
+    {
+        var projected = CreateRelationshipDto(
+            ToolConsumableRelationshipType.Required,
+            ConsumableTrackingMode.ExactQuantity,
+            currentQuantity: 1,
+            minimumQuantity: 2,
+            ConsumableApproximateLevel.Unknown);
+        var candidate = new ConsumableRelationshipCandidateDto(
+            1,
+            "Filter",
+            null,
+            "F-1",
+            ConsumableTrackingMode.ApproximateLevel,
+            null,
+            null,
+            ConsumableApproximateLevel.Empty,
+            null,
+            ConsumableStockState.Unknown,
+            "Drawer");
+        var store = new FakeWorkshopStore
+        {
+            ProjectedRelationships = [projected],
+            ConsumableCandidates = [candidate]
+        };
+        var service = CreateService(store);
+
+        var required = Assert.Single(
+            await service.ListToolConsumableRelationshipsForToolAsync(1));
+        var searchResult = Assert.Single(
+            await service.SearchConsumableRelationshipCandidatesAsync(
+                1,
+                ToolConsumableRelationshipType.Required,
+                "filter"));
+
+        Assert.Equal(ConsumableStockState.LowStock, required.StockState);
+        Assert.Equal(ConsumableStockState.OutOfStock, searchResult.StockState);
+        Assert.Equal(50, store.LastCandidateMaximumResults);
+    }
+
     [Fact]
     public void ExactQuantity_AtMinimumIsInStock()
     {
@@ -466,6 +647,35 @@ public sealed class WorkshopServiceValidationTests
             ? null
             : decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
+    private static ToolConsumableRelationshipDto CreateRelationshipDto(
+        ToolConsumableRelationshipType relationshipType,
+        ConsumableTrackingMode trackingMode,
+        decimal? currentQuantity,
+        decimal? minimumQuantity,
+        ConsumableApproximateLevel? approximateLevel)
+    {
+        return new ToolConsumableRelationshipDto(
+            1,
+            "Airbrush",
+            "Airbrushes",
+            "Iwata",
+            ToolStatus.InUse,
+            1,
+            "Filter",
+            "Maker",
+            "F-1",
+            trackingMode,
+            currentQuantity,
+            ConsumableQuantityUnit.Pieces,
+            approximateLevel,
+            minimumQuantity,
+            ConsumableStockState.Unknown,
+            "Drawer",
+            relationshipType,
+            "Note",
+            DateTimeOffset.UtcNow);
+    }
+
     private static void AssertFields<TValue>(
         WorkshopSaveResult<TValue> result,
         params string[] expectedFields)
@@ -486,6 +696,22 @@ public sealed class WorkshopServiceValidationTests
         public bool ReferencedConsumableCategory { get; init; }
 
         public Consumable? StoredConsumable { get; set; }
+
+        public List<ToolConsumable> Relationships { get; } = [];
+
+        public IReadOnlyList<ToolConsumableRelationshipDto>
+            ProjectedRelationships
+        { get; init; } = [];
+
+        public IReadOnlyList<ConsumableRelationshipCandidateDto>
+            ConsumableCandidates
+        { get; init; } = [];
+
+        public IReadOnlyList<ToolRelationshipCandidateDto>
+            ToolCandidates
+        { get; init; } = [];
+
+        public int LastCandidateMaximumResults { get; private set; }
 
         public Task<IReadOnlyList<ToolListItemDto>> ListToolItemsAsync(
             ToolListQuery query,
@@ -697,13 +923,19 @@ public sealed class WorkshopServiceValidationTests
             ToolConsumableRelationshipType relationshipType,
             CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(ExistingRelationship);
+            return Task.FromResult(
+                ExistingRelationship
+                || Relationships.Any(relationship =>
+                    relationship.ToolId == toolId
+                    && relationship.ConsumableId == consumableId
+                    && relationship.RelationshipType == relationshipType));
         }
 
         public Task<ToolConsumable> AddToolConsumableAsync(
             ToolConsumable toolConsumable,
             CancellationToken cancellationToken = default)
         {
+            Relationships.Add(toolConsumable);
             return Task.FromResult(toolConsumable);
         }
 
@@ -713,7 +945,104 @@ public sealed class WorkshopServiceValidationTests
             ToolConsumableRelationshipType relationshipType,
             CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(false);
+            var relationship = Relationships.FirstOrDefault(candidate =>
+                candidate.ToolId == toolId
+                && candidate.ConsumableId == consumableId
+                && candidate.RelationshipType == relationshipType);
+            if (relationship is null)
+            {
+                return Task.FromResult(false);
+            }
+
+            Relationships.Remove(relationship);
+            return Task.FromResult(true);
+        }
+
+        public Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+            ListToolConsumableRelationshipsForToolAsync(
+                int toolId,
+                CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ProjectedRelationships);
+        }
+
+        public Task<IReadOnlyList<ToolConsumableRelationshipDto>>
+            ListToolConsumableRelationshipsForConsumableAsync(
+                int consumableId,
+                CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ProjectedRelationships);
+        }
+
+        public Task<IReadOnlyList<ConsumableRelationshipCandidateDto>>
+            SearchConsumableRelationshipCandidatesAsync(
+                int toolId,
+                ToolConsumableRelationshipType relationshipType,
+                string? searchText,
+                int maximumResults,
+                CancellationToken cancellationToken = default)
+        {
+            LastCandidateMaximumResults = maximumResults;
+            return Task.FromResult(ConsumableCandidates);
+        }
+
+        public Task<IReadOnlyList<ToolRelationshipCandidateDto>>
+            SearchToolRelationshipCandidatesAsync(
+                int consumableId,
+                ToolConsumableRelationshipType relationshipType,
+                string? searchText,
+                int maximumResults,
+                CancellationToken cancellationToken = default)
+        {
+            LastCandidateMaximumResults = maximumResults;
+            return Task.FromResult(ToolCandidates);
+        }
+
+        public Task<ToolConsumable?> UpdateToolConsumableAsync(
+            int toolId,
+            int consumableId,
+            ToolConsumableRelationshipType originalRelationshipType,
+            ToolConsumable toolConsumable,
+            CancellationToken cancellationToken = default)
+        {
+            var relationship = Relationships.FirstOrDefault(candidate =>
+                candidate.ToolId == toolId
+                && candidate.ConsumableId == consumableId
+                && candidate.RelationshipType == originalRelationshipType);
+            if (relationship is null)
+            {
+                return Task.FromResult<ToolConsumable?>(null);
+            }
+
+            Relationships.Remove(relationship);
+            Relationships.Add(toolConsumable);
+            return Task.FromResult<ToolConsumable?>(toolConsumable);
+        }
+
+        public Task<int> CountRelatedConsumablesForToolAsync(
+            int toolId,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(
+                Relationships
+                    .Where(relationship => relationship.ToolId == toolId)
+                    .Select(relationship => relationship.ConsumableId)
+                    .Distinct()
+                    .Count());
+        }
+
+        public Task<int> CountRelatedToolsForConsumableAsync(
+            int consumableId,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(
+                Relationships
+                    .Where(
+                        relationship =>
+                            relationship.ConsumableId == consumableId)
+                    .Select(relationship => relationship.ToolId)
+                    .Distinct()
+                    .Count());
         }
     }
 }

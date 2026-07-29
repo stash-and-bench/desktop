@@ -117,12 +117,35 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     public event EventHandler<int>? EditMaintenanceRequested;
 
+    public event EventHandler<int>? AddConsumableRelationshipRequested;
+
+    public event EventHandler<ToolConsumableRelationshipDto>?
+        EditConsumableRelationshipRequested;
+
+    public event EventHandler<int>? OpenConsumableRequested;
+
     public event EventHandler? ExternalToolDetailsOpened;
 
     public ObservableCollection<ToolListItemViewModel> Tools { get; } = new();
 
     public ObservableCollection<ToolMaintenanceRecordViewModel> MaintenanceHistory { get; } =
         new();
+
+    public ObservableCollection<ToolConsumableRelationshipViewModel>
+        RequiredConsumables
+    { get; } = new();
+
+    public ObservableCollection<ToolConsumableRelationshipViewModel>
+        ReplacementPartConsumables
+    { get; } = new();
+
+    public ObservableCollection<ToolConsumableRelationshipViewModel>
+        RecommendedConsumables
+    { get; } = new();
+
+    public ObservableCollection<ToolConsumableRelationshipViewModel>
+        CompatibleConsumables
+    { get; } = new();
 
     public ObservableCollection<WorkshopLookupValueDto> Categories { get; } = new();
 
@@ -151,6 +174,23 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     public bool HasMaintenanceHistory => MaintenanceHistory.Count > 0;
 
     public bool HasNoMaintenanceHistory => MaintenanceHistory.Count == 0;
+
+    public bool HasRequiredConsumables => RequiredConsumables.Count > 0;
+
+    public bool HasReplacementPartConsumables =>
+        ReplacementPartConsumables.Count > 0;
+
+    public bool HasRecommendedConsumables => RecommendedConsumables.Count > 0;
+
+    public bool HasCompatibleConsumables => CompatibleConsumables.Count > 0;
+
+    public bool HasAnyConsumableRelationships =>
+        HasRequiredConsumables
+        || HasReplacementPartConsumables
+        || HasRecommendedConsumables
+        || HasCompatibleConsumables;
+
+    public bool HasNoConsumableRelationships => !HasAnyConsumableRelationships;
 
     private bool HasActiveFilters =>
         !string.IsNullOrWhiteSpace(SearchText)
@@ -267,6 +307,94 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private void AddConsumableRelationship()
+    {
+        if (SelectedToolDetails is not null)
+        {
+            AddConsumableRelationshipRequested?.Invoke(
+                this,
+                SelectedToolDetails.Id);
+        }
+    }
+
+    [RelayCommand]
+    private void EditConsumableRelationship(
+        ToolConsumableRelationshipViewModel? relationship)
+    {
+        if (relationship is not null)
+        {
+            EditConsumableRelationshipRequested?.Invoke(
+                this,
+                relationship.Relationship);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenConsumable(
+        ToolConsumableRelationshipViewModel? relationship)
+    {
+        if (relationship is not null)
+        {
+            OpenConsumableRequested?.Invoke(this, relationship.ConsumableId);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveConsumableRelationshipAsync(
+        ToolConsumableRelationshipViewModel? relationship,
+        CancellationToken cancellationToken)
+    {
+        if (relationship is null)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Remove relationship",
+            $"Remove the {relationship.RelationshipType.ToLowerInvariant()} "
+                + $"relationship to \"{relationship.ConsumableName}\"? "
+                + "Neither the tool nor consumable will be deleted.",
+            "Remove");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Removing relationship";
+        try
+        {
+            if (!await _workshop.DeleteToolConsumableAsync(
+                    relationship.ToolId,
+                    relationship.ConsumableId,
+                    relationship.RelationshipTypeValue,
+                    cancellationToken))
+            {
+                await _dialogs.ShowErrorAsync(
+                    "Could not remove relationship",
+                    "The selected relationship no longer exists.");
+                return;
+            }
+
+            await LoadConsumableRelationshipsAsync(
+                relationship.ToolId,
+                cancellationToken);
+            StatusText = "Relationship removed";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Could not remove relationship";
+            await _dialogs.ShowErrorAsync(
+                "Could not remove relationship",
+                ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
     private async Task DeleteMaintenanceAsync(
         ToolMaintenanceRecordViewModel? record,
         CancellationToken cancellationToken)
@@ -350,9 +478,27 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             return;
         }
 
+        int relatedConsumableCount;
+        try
+        {
+            relatedConsumableCount =
+                await _workshop.CountRelatedConsumablesForToolAsync(
+                    tool.Id,
+                    cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _dialogs.ShowErrorAsync(
+                "Could not inspect tool relationships",
+                ex.Message);
+            return;
+        }
+
         var confirmed = await _dialogs.ConfirmAsync(
             "Delete tool",
-            $"Delete \"{tool.Name}\" and its maintenance history? This cannot be undone.",
+            WorkshopRelationshipDeletionMessages.ForTool(
+                tool.Name,
+                relatedConsumableCount),
             "Delete");
         if (!confirmed)
         {
@@ -476,10 +622,15 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             var historyTask = _workshop.ListMaintenanceHistoryAsync(
                 toolId,
                 cancellationToken);
-            await Task.WhenAll(detailsTask, historyTask);
+            var relationshipsTask =
+                _workshop.ListToolConsumableRelationshipsForToolAsync(
+                    toolId,
+                    cancellationToken);
+            await Task.WhenAll(detailsTask, historyTask, relationshipsTask);
 
             var details = await detailsTask;
             var history = await historyTask;
+            var relationships = await relationshipsTask;
             if (loadVersion != _detailsLoadVersion
                 || (requireSelectedTool && SelectedTool?.Id != toolId))
             {
@@ -490,6 +641,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             {
                 SelectedToolDetails = null;
                 ReplaceMaintenanceHistory([]);
+                ReplaceConsumableRelationships([]);
                 StatusText = "Tool was not found";
                 await _dialogs.ShowErrorAsync(
                     "Tool not found",
@@ -499,6 +651,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
             SelectedToolDetails = new ToolDetailsSummaryViewModel(details, _currencyOptions);
             ReplaceMaintenanceHistory(history);
+            ReplaceConsumableRelationships(relationships);
             StatusText = "Ready";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -533,6 +686,54 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             ToolMaintenanceRecordViewModel.FormatTotalRecordedCost(records);
         OnPropertyChanged(nameof(HasMaintenanceHistory));
         OnPropertyChanged(nameof(HasNoMaintenanceHistory));
+    }
+
+    private async Task LoadConsumableRelationshipsAsync(
+        int toolId,
+        CancellationToken cancellationToken)
+    {
+        var relationships =
+            await _workshop.ListToolConsumableRelationshipsForToolAsync(
+                toolId,
+                cancellationToken);
+        ReplaceConsumableRelationships(relationships);
+    }
+
+    private void ReplaceConsumableRelationships(
+        IReadOnlyList<ToolConsumableRelationshipDto> relationships)
+    {
+        RequiredConsumables.Clear();
+        ReplacementPartConsumables.Clear();
+        RecommendedConsumables.Clear();
+        CompatibleConsumables.Clear();
+
+        foreach (var relationship in relationships)
+        {
+            var item = new ToolConsumableRelationshipViewModel(relationship);
+            GetRelationshipCollection(relationship.RelationshipType).Add(item);
+        }
+
+        OnPropertyChanged(nameof(HasRequiredConsumables));
+        OnPropertyChanged(nameof(HasReplacementPartConsumables));
+        OnPropertyChanged(nameof(HasRecommendedConsumables));
+        OnPropertyChanged(nameof(HasCompatibleConsumables));
+        OnPropertyChanged(nameof(HasAnyConsumableRelationships));
+        OnPropertyChanged(nameof(HasNoConsumableRelationships));
+    }
+
+    private ObservableCollection<ToolConsumableRelationshipViewModel>
+        GetRelationshipCollection(
+            ToolConsumableRelationshipType relationshipType)
+    {
+        return relationshipType switch
+        {
+            ToolConsumableRelationshipType.Required => RequiredConsumables,
+            ToolConsumableRelationshipType.ReplacementPart =>
+                ReplacementPartConsumables,
+            ToolConsumableRelationshipType.Recommended =>
+                RecommendedConsumables,
+            _ => CompatibleConsumables
+        };
     }
 
     private async Task LoadLookupsAsync(CancellationToken cancellationToken)
@@ -691,6 +892,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             _detailsLoadVersion++;
             SelectedToolDetails = null;
             ReplaceMaintenanceHistory([]);
+            ReplaceConsumableRelationships([]);
             StatusText = "Ready";
             IsBusy = false;
             return;

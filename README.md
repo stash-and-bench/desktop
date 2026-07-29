@@ -9,7 +9,8 @@ and keeping local database backups.
 
 The app also includes Workshop inventories for tools and consumables, category
 management, maintenance history, stock and expiration states, and a 30-day
-Maintenance Due view.
+Maintenance Due view. Tools and consumables can also be linked as required,
+replacement-part, recommended, or compatible.
 
 ## Features
 
@@ -27,6 +28,9 @@ Maintenance Due view.
 - Review low/out-of-stock items, track expiration dates, use quick stock
   actions, and manage consumable categories without creating stock history or
   shopping lists.
+- Manage tool-consumable relationships from either details pane, review a
+  tool's required-consumable stock summary, and navigate directly between
+  related tools and consumables.
 - View a read-only summary dashboard for collection totals and breakdowns.
 - Manage lookup values for manufacturers, scales, kit types, and sellers.
 - Import Scalemates "My stash" CSV exports.
