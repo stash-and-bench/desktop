@@ -34,6 +34,15 @@
     <DataTemplate DataType="{x:Type vm:MaintenanceDueViewModel}">
       <views:MaintenanceDuePage />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ConsumablesListViewModel}">
+      <views:ConsumablesPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ConsumableEditViewModel}">
+      <views:ConsumableEditPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ConsumableCategoriesViewModel}">
+      <views:ConsumableCategoriesPage />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ImportViewModel}">
       <views:ImportPage />
     </DataTemplate>

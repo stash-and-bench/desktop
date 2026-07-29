@@ -53,6 +53,30 @@ public sealed class WorkshopServiceValidationTests
     }
 
     [Fact]
+    public async Task DeleteConsumableCategory_ReturnsReferencedWithoutDeletingCategory()
+    {
+        var categories = new FakeLookupStore<ConsumableCategory>(
+        [
+            new ConsumableCategory { Id = 1, Name = "Blades" }
+        ]);
+        var service = new WorkshopLookupService(
+            new FakeLookupStore<ToolCategory>(),
+            categories,
+            new FakeLookupStore<StorageLocation>(),
+            new FakeWorkshopStore
+            {
+                ReferencedConsumableCategory = true
+            });
+
+        var result = await service.DeleteAsync(
+            WorkshopLookupType.ConsumableCategory,
+            1);
+
+        Assert.Equal(DeleteWorkshopLookupResult.Referenced, result);
+        Assert.NotNull(await categories.GetByIdAsync(1));
+    }
+
+    [Fact]
     public async Task WorkshopLookup_TrimsValuesAndRejectsCaseInsensitiveDuplicateNames()
     {
         var toolCategories = new FakeLookupStore<ToolCategory>(
@@ -271,7 +295,7 @@ public sealed class WorkshopServiceValidationTests
     }
 
     [Fact]
-    public void ExactQuantity_UsesMinimumThreshold()
+    public void ExactQuantity_AtMinimumIsInStock()
     {
         var consumable = ValidConsumable();
         consumable.TrackingMode = ConsumableTrackingMode.ExactQuantity;
@@ -279,8 +303,121 @@ public sealed class WorkshopServiceValidationTests
         consumable.MinimumQuantity = 2;
 
         Assert.Equal(
-            ConsumableStockState.Low,
+            ConsumableStockState.InStock,
             ConsumableStockStateCalculator.Calculate(consumable));
+    }
+
+    [Theory]
+    [InlineData(null, null, ConsumableStockState.Unknown)]
+    [InlineData("-1", null, ConsumableStockState.Unknown)]
+    [InlineData("0", null, ConsumableStockState.OutOfStock)]
+    [InlineData("1", "2", ConsumableStockState.LowStock)]
+    [InlineData("2", "2", ConsumableStockState.InStock)]
+    [InlineData("1", null, ConsumableStockState.InStock)]
+    public void ExactQuantity_CalculatesEveryStockState(
+        string? currentText,
+        string? minimumText,
+        ConsumableStockState expected)
+    {
+        var consumable = ValidConsumable();
+        consumable.TrackingMode = ConsumableTrackingMode.ExactQuantity;
+        consumable.CurrentQuantity = ParseDecimal(currentText);
+        consumable.MinimumQuantity = ParseDecimal(minimumText);
+
+        Assert.Equal(expected, ConsumableStockStateCalculator.Calculate(consumable));
+    }
+
+    [Theory]
+    [InlineData(ConsumableApproximateLevel.Empty, ConsumableStockState.OutOfStock)]
+    [InlineData(ConsumableApproximateLevel.Low, ConsumableStockState.LowStock)]
+    [InlineData(ConsumableApproximateLevel.Unknown, ConsumableStockState.Unknown)]
+    [InlineData(ConsumableApproximateLevel.Full, ConsumableStockState.InStock)]
+    [InlineData(ConsumableApproximateLevel.High, ConsumableStockState.InStock)]
+    [InlineData(ConsumableApproximateLevel.Half, ConsumableStockState.InStock)]
+    public void ApproximateLevel_CalculatesEveryStockState(
+        ConsumableApproximateLevel level,
+        ConsumableStockState expected)
+    {
+        var consumable = ValidConsumable();
+        consumable.TrackingMode = ConsumableTrackingMode.ApproximateLevel;
+        consumable.ApproximateLevel = level;
+
+        Assert.Equal(expected, ConsumableStockStateCalculator.Calculate(consumable));
+    }
+
+    [Theory]
+    [InlineData(null, ConsumableExpirationState.NoExpirationDate)]
+    [InlineData("2026-07-28", ConsumableExpirationState.Expired)]
+    [InlineData("2026-07-29", ConsumableExpirationState.ExpiringSoon)]
+    [InlineData("2026-08-28", ConsumableExpirationState.ExpiringSoon)]
+    [InlineData("2026-08-29", ConsumableExpirationState.Valid)]
+    public void ExpirationState_UsesInclusiveThirtyDayBoundary(
+        string? expirationText,
+        ConsumableExpirationState expected)
+    {
+        var expiration = expirationText is null
+            ? (DateOnly?)null
+            : DateOnly.Parse(expirationText);
+
+        Assert.Equal(
+            expected,
+            ConsumableExpirationStateCalculator.Calculate(
+                expiration,
+                new DateOnly(2026, 7, 29)));
+    }
+
+    [Fact]
+    public async Task QuickQuantityActions_UseValidationAndNeverGoNegative()
+    {
+        var store = new FakeWorkshopStore
+        {
+            StoredConsumable = new Consumable
+            {
+                Id = 1,
+                Name = "Blades",
+                ConsumableCategoryId = 1,
+                TrackingMode = ConsumableTrackingMode.ExactQuantity,
+                CurrentQuantity = 1,
+                QuantityUnit = ConsumableQuantityUnit.Packs
+            }
+        };
+        var service = CreateService(store);
+
+        var used = await service.AdjustConsumableQuantityAsync(1, -1);
+        var rejected = await service.AdjustConsumableQuantityAsync(1, -1);
+        var set = await service.SetConsumableQuantityAsync(1, 3.5m);
+
+        Assert.True(used.IsSuccess);
+        Assert.False(rejected.IsSuccess);
+        AssertFields(rejected, nameof(Consumable.CurrentQuantity));
+        Assert.True(set.IsSuccess);
+        Assert.Equal(3.5m, store.StoredConsumable!.CurrentQuantity);
+    }
+
+    [Fact]
+    public async Task QuickApproximateLevelAction_UsesNormalUpdatePath()
+    {
+        var store = new FakeWorkshopStore
+        {
+            StoredConsumable = new Consumable
+            {
+                Id = 1,
+                Name = "Sandpaper",
+                ConsumableCategoryId = 1,
+                TrackingMode = ConsumableTrackingMode.ApproximateLevel,
+                ApproximateLevel = ConsumableApproximateLevel.High
+            }
+        };
+        var service = CreateService(store);
+
+        var result = await service.SetConsumableApproximateLevelAsync(
+            1,
+            ConsumableApproximateLevel.Low);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            ConsumableApproximateLevel.Low,
+            store.StoredConsumable!.ApproximateLevel);
     }
 
     private static WorkshopService CreateService(FakeWorkshopStore? store = null)
@@ -324,6 +461,11 @@ public sealed class WorkshopServiceValidationTests
         };
     }
 
+    private static decimal? ParseDecimal(string? value) =>
+        value is null
+            ? null
+            : decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+
     private static void AssertFields<TValue>(
         WorkshopSaveResult<TValue> result,
         params string[] expectedFields)
@@ -340,6 +482,10 @@ public sealed class WorkshopServiceValidationTests
         public bool ExistingRelationship { get; init; }
 
         public bool ReferencedCategory { get; init; }
+
+        public bool ReferencedConsumableCategory { get; init; }
+
+        public Consumable? StoredConsumable { get; set; }
 
         public Task<IReadOnlyList<ToolListItemDto>> ListToolItemsAsync(
             ToolListQuery query,
@@ -463,6 +609,29 @@ public sealed class WorkshopServiceValidationTests
             return Task.FromResult(false);
         }
 
+        public Task<IReadOnlyList<ConsumableListItemDto>> ListConsumableItemsAsync(
+            ConsumableListQuery query,
+            DateOnly today,
+            DateOnly expiringSoonWindowEnd,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<ConsumableListItemDto>>([]);
+        }
+
+        public Task<ConsumableDetailsDto?> GetConsumableDetailsAsync(
+            int id,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<ConsumableDetailsDto?>(null);
+        }
+
+        public Task<bool> ConsumableCategoryIsReferencedAsync(
+            int categoryId,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(ReferencedConsumableCategory);
+        }
+
         public Task<IReadOnlyList<Consumable>> ListConsumablesAsync(
             CancellationToken cancellationToken = default)
         {
@@ -474,7 +643,9 @@ public sealed class WorkshopServiceValidationTests
             CancellationToken cancellationToken = default)
         {
             return Task.FromResult<Consumable?>(
-                id == 1 ? new Consumable { Id = 1 } : null);
+                id == 1
+                    ? StoredConsumable ?? new Consumable { Id = 1 }
+                    : null);
         }
 
         public Task<bool> ConsumableExistsAsync(
@@ -489,6 +660,7 @@ public sealed class WorkshopServiceValidationTests
             CancellationToken cancellationToken = default)
         {
             consumable.Id = 1;
+            StoredConsumable = consumable;
             return Task.FromResult(consumable);
         }
 
@@ -496,7 +668,13 @@ public sealed class WorkshopServiceValidationTests
             Consumable consumable,
             CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(consumable.Id == 1);
+            if (consumable.Id != 1)
+            {
+                return Task.FromResult(false);
+            }
+
+            StoredConsumable = consumable;
+            return Task.FromResult(true);
         }
 
         public Task<bool> DeleteConsumableAsync(

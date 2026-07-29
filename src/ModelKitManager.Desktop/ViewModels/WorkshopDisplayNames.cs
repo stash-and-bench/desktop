@@ -21,6 +21,39 @@ internal static class WorkshopDisplayNames
     public static string ToDisplayName(this MaintenanceType value) =>
         SplitPascalCase(value.ToString());
 
+    public static string ToDisplayName(this ConsumableTrackingMode value) =>
+        value switch
+        {
+            ConsumableTrackingMode.ExactQuantity => "Exact quantity",
+            ConsumableTrackingMode.ApproximateLevel => "Approximate level",
+            ConsumableTrackingMode.NotTracked => "Not tracked",
+            _ => SplitPascalCase(value.ToString())
+        };
+
+    public static string ToDisplayName(this ConsumableStockState value) =>
+        value switch
+        {
+            ConsumableStockState.NotTracked => "Not tracked",
+            ConsumableStockState.InStock => "In stock",
+            ConsumableStockState.LowStock => "Low stock",
+            ConsumableStockState.OutOfStock => "Out of stock",
+            _ => SplitPascalCase(value.ToString())
+        };
+
+    public static string ToDisplayName(this ConsumableExpirationState value) =>
+        value switch
+        {
+            ConsumableExpirationState.NoExpirationDate => "No expiration date",
+            ConsumableExpirationState.ExpiringSoon => "Expiring soon",
+            _ => SplitPascalCase(value.ToString())
+        };
+
+    public static string ToDisplayName(this ConsumableQuantityUnit value) =>
+        SplitPascalCase(value.ToString());
+
+    public static string ToDisplayName(this ConsumableApproximateLevel value) =>
+        SplitPascalCase(value.ToString());
+
     public static string ToDisplayName(this ToolMaintenanceState value)
     {
         return value switch

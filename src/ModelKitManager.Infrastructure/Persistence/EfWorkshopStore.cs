@@ -522,6 +522,219 @@ public sealed class EfWorkshopStore : IWorkshopStore
         return true;
     }
 
+    public async Task<IReadOnlyList<ConsumableListItemDto>> ListConsumableItemsAsync(
+        ConsumableListQuery query,
+        DateOnly today,
+        DateOnly expiringSoonWindowEnd,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var consumables = dbContext.Consumables.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(query.SearchText))
+        {
+            var pattern = CreateContainsLikePattern(query.SearchText.Trim());
+            consumables = consumables.Where(consumable =>
+                EF.Functions.Like(
+                    EF.Functions.Collate(consumable.Name, "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(
+                        consumable.Manufacturer != null
+                            ? consumable.Manufacturer.Name
+                            : string.Empty,
+                        "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(
+                        consumable.ProductCode ?? string.Empty,
+                        "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(
+                        consumable.Description ?? string.Empty,
+                        "NOCASE"),
+                    pattern,
+                    "\\")
+                || EF.Functions.Like(
+                    EF.Functions.Collate(
+                        consumable.Notes ?? string.Empty,
+                        "NOCASE"),
+                    pattern,
+                    "\\"));
+        }
+
+        if (query.CategoryId.HasValue)
+        {
+            consumables = consumables.Where(
+                consumable =>
+                    consumable.ConsumableCategoryId == query.CategoryId.Value);
+        }
+
+        if (query.ManufacturerId.HasValue)
+        {
+            consumables = consumables.Where(
+                consumable => consumable.ManufacturerId == query.ManufacturerId.Value);
+        }
+
+        if (query.TrackingMode.HasValue)
+        {
+            consumables = consumables.Where(
+                consumable => consumable.TrackingMode == query.TrackingMode.Value);
+        }
+
+        if (query.StorageLocationId.HasValue)
+        {
+            consumables = consumables.Where(
+                consumable =>
+                    consumable.StorageLocationId == query.StorageLocationId.Value);
+        }
+
+        if (query.NeedsRestockOnly)
+        {
+            consumables = ApplyNeedsRestockFilter(consumables);
+        }
+
+        consumables = ApplyStockStateFilter(consumables, query.StockState);
+        consumables = ApplyExpirationStateFilter(
+            consumables,
+            query.ExpirationState,
+            today,
+            expiringSoonWindowEnd);
+
+        var descending = query.SortDirection == SortDirection.Descending;
+        var ordered = query.SortBy switch
+        {
+            ConsumableSortField.Category => descending
+                ? consumables.OrderByDescending(
+                    consumable => consumable.ConsumableCategory!.Name)
+                : consumables.OrderBy(
+                    consumable => consumable.ConsumableCategory!.Name),
+            ConsumableSortField.Manufacturer => descending
+                ? consumables.OrderBy(consumable => consumable.Manufacturer == null)
+                    .ThenByDescending(consumable => consumable.Manufacturer!.Name)
+                : consumables.OrderBy(consumable => consumable.Manufacturer == null)
+                    .ThenBy(consumable => consumable.Manufacturer!.Name),
+            ConsumableSortField.StockStatus => OrderByStockState(
+                consumables,
+                descending),
+            ConsumableSortField.ExpirationDate => descending
+                ? consumables.OrderBy(consumable => consumable.ExpirationDate == null)
+                    .ThenByDescending(consumable => consumable.ExpirationDate)
+                : consumables.OrderBy(consumable => consumable.ExpirationDate == null)
+                    .ThenBy(consumable => consumable.ExpirationDate),
+            ConsumableSortField.PurchaseDate => descending
+                ? consumables.OrderBy(consumable => consumable.PurchaseDate == null)
+                    .ThenByDescending(consumable => consumable.PurchaseDate)
+                : consumables.OrderBy(consumable => consumable.PurchaseDate == null)
+                    .ThenBy(consumable => consumable.PurchaseDate),
+            _ => descending
+                ? consumables.OrderByDescending(consumable => consumable.Name)
+                : consumables.OrderBy(consumable => consumable.Name)
+        };
+
+        return await ordered
+            .ThenBy(consumable => consumable.Name)
+            .ThenBy(consumable => consumable.Id)
+            .Select(consumable => new ConsumableListItemDto(
+                consumable.Id,
+                consumable.Name,
+                consumable.ConsumableCategory!.Name,
+                consumable.Manufacturer != null
+                    ? consumable.Manufacturer.Name
+                    : null,
+                consumable.ProductCode,
+                consumable.TrackingMode,
+                consumable.CurrentQuantity,
+                consumable.QuantityUnit,
+                consumable.ApproximateLevel,
+                consumable.MinimumQuantity,
+                consumable.TargetQuantity,
+                ConsumableStockState.Unknown,
+                consumable.StorageLocation != null
+                    ? consumable.StorageLocation.Name
+                    : null,
+                consumable.ExpirationDate,
+                ConsumableExpirationState.NoExpirationDate,
+                consumable.PurchaseDate,
+                consumable.Seller != null ? consumable.Seller.Name : null,
+                consumable.ProductUrl))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ConsumableDetailsDto?> GetConsumableDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await dbContext.Consumables
+            .AsNoTracking()
+            .Where(consumable => consumable.Id == id)
+            .Select(consumable => new ConsumableDetailsDto(
+                consumable.Id,
+                consumable.Name,
+                consumable.ManufacturerId,
+                consumable.Manufacturer != null
+                    ? consumable.Manufacturer.Name
+                    : null,
+                consumable.ProductCode,
+                consumable.ConsumableCategoryId,
+                consumable.ConsumableCategory!.Name,
+                consumable.Description,
+                consumable.TrackingMode,
+                consumable.CurrentQuantity,
+                consumable.QuantityUnit,
+                consumable.ApproximateLevel,
+                consumable.MinimumQuantity,
+                consumable.TargetQuantity,
+                consumable.PackageSize,
+                consumable.StorageLocationId,
+                consumable.StorageLocation != null
+                    ? consumable.StorageLocation.Name
+                    : null,
+                consumable.SellerId,
+                consumable.Seller != null ? consumable.Seller.Name : null,
+                consumable.OriginalCostAmount,
+                consumable.OriginalCostCurrency,
+                consumable.CostUsd,
+                consumable.CostEur,
+                consumable.CostLocal,
+                consumable.LocalCurrencyCode,
+                consumable.ExchangeRateUpdatedAt,
+                consumable.ProductUrl,
+                consumable.PurchaseDate,
+                consumable.OpenedDate,
+                consumable.ExpirationDate,
+                consumable.Notes,
+                ConsumableStockState.Unknown,
+                ConsumableExpirationState.NoExpirationDate,
+                consumable.CreatedAt,
+                consumable.UpdatedAt))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> ConsumableCategoryIsReferencedAsync(
+        int categoryId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await dbContext.Consumables
+            .AsNoTracking()
+            .AnyAsync(
+                consumable => consumable.ConsumableCategoryId == categoryId,
+                cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Consumable>> ListConsumablesAsync(
         CancellationToken cancellationToken = default)
     {
@@ -769,6 +982,162 @@ public sealed class EfWorkshopStore : IWorkshopStore
             .Include(consumable => consumable.ConsumableCategory)
             .Include(consumable => consumable.StorageLocation)
             .Include(consumable => consumable.Seller);
+    }
+
+    private static IQueryable<Consumable> ApplyStockStateFilter(
+        IQueryable<Consumable> consumables,
+        ConsumableStockState? stockState)
+    {
+        return stockState switch
+        {
+            ConsumableStockState.NotTracked => consumables.Where(
+                consumable =>
+                    consumable.TrackingMode == ConsumableTrackingMode.NotTracked),
+            ConsumableStockState.OutOfStock => consumables.Where(
+                consumable =>
+                    consumable.TrackingMode == ConsumableTrackingMode.ExactQuantity
+                        && consumable.CurrentQuantity == 0
+                    || consumable.TrackingMode
+                        == ConsumableTrackingMode.ApproximateLevel
+                        && consumable.ApproximateLevel
+                        == ConsumableApproximateLevel.Empty),
+            ConsumableStockState.LowStock => consumables.Where(
+                consumable =>
+                    consumable.TrackingMode == ConsumableTrackingMode.ExactQuantity
+                        && consumable.CurrentQuantity > 0
+                        && consumable.MinimumQuantity.HasValue
+                        && consumable.CurrentQuantity
+                        < consumable.MinimumQuantity
+                    || consumable.TrackingMode
+                        == ConsumableTrackingMode.ApproximateLevel
+                        && consumable.ApproximateLevel
+                        == ConsumableApproximateLevel.Low),
+            ConsumableStockState.InStock => consumables.Where(
+                consumable =>
+                    consumable.TrackingMode == ConsumableTrackingMode.ExactQuantity
+                        && consumable.CurrentQuantity > 0
+                        && (!consumable.MinimumQuantity.HasValue
+                            || consumable.CurrentQuantity
+                            >= consumable.MinimumQuantity)
+                    || consumable.TrackingMode
+                        == ConsumableTrackingMode.ApproximateLevel
+                        && (consumable.ApproximateLevel
+                                == ConsumableApproximateLevel.Full
+                            || consumable.ApproximateLevel
+                                == ConsumableApproximateLevel.High
+                            || consumable.ApproximateLevel
+                                == ConsumableApproximateLevel.Half)),
+            ConsumableStockState.Unknown => consumables.Where(
+                consumable =>
+                    consumable.TrackingMode == ConsumableTrackingMode.ExactQuantity
+                        && (!consumable.CurrentQuantity.HasValue
+                            || consumable.CurrentQuantity < 0)
+                    || consumable.TrackingMode
+                        == ConsumableTrackingMode.ApproximateLevel
+                        && (!consumable.ApproximateLevel.HasValue
+                            || consumable.ApproximateLevel
+                                == ConsumableApproximateLevel.Unknown)),
+            _ => consumables
+        };
+    }
+
+    private static IQueryable<Consumable> ApplyNeedsRestockFilter(
+        IQueryable<Consumable> consumables)
+    {
+        return consumables.Where(
+            consumable =>
+                consumable.TrackingMode == ConsumableTrackingMode.ExactQuantity
+                    && (consumable.CurrentQuantity == 0
+                        || consumable.CurrentQuantity > 0
+                            && consumable.MinimumQuantity.HasValue
+                            && consumable.CurrentQuantity
+                            < consumable.MinimumQuantity)
+                || consumable.TrackingMode
+                    == ConsumableTrackingMode.ApproximateLevel
+                    && (consumable.ApproximateLevel
+                            == ConsumableApproximateLevel.Empty
+                        || consumable.ApproximateLevel
+                            == ConsumableApproximateLevel.Low));
+    }
+
+    private static IQueryable<Consumable> ApplyExpirationStateFilter(
+        IQueryable<Consumable> consumables,
+        ConsumableExpirationState? expirationState,
+        DateOnly today,
+        DateOnly expiringSoonWindowEnd)
+    {
+        return expirationState switch
+        {
+            ConsumableExpirationState.NoExpirationDate => consumables.Where(
+                consumable => !consumable.ExpirationDate.HasValue),
+            ConsumableExpirationState.Expired => consumables.Where(
+                consumable => consumable.ExpirationDate < today),
+            ConsumableExpirationState.ExpiringSoon => consumables.Where(
+                consumable => consumable.ExpirationDate >= today
+                    && consumable.ExpirationDate <= expiringSoonWindowEnd),
+            ConsumableExpirationState.Valid => consumables.Where(
+                consumable => consumable.ExpirationDate > expiringSoonWindowEnd),
+            _ => consumables
+        };
+    }
+
+    private static IOrderedQueryable<Consumable> OrderByStockState(
+        IQueryable<Consumable> consumables,
+        bool descending)
+    {
+        return descending
+            ? consumables.OrderByDescending(consumable =>
+                consumable.TrackingMode == ConsumableTrackingMode.ExactQuantity
+                    ? !consumable.CurrentQuantity.HasValue
+                        || consumable.CurrentQuantity < 0
+                        ? 2
+                        : consumable.CurrentQuantity == 0
+                            ? 0
+                            : consumable.MinimumQuantity.HasValue
+                                && consumable.CurrentQuantity
+                                < consumable.MinimumQuantity
+                                ? 1
+                                : 3
+                    : consumable.TrackingMode
+                        == ConsumableTrackingMode.ApproximateLevel
+                        ? !consumable.ApproximateLevel.HasValue
+                            || consumable.ApproximateLevel
+                            == ConsumableApproximateLevel.Unknown
+                            ? 2
+                            : consumable.ApproximateLevel
+                                == ConsumableApproximateLevel.Empty
+                                ? 0
+                                : consumable.ApproximateLevel
+                                    == ConsumableApproximateLevel.Low
+                                    ? 1
+                                    : 3
+                        : 4)
+            : consumables.OrderBy(consumable =>
+                consumable.TrackingMode == ConsumableTrackingMode.ExactQuantity
+                    ? !consumable.CurrentQuantity.HasValue
+                        || consumable.CurrentQuantity < 0
+                        ? 2
+                        : consumable.CurrentQuantity == 0
+                            ? 0
+                            : consumable.MinimumQuantity.HasValue
+                                && consumable.CurrentQuantity
+                                < consumable.MinimumQuantity
+                                ? 1
+                                : 3
+                    : consumable.TrackingMode
+                        == ConsumableTrackingMode.ApproximateLevel
+                        ? !consumable.ApproximateLevel.HasValue
+                            || consumable.ApproximateLevel
+                            == ConsumableApproximateLevel.Unknown
+                            ? 2
+                            : consumable.ApproximateLevel
+                                == ConsumableApproximateLevel.Empty
+                                ? 0
+                                : consumable.ApproximateLevel
+                                    == ConsumableApproximateLevel.Low
+                                    ? 1
+                                    : 3
+                        : 4);
     }
 
     private static Tool CreateTool(Tool source)

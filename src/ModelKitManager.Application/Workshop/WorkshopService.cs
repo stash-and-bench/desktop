@@ -4,6 +4,7 @@ using ModelKitManager.Application.Results;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
 using ModelKitManager.Domain.ValueObjects;
+using ModelKitManager.Domain.Workshop;
 
 namespace ModelKitManager.Application.Workshop;
 
@@ -17,6 +18,7 @@ public sealed class WorkshopService : IWorkshopService
     private const int MaxSerialNumberLength = 200;
     private const int MaxPerformedByLength = 200;
     private const int MaintenanceUpcomingWindowDays = 30;
+    private const int ExpiringSoonWindowDays = 30;
 
     private readonly IWorkshopStore _workshop;
     private readonly ILookupStore<Manufacturer> _manufacturers;
@@ -275,6 +277,66 @@ public sealed class WorkshopService : IWorkshopService
         return _workshop.ListConsumablesAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<ConsumableListItemDto>> ListConsumableItemsAsync(
+        ConsumableListQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var today = GetLocalToday();
+        var items = await _workshop.ListConsumableItemsAsync(
+            query ?? new ConsumableListQuery(),
+            today,
+            today.AddDays(ExpiringSoonWindowDays),
+            cancellationToken);
+
+        return items
+            .Select(item => item with
+            {
+                StockState = ConsumableStockStateCalculator.Calculate(
+                    new Consumable
+                    {
+                        TrackingMode = item.TrackingMode,
+                        CurrentQuantity = item.CurrentQuantity,
+                        MinimumQuantity = item.MinimumQuantity,
+                        ApproximateLevel = item.ApproximateLevel
+                    }),
+                ExpirationState = ConsumableExpirationStateCalculator.Calculate(
+                    item.ExpirationDate,
+                    today,
+                    ExpiringSoonWindowDays)
+            })
+            .ToArray();
+    }
+
+    public async Task<ConsumableDetailsDto?> GetConsumableDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var details = await _workshop.GetConsumableDetailsAsync(
+            id,
+            cancellationToken);
+        if (details is null)
+        {
+            return null;
+        }
+
+        var today = GetLocalToday();
+        return details with
+        {
+            StockState = ConsumableStockStateCalculator.Calculate(
+                new Consumable
+                {
+                    TrackingMode = details.TrackingMode,
+                    CurrentQuantity = details.CurrentQuantity,
+                    MinimumQuantity = details.MinimumQuantity,
+                    ApproximateLevel = details.ApproximateLevel
+                }),
+            ExpirationState = ConsumableExpirationStateCalculator.Calculate(
+                details.ExpirationDate,
+                today,
+                ExpiringSoonWindowDays)
+        };
+    }
+
     public Task<Consumable?> GetConsumableAsync(
         int id,
         CancellationToken cancellationToken = default)
@@ -339,6 +401,96 @@ public sealed class WorkshopService : IWorkshopService
         CancellationToken cancellationToken = default)
     {
         return _workshop.DeleteConsumableAsync(id, cancellationToken);
+    }
+
+    public async Task<WorkshopSaveResult<Consumable>> AdjustConsumableQuantityAsync(
+        int id,
+        decimal adjustment,
+        CancellationToken cancellationToken = default)
+    {
+        var consumable = await _workshop.GetConsumableAsync(id, cancellationToken);
+        if (consumable is null)
+        {
+            return WorkshopSaveResult<Consumable>.Missing();
+        }
+
+        if (consumable.TrackingMode != ConsumableTrackingMode.ExactQuantity)
+        {
+            return InvalidConsumableQuickAction(
+                nameof(Consumable.TrackingMode),
+                "Quantity actions require exact-quantity tracking.");
+        }
+
+        if (!consumable.CurrentQuantity.HasValue)
+        {
+            return InvalidConsumableQuickAction(
+                nameof(Consumable.CurrentQuantity),
+                "Current quantity is required for exact-quantity tracking.");
+        }
+
+        return await SetConsumableQuantityAsync(
+            id,
+            consumable.CurrentQuantity.Value + adjustment,
+            cancellationToken);
+    }
+
+    public async Task<WorkshopSaveResult<Consumable>> SetConsumableQuantityAsync(
+        int id,
+        decimal quantity,
+        CancellationToken cancellationToken = default)
+    {
+        var consumable = await _workshop.GetConsumableAsync(id, cancellationToken);
+        if (consumable is null)
+        {
+            return WorkshopSaveResult<Consumable>.Missing();
+        }
+
+        if (consumable.TrackingMode != ConsumableTrackingMode.ExactQuantity)
+        {
+            return InvalidConsumableQuickAction(
+                nameof(Consumable.TrackingMode),
+                "Quantity actions require exact-quantity tracking.");
+        }
+
+        if (quantity < 0)
+        {
+            return InvalidConsumableQuickAction(
+                nameof(Consumable.CurrentQuantity),
+                "Current quantity cannot be negative.");
+        }
+
+        consumable.CurrentQuantity = quantity;
+        return await UpdateConsumableAsync(id, consumable, cancellationToken);
+    }
+
+    public async Task<WorkshopSaveResult<Consumable>>
+        SetConsumableApproximateLevelAsync(
+            int id,
+            ConsumableApproximateLevel level,
+            CancellationToken cancellationToken = default)
+    {
+        var consumable = await _workshop.GetConsumableAsync(id, cancellationToken);
+        if (consumable is null)
+        {
+            return WorkshopSaveResult<Consumable>.Missing();
+        }
+
+        if (consumable.TrackingMode != ConsumableTrackingMode.ApproximateLevel)
+        {
+            return InvalidConsumableQuickAction(
+                nameof(Consumable.TrackingMode),
+                "Level actions require approximate-level tracking.");
+        }
+
+        if (!Enum.IsDefined(level))
+        {
+            return InvalidConsumableQuickAction(
+                nameof(Consumable.ApproximateLevel),
+                "Approximate level is not valid.");
+        }
+
+        consumable.ApproximateLevel = level;
+        return await UpdateConsumableAsync(id, consumable, cancellationToken);
     }
 
     public Task<IReadOnlyList<ToolConsumable>> ListToolConsumablesAsync(
@@ -658,6 +810,13 @@ public sealed class WorkshopService : IWorkshopService
             errors.Add(new ValidationError(
                 nameof(consumable.ApproximateLevel),
                 "Approximate level is not valid."));
+        }
+
+        if (consumable.PackageSize < 0)
+        {
+            errors.Add(new ValidationError(
+                nameof(consumable.PackageSize),
+                "Package size cannot be negative."));
         }
 
         if (consumable.ExpirationDate.HasValue
@@ -1037,6 +1196,17 @@ public sealed class WorkshopService : IWorkshopService
     private DateOnly GetLocalToday()
     {
         return DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
+    }
+
+    private static WorkshopSaveResult<Consumable> InvalidConsumableQuickAction(
+        string field,
+        string message)
+    {
+        return WorkshopSaveResult<Consumable>.Invalid(
+            ValidationResult.FromErrors(
+            [
+                new ValidationError(field, message)
+            ]));
     }
 
     private static ValidationResult ToValidationResult(

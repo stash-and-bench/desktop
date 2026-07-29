@@ -68,6 +68,20 @@ public interface IWorkshopStore
         int id,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ConsumableListItemDto>> ListConsumableItemsAsync(
+        ConsumableListQuery query,
+        DateOnly today,
+        DateOnly expiringSoonWindowEnd,
+        CancellationToken cancellationToken = default);
+
+    Task<ConsumableDetailsDto?> GetConsumableDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> ConsumableCategoryIsReferencedAsync(
+        int categoryId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Consumable>> ListConsumablesAsync(
         CancellationToken cancellationToken = default);
 

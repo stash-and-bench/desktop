@@ -17,6 +17,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly ToolCategoriesViewModel _toolCategories;
     private readonly MaintenanceEditViewModel _maintenanceEditor;
     private readonly MaintenanceDueViewModel _maintenanceDue;
+    private readonly ConsumablesListViewModel _consumables;
+    private readonly ConsumableEditViewModel _consumableEditor;
+    private readonly ConsumableCategoriesViewModel _consumableCategories;
     private bool _keepEditorStateOnNextSelection;
     private bool _isUpdatingSelection;
 
@@ -45,6 +48,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
         ToolCategoriesViewModel toolCategories,
         MaintenanceEditViewModel maintenanceEditor,
         MaintenanceDueViewModel maintenanceDue,
+        ConsumablesListViewModel consumables,
+        ConsumableEditViewModel consumableEditor,
+        ConsumableCategoriesViewModel consumableCategories,
         ImportViewModel import,
         ExportViewModel export,
         BackupViewModel backup,
@@ -59,6 +65,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _toolCategories = toolCategories;
         _maintenanceEditor = maintenanceEditor;
         _maintenanceDue = maintenanceDue;
+        _consumables = consumables;
+        _consumableEditor = consumableEditor;
+        _consumableCategories = consumableCategories;
         _dialogs = dialogs;
 
         _kits.NewKitRequested += OnNewKitRequested;
@@ -76,6 +85,13 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _maintenanceEditor.Saved += OnMaintenanceSaved;
         _maintenanceEditor.CancelRequested += OnMaintenanceEditCanceled;
         _maintenanceDue.OpenToolRequested += OnMaintenanceDueToolRequested;
+        _consumables.NewConsumableRequested += OnNewConsumableRequested;
+        _consumables.EditConsumableRequested += OnEditConsumableRequested;
+        _consumables.ManageCategoriesRequested +=
+            OnManageConsumableCategoriesRequested;
+        _consumableEditor.Saved += OnConsumableSaved;
+        _consumableEditor.CancelRequested += OnConsumableEditCanceled;
+        _consumableCategories.CloseRequested += OnConsumableCategoriesClosed;
         import.ImportCompleted += OnImportCompleted;
 
         PrimaryItems = new ObservableCollection<NavigationItemViewModel>
@@ -89,6 +105,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
         WorkshopItems = new ObservableCollection<NavigationItemViewModel>
         {
             new("Tools", FluentIconData.Tools, NavigationPageKey.Tools, tools),
+            new(
+                "Consumables",
+                FluentIconData.Consumables,
+                NavigationPageKey.Consumables,
+                consumables),
             new(
                 "Maintenance Due",
                 FluentIconData.Maintenance,
@@ -143,6 +164,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void NavigateToTools()
     {
         NavigateTo(NavigationPageKey.Tools);
+    }
+
+    [RelayCommand]
+    private void NavigateToConsumables()
+    {
+        NavigateTo(NavigationPageKey.Consumables);
     }
 
     [RelayCommand]
@@ -315,6 +342,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
                     () => _maintenanceDue.InitializeAsync(),
                     "Could not load maintenance due");
                 break;
+            case ConsumablesListViewModel:
+                RunNavigationTask(
+                    () => _consumables.InitializeAsync(),
+                    "Could not load consumables");
+                break;
             case BackupViewModel backup:
                 RunNavigationTask(backup.InitializeAsync, "Could not load backups");
                 break;
@@ -455,6 +487,89 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
+    private async void OnNewConsumableRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _consumableEditor.StartNewAsync();
+            ShowWorkshopSubPage(
+                _consumableEditor,
+                NavigationPageKey.Consumables);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not add consumable", ex);
+        }
+    }
+
+    private async void OnEditConsumableRequested(object? sender, int consumableId)
+    {
+        try
+        {
+            if (await _consumableEditor.LoadForEditAsync(consumableId))
+            {
+                ShowWorkshopSubPage(
+                    _consumableEditor,
+                    NavigationPageKey.Consumables);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not edit consumable", ex);
+        }
+    }
+
+    private async void OnManageConsumableCategoriesRequested(
+        object? sender,
+        EventArgs e)
+    {
+        try
+        {
+            await _consumableCategories.InitializeAsync();
+            ShowWorkshopSubPage(
+                _consumableCategories,
+                NavigationPageKey.Consumables);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync(
+                "Could not open consumable categories",
+                ex);
+        }
+    }
+
+    private async void OnConsumableSaved(object? sender, int consumableId)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Consumables);
+            await _consumables.ReloadAsync();
+            await _consumables.OpenConsumableDetailsAsync(consumableId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not reload consumables", ex);
+        }
+    }
+
+    private void OnConsumableEditCanceled(object? sender, EventArgs e)
+    {
+        NavigateTo(NavigationPageKey.Consumables);
+    }
+
+    private async void OnConsumableCategoriesClosed(object? sender, EventArgs e)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Consumables);
+            await _consumables.ReloadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not reload consumables", ex);
+        }
+    }
+
     private async void OnToolCategoriesClosed(object? sender, EventArgs e)
     {
         try
@@ -468,15 +583,19 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
-    private void ShowWorkshopSubPage(PageViewModelBase page)
+    private void ShowWorkshopSubPage(
+        PageViewModelBase page,
+        NavigationPageKey ownerPageKey = NavigationPageKey.Tools)
     {
+        var owner = WorkshopItems.First(
+            item => item.PageKey == ownerPageKey);
         _isUpdatingSelection = true;
         try
         {
             SelectedPrimaryItem = null;
             SelectedToolItem = null;
-            SelectedWorkshopItem = WorkshopItems[0];
-            SelectedItem = WorkshopItems[0];
+            SelectedWorkshopItem = owner;
+            SelectedItem = owner;
         }
         finally
         {

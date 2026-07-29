@@ -1,0 +1,800 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Application.Currencies;
+using ModelKitManager.Application.Lookups;
+using ModelKitManager.Application.ModelKits;
+using ModelKitManager.Application.Workshop;
+using ModelKitManager.Desktop.Services;
+using ModelKitManager.Domain.Entities;
+using ModelKitManager.Domain.Enums;
+
+namespace ModelKitManager.Desktop.ViewModels;
+
+public sealed partial class ConsumablesListViewModel : PageViewModelBase
+{
+    private readonly IWorkshopService _workshop;
+    private readonly IKitLookupService _kitLookups;
+    private readonly IWorkshopLookupService _workshopLookups;
+    private readonly IUserDialogService _dialogs;
+    private readonly IExternalLinkService _externalLinks;
+    private readonly CurrencyOptions _currencyOptions;
+    private readonly ILocalCurrencySettingsService _localCurrencySettings;
+    private CancellationTokenSource? _refreshDebounce;
+    private bool _isInitialized;
+    private bool _suppressRefresh;
+    private bool _suppressSelectedDetailsLoad;
+    private int _detailsLoadVersion;
+
+    [ObservableProperty]
+    private bool isBusy;
+
+    [ObservableProperty]
+    private string? searchText;
+
+    [ObservableProperty]
+    private WorkshopLookupValueDto? selectedCategoryFilter;
+
+    [ObservableProperty]
+    private LookupItemDto? selectedManufacturerFilter;
+
+    [ObservableProperty]
+    private ConsumableTrackingModeOption? selectedTrackingModeFilter;
+
+    [ObservableProperty]
+    private ConsumableStockStateOption? selectedStockStateFilter;
+
+    [ObservableProperty]
+    private bool needsRestockOnly;
+
+    [ObservableProperty]
+    private WorkshopLookupValueDto? selectedStorageLocationFilter;
+
+    [ObservableProperty]
+    private ConsumableExpirationStateOption? selectedExpirationStateFilter;
+
+    [ObservableProperty]
+    private ConsumableSortOption? selectedSortOption;
+
+    [ObservableProperty]
+    private bool sortDescending;
+
+    [ObservableProperty]
+    private ConsumableListItemViewModel? selectedConsumable;
+
+    [ObservableProperty]
+    private ConsumableDetailsSummaryViewModel? selectedConsumableDetails;
+
+    [ObservableProperty]
+    private string? setQuantityText;
+
+    [ObservableProperty]
+    private ConsumableApproximateLevelOption? selectedQuickApproximateLevel;
+
+    [ObservableProperty]
+    private string statusText = "Ready";
+
+    public ConsumablesListViewModel(
+        IWorkshopService workshop,
+        IKitLookupService kitLookups,
+        IWorkshopLookupService workshopLookups,
+        IUserDialogService dialogs,
+        IExternalLinkService externalLinks,
+        CurrencyOptions currencyOptions,
+        ILocalCurrencySettingsService localCurrencySettings)
+        : base("Consumables", "Workshop stock inventory")
+    {
+        _workshop = workshop;
+        _kitLookups = kitLookups;
+        _workshopLookups = workshopLookups;
+        _dialogs = dialogs;
+        _externalLinks = externalLinks;
+        _currencyOptions = currencyOptions;
+        _localCurrencySettings = localCurrencySettings;
+        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
+        _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
+
+        foreach (var mode in Enum.GetValues<ConsumableTrackingMode>())
+        {
+            TrackingModes.Add(
+                new ConsumableTrackingModeOption(mode.ToDisplayName(), mode));
+        }
+
+        foreach (var state in Enum.GetValues<ConsumableStockState>())
+        {
+            StockStates.Add(
+                new ConsumableStockStateOption(state.ToDisplayName(), state));
+        }
+
+        foreach (var state in Enum.GetValues<ConsumableExpirationState>())
+        {
+            ExpirationStates.Add(
+                new ConsumableExpirationStateOption(state.ToDisplayName(), state));
+        }
+
+        foreach (var level in Enum.GetValues<ConsumableApproximateLevel>())
+        {
+            ApproximateLevels.Add(
+                new ConsumableApproximateLevelOption(level.ToDisplayName(), level));
+        }
+
+        SortOptions.Add(new ConsumableSortOption("Name", ConsumableSortField.Name));
+        SortOptions.Add(
+            new ConsumableSortOption("Category", ConsumableSortField.Category));
+        SortOptions.Add(
+            new ConsumableSortOption(
+                "Manufacturer",
+                ConsumableSortField.Manufacturer));
+        SortOptions.Add(
+            new ConsumableSortOption(
+                "Stock status",
+                ConsumableSortField.StockStatus));
+        SortOptions.Add(
+            new ConsumableSortOption(
+                "Expiration date",
+                ConsumableSortField.ExpirationDate));
+        SortOptions.Add(
+            new ConsumableSortOption(
+                "Purchase date",
+                ConsumableSortField.PurchaseDate));
+        SelectedSortOption = SortOptions[0];
+    }
+
+    public event EventHandler? NewConsumableRequested;
+
+    public event EventHandler<int>? EditConsumableRequested;
+
+    public event EventHandler? ManageCategoriesRequested;
+
+    public ObservableCollection<ConsumableListItemViewModel> Consumables { get; } =
+        new();
+
+    public ObservableCollection<WorkshopLookupValueDto> Categories { get; } = new();
+
+    public ObservableCollection<LookupItemDto> Manufacturers { get; } = new();
+
+    public ObservableCollection<ConsumableTrackingModeOption> TrackingModes { get; } =
+        new();
+
+    public ObservableCollection<ConsumableStockStateOption> StockStates { get; } =
+        new();
+
+    public ObservableCollection<WorkshopLookupValueDto> StorageLocations { get; } =
+        new();
+
+    public ObservableCollection<ConsumableExpirationStateOption> ExpirationStates
+    {
+        get;
+    } = new();
+
+    public ObservableCollection<ConsumableSortOption> SortOptions { get; } = new();
+
+    public ObservableCollection<ConsumableApproximateLevelOption> ApproximateLevels
+    {
+        get;
+    } = new();
+
+    public string SummaryText => Consumables.Count == 1
+        ? "1 consumable shown"
+        : $"{Consumables.Count} consumables shown";
+
+    public string FilterSummaryText => HasActiveFilters
+        ? "Filtered inventory"
+        : "All consumables";
+
+    public bool HasConsumables => Consumables.Count > 0;
+
+    public bool HasNoConsumables => Consumables.Count == 0 && !IsBusy;
+
+    public bool HasSelectedConsumableDetails => SelectedConsumableDetails is not null;
+
+    public bool HasNoSelectedConsumableDetails => SelectedConsumableDetails is null;
+
+    public bool IsExactQuantity =>
+        SelectedConsumableDetails?.IsExactQuantity == true;
+
+    public bool IsApproximateLevel =>
+        SelectedConsumableDetails?.IsApproximateLevel == true;
+
+    public bool IsNotTracked =>
+        SelectedConsumableDetails?.IsNotTracked == true;
+
+    private bool HasActiveFilters =>
+        !string.IsNullOrWhiteSpace(SearchText)
+        || SelectedCategoryFilter is not null
+        || SelectedManufacturerFilter is not null
+        || SelectedTrackingModeFilter is not null
+        || SelectedStockStateFilter is not null
+        || NeedsRestockOnly
+        || SelectedStorageLocationFilter is not null
+        || SelectedExpirationStateFilter is not null;
+
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        if (_isInitialized)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Loading consumables";
+        try
+        {
+            await LoadLookupsAsync(cancellationToken);
+            _isInitialized = true;
+            await RefreshCoreAsync(cancellationToken);
+        }
+        finally
+        {
+            IsBusy = false;
+            NotifyStateChanged();
+        }
+    }
+
+    public async Task ReloadAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_isInitialized)
+        {
+            await InitializeAsync(cancellationToken);
+            return;
+        }
+
+        await LoadLookupsAsync(cancellationToken);
+        await RefreshCoreAsync(cancellationToken);
+    }
+
+    public async Task OpenConsumableDetailsAsync(
+        int consumableId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_isInitialized)
+        {
+            await InitializeAsync(cancellationToken);
+        }
+
+        _suppressSelectedDetailsLoad = true;
+        try
+        {
+            SelectedConsumable = Consumables.FirstOrDefault(
+                consumable => consumable.Id == consumableId);
+        }
+        finally
+        {
+            _suppressSelectedDetailsLoad = false;
+        }
+
+        await LoadDetailsCoreAsync(consumableId, cancellationToken);
+    }
+
+    [RelayCommand]
+    private Task RefreshAsync(CancellationToken cancellationToken) =>
+        ReloadAsync(cancellationToken);
+
+    [RelayCommand]
+    private void NewConsumable() =>
+        NewConsumableRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void ManageCategories() =>
+        ManageCategoriesRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void Edit(ConsumableListItemViewModel? consumable)
+    {
+        if (consumable is not null)
+        {
+            EditConsumableRequested?.Invoke(this, consumable.Id);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ViewDetailsAsync(
+        ConsumableListItemViewModel? consumable,
+        CancellationToken cancellationToken)
+    {
+        if (consumable is null)
+        {
+            return;
+        }
+
+        _suppressSelectedDetailsLoad = true;
+        try
+        {
+            SelectedConsumable = consumable;
+        }
+        finally
+        {
+            _suppressSelectedDetailsLoad = false;
+        }
+
+        await LoadDetailsCoreAsync(consumable.Id, cancellationToken);
+    }
+
+    [RelayCommand]
+    private async Task DeleteAsync(
+        ConsumableListItemViewModel? consumable,
+        CancellationToken cancellationToken)
+    {
+        if (consumable is null)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Delete consumable",
+            $"Delete \"{consumable.Name}\"? This cannot be undone.",
+            "Delete");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = $"Deleting {consumable.Name}";
+        try
+        {
+            if (!await _workshop.DeleteConsumableAsync(
+                    consumable.Id,
+                    cancellationToken))
+            {
+                await _dialogs.ShowErrorAsync(
+                    "Could not delete consumable",
+                    "The selected consumable no longer exists.");
+                return;
+            }
+
+            SelectedConsumableDetails = null;
+            await RefreshCoreAsync(cancellationToken);
+            StatusText = "Consumable deleted";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Could not delete consumable";
+            await _dialogs.ShowErrorAsync(
+                "Could not delete consumable",
+                ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        _suppressRefresh = true;
+        SearchText = null;
+        SelectedCategoryFilter = null;
+        SelectedManufacturerFilter = null;
+        SelectedTrackingModeFilter = null;
+        SelectedStockStateFilter = null;
+        NeedsRestockOnly = false;
+        SelectedStorageLocationFilter = null;
+        SelectedExpirationStateFilter = null;
+        SortDescending = false;
+        SelectedSortOption = SortOptions.FirstOrDefault();
+        _suppressRefresh = false;
+        RequestRefresh();
+    }
+
+    [RelayCommand]
+    private void ShowLowStock()
+    {
+        _suppressRefresh = true;
+        SelectedStockStateFilter = null;
+        NeedsRestockOnly = true;
+        _suppressRefresh = false;
+        RequestRefresh();
+    }
+
+    [RelayCommand]
+    private Task IncreaseQuantityAsync(CancellationToken cancellationToken) =>
+        RunQuickActionAsync(
+            () => _workshop.AdjustConsumableQuantityAsync(
+                SelectedConsumableDetails!.Id,
+                1,
+                cancellationToken),
+            "Quantity increased",
+            cancellationToken);
+
+    [RelayCommand]
+    private Task DecreaseQuantityAsync(CancellationToken cancellationToken) =>
+        RunQuickActionAsync(
+            () => _workshop.AdjustConsumableQuantityAsync(
+                SelectedConsumableDetails!.Id,
+                -1,
+                cancellationToken),
+            "Quantity decreased",
+            cancellationToken);
+
+    [RelayCommand]
+    private Task UseOneAsync(CancellationToken cancellationToken) =>
+        RunQuickActionAsync(
+            () => _workshop.AdjustConsumableQuantityAsync(
+                SelectedConsumableDetails!.Id,
+                -1,
+                cancellationToken),
+            "One unit used",
+            cancellationToken);
+
+    [RelayCommand]
+    private async Task SetQuantityAsync(CancellationToken cancellationToken)
+    {
+        if (!decimal.TryParse(
+                SetQuantityText,
+                NumberStyles.Number,
+                CultureInfo.CurrentCulture,
+                out var quantity)
+            && !decimal.TryParse(
+                SetQuantityText,
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out quantity))
+        {
+            await _dialogs.ShowErrorAsync(
+                "Could not set quantity",
+                "Quantity must be a valid non-negative number.");
+            return;
+        }
+
+        await RunQuickActionAsync(
+            () => _workshop.SetConsumableQuantityAsync(
+                SelectedConsumableDetails!.Id,
+                quantity,
+                cancellationToken),
+            "Quantity updated",
+            cancellationToken);
+    }
+
+    [RelayCommand]
+    private Task SetApproximateLevelAsync(CancellationToken cancellationToken)
+    {
+        if (SelectedQuickApproximateLevel is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunQuickActionAsync(
+            () => _workshop.SetConsumableApproximateLevelAsync(
+                SelectedConsumableDetails!.Id,
+                SelectedQuickApproximateLevel.ApproximateLevel,
+                cancellationToken),
+            "Stock level updated",
+            cancellationToken);
+    }
+
+    [RelayCommand]
+    private async Task OpenProductUrlAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedConsumableDetails?.ProductUrl))
+        {
+            return;
+        }
+
+        if (!await _externalLinks.OpenAsync(SelectedConsumableDetails.ProductUrl))
+        {
+            await _dialogs.ShowErrorAsync(
+                "Could not open link",
+                "The product URL is missing or is not a valid HTTP/HTTPS URL.");
+        }
+    }
+
+    private async Task RunQuickActionAsync(
+        Func<Task<WorkshopSaveResult<Consumable>>> action,
+        string successMessage,
+        CancellationToken cancellationToken)
+    {
+        if (SelectedConsumableDetails is null)
+        {
+            return;
+        }
+
+        var consumableId = SelectedConsumableDetails.Id;
+        IsBusy = true;
+        StatusText = "Updating stock";
+        try
+        {
+            var result = await action();
+            if (!result.IsSuccess)
+            {
+                var message = result.IsMissing
+                    ? "The selected consumable no longer exists."
+                    : string.Join(
+                        " ",
+                        result.Validation.Errors.Select(error => error.Message));
+                await _dialogs.ShowErrorAsync("Could not update stock", message);
+                StatusText = "Could not update stock";
+                return;
+            }
+
+            await RefreshCoreAsync(cancellationToken);
+            await OpenConsumableDetailsAsync(consumableId, cancellationToken);
+            StatusText = successMessage;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Could not update stock";
+            await _dialogs.ShowErrorAsync("Could not update stock", ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task LoadDetailsCoreAsync(
+        int consumableId,
+        CancellationToken cancellationToken)
+    {
+        var loadVersion = ++_detailsLoadVersion;
+        IsBusy = true;
+        StatusText = "Loading consumable";
+        try
+        {
+            var details = await _workshop.GetConsumableDetailsAsync(
+                consumableId,
+                cancellationToken);
+            if (loadVersion != _detailsLoadVersion)
+            {
+                return;
+            }
+
+            if (details is null)
+            {
+                SelectedConsumableDetails = null;
+                await _dialogs.ShowErrorAsync(
+                    "Consumable not found",
+                    "The selected consumable no longer exists.");
+                return;
+            }
+
+            SelectedConsumableDetails =
+                new ConsumableDetailsSummaryViewModel(details, _currencyOptions);
+            SetQuantityText = details.CurrentQuantity?.ToString(
+                "0.##",
+                CultureInfo.CurrentCulture);
+            SelectedQuickApproximateLevel = ApproximateLevels.FirstOrDefault(
+                level => level.ApproximateLevel == details.ApproximateLevel);
+            StatusText = "Ready";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (loadVersion == _detailsLoadVersion)
+            {
+                StatusText = "Could not load consumable";
+                await _dialogs.ShowErrorAsync(
+                    "Could not load consumable",
+                    ex.Message);
+            }
+        }
+        finally
+        {
+            if (loadVersion == _detailsLoadVersion)
+            {
+                IsBusy = false;
+            }
+        }
+    }
+
+    private async Task LoadLookupsAsync(CancellationToken cancellationToken)
+    {
+        var categoryId = SelectedCategoryFilter?.Id;
+        var manufacturerId = SelectedManufacturerFilter?.Id;
+        var storageLocationId = SelectedStorageLocationFilter?.Id;
+        _suppressRefresh = true;
+        try
+        {
+            await ReplaceAsync(
+                Categories,
+                _workshopLookups.ListAsync(
+                    WorkshopLookupType.ConsumableCategory,
+                    activeOnly: true,
+                    cancellationToken));
+            await ReplaceAsync(
+                Manufacturers,
+                _kitLookups.ListManufacturersAsync(
+                    cancellationToken: cancellationToken));
+            await ReplaceAsync(
+                StorageLocations,
+                _workshopLookups.ListAsync(
+                    WorkshopLookupType.StorageLocation,
+                    activeOnly: true,
+                    cancellationToken));
+
+            SelectedCategoryFilter = FindById(Categories, categoryId);
+            SelectedManufacturerFilter = FindById(Manufacturers, manufacturerId);
+            SelectedStorageLocationFilter =
+                FindById(StorageLocations, storageLocationId);
+        }
+        finally
+        {
+            _suppressRefresh = false;
+        }
+    }
+
+    private async Task RefreshCoreAsync(CancellationToken cancellationToken)
+    {
+        IsBusy = true;
+        StatusText = "Loading consumables";
+        var selectedId = SelectedConsumable?.Id;
+        try
+        {
+            var consumables = await _workshop.ListConsumableItemsAsync(
+                new ConsumableListQuery
+                {
+                    SearchText = SearchText,
+                    CategoryId = SelectedCategoryFilter?.Id,
+                    ManufacturerId = SelectedManufacturerFilter?.Id,
+                    TrackingMode = SelectedTrackingModeFilter?.TrackingMode,
+                    StockState = SelectedStockStateFilter?.StockState,
+                    NeedsRestockOnly = NeedsRestockOnly,
+                    StorageLocationId = SelectedStorageLocationFilter?.Id,
+                    ExpirationState =
+                        SelectedExpirationStateFilter?.ExpirationState,
+                    SortBy = SelectedSortOption?.Field ?? ConsumableSortField.Name,
+                    SortDirection = SortDescending
+                        ? SortDirection.Descending
+                        : SortDirection.Ascending
+                },
+                cancellationToken);
+
+            Consumables.Clear();
+            foreach (var consumable in consumables)
+            {
+                Consumables.Add(new ConsumableListItemViewModel(consumable));
+            }
+
+            SelectedConsumable = selectedId.HasValue
+                ? Consumables.FirstOrDefault(
+                    consumable => consumable.Id == selectedId.Value)
+                : null;
+            StatusText = "Ready";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Could not load consumables";
+            await _dialogs.ShowErrorAsync(
+                "Could not load consumables",
+                ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+            NotifyStateChanged();
+        }
+    }
+
+    private void RequestRefresh()
+    {
+        if (!_isInitialized || _suppressRefresh)
+        {
+            NotifyStateChanged();
+            return;
+        }
+
+        _refreshDebounce?.Cancel();
+        _refreshDebounce = new CancellationTokenSource();
+        _ = RefreshAfterDelayAsync(_refreshDebounce.Token);
+    }
+
+    private async Task RefreshAfterDelayAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(250, cancellationToken);
+            await RefreshCoreAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void NotifyStateChanged()
+    {
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(FilterSummaryText));
+        OnPropertyChanged(nameof(HasConsumables));
+        OnPropertyChanged(nameof(HasNoConsumables));
+        OnPropertyChanged(nameof(HasSelectedConsumableDetails));
+        OnPropertyChanged(nameof(HasNoSelectedConsumableDetails));
+        OnPropertyChanged(nameof(IsExactQuantity));
+        OnPropertyChanged(nameof(IsApproximateLevel));
+        OnPropertyChanged(nameof(IsNotTracked));
+    }
+
+    partial void OnSearchTextChanged(string? value) => RequestRefresh();
+
+    partial void OnSelectedCategoryFilterChanged(WorkshopLookupValueDto? value) =>
+        RequestRefresh();
+
+    partial void OnSelectedManufacturerFilterChanged(LookupItemDto? value) =>
+        RequestRefresh();
+
+    partial void OnSelectedTrackingModeFilterChanged(
+        ConsumableTrackingModeOption? value) => RequestRefresh();
+
+    partial void OnSelectedStockStateFilterChanged(
+        ConsumableStockStateOption? value)
+    {
+        if (value is not null)
+        {
+            NeedsRestockOnly = false;
+        }
+
+        RequestRefresh();
+    }
+
+    partial void OnNeedsRestockOnlyChanged(bool value) => RequestRefresh();
+
+    partial void OnSelectedStorageLocationFilterChanged(
+        WorkshopLookupValueDto? value) => RequestRefresh();
+
+    partial void OnSelectedExpirationStateFilterChanged(
+        ConsumableExpirationStateOption? value) => RequestRefresh();
+
+    partial void OnSelectedSortOptionChanged(ConsumableSortOption? value) =>
+        RequestRefresh();
+
+    partial void OnSortDescendingChanged(bool value) => RequestRefresh();
+
+    partial void OnSelectedConsumableChanged(ConsumableListItemViewModel? value)
+    {
+        if (_suppressSelectedDetailsLoad)
+        {
+            return;
+        }
+
+        if (value is null)
+        {
+            _detailsLoadVersion++;
+            SelectedConsumableDetails = null;
+            IsBusy = false;
+            StatusText = "Ready";
+            return;
+        }
+
+        _ = LoadDetailsCoreAsync(value.Id, CancellationToken.None);
+    }
+
+    partial void OnSelectedConsumableDetailsChanged(
+        ConsumableDetailsSummaryViewModel? value) => NotifyStateChanged();
+
+    partial void OnIsBusyChanged(bool value) => NotifyStateChanged();
+
+    private void OnLocalCurrencyChanged(
+        object? sender,
+        LocalCurrencyChangedEventArgs e)
+    {
+        SelectedConsumableDetails?.NotifyLocalCurrencyChanged();
+    }
+
+    private static async Task ReplaceAsync<T>(
+        ObservableCollection<T> target,
+        Task<IReadOnlyList<T>> sourceTask)
+    {
+        var source = await sourceTask;
+        target.Clear();
+        foreach (var item in source)
+        {
+            target.Add(item);
+        }
+    }
+
+    private static T? FindById<T>(IEnumerable<T> values, int? id)
+        where T : class
+    {
+        if (!id.HasValue)
+        {
+            return null;
+        }
+
+        return values.FirstOrDefault(value => value switch
+        {
+            LookupItemDto lookup => lookup.Id == id.Value,
+            WorkshopLookupValueDto lookup => lookup.Id == id.Value,
+            _ => false
+        });
+    }
+}

@@ -1,0 +1,1123 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Application.Currencies;
+using ModelKitManager.Application.Lookups;
+using ModelKitManager.Application.Results;
+using ModelKitManager.Application.Workshop;
+using ModelKitManager.Desktop.Services;
+using ModelKitManager.Domain.Entities;
+using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
+
+namespace ModelKitManager.Desktop.ViewModels;
+
+public sealed partial class ConsumableEditViewModel : PageViewModelBase
+{
+    private const int MaxNameLength = 200;
+    private const int MaxProductCodeLength = 100;
+    private const int MaxDescriptionLength = 2000;
+    private const int MaxUrlLength = 2048;
+    private const int MaxNotesLength = 4000;
+
+    private readonly IWorkshopService _workshop;
+    private readonly IKitLookupService _kitLookups;
+    private readonly IWorkshopLookupService _workshopLookups;
+    private readonly IUserDialogService _dialogs;
+    private readonly ICurrencyConversionService _currencyConversionService;
+    private readonly CurrencyOptions _currencyOptions;
+    private readonly ILocalCurrencySettingsService _localCurrencySettings;
+    private bool _lookupsLoaded;
+    private bool _isFormattingAmountText;
+    private string _currentLocalCurrencyCode;
+
+    [ObservableProperty]
+    private int? consumableId;
+
+    [ObservableProperty]
+    private string name = string.Empty;
+
+    [ObservableProperty]
+    private LookupItemDto? selectedManufacturer;
+
+    [ObservableProperty]
+    private string? productCode;
+
+    [ObservableProperty]
+    private WorkshopLookupValueDto? selectedCategory;
+
+    [ObservableProperty]
+    private string? description;
+
+    [ObservableProperty]
+    private ConsumableTrackingModeOption? selectedTrackingMode;
+
+    [ObservableProperty]
+    private string? currentQuantityText;
+
+    [ObservableProperty]
+    private ConsumableQuantityUnitOption? selectedQuantityUnit;
+
+    [ObservableProperty]
+    private ConsumableApproximateLevelOption? selectedApproximateLevel;
+
+    [ObservableProperty]
+    private string? minimumQuantityText;
+
+    [ObservableProperty]
+    private string? targetQuantityText;
+
+    [ObservableProperty]
+    private string? packageSizeText;
+
+    [ObservableProperty]
+    private WorkshopLookupValueDto? selectedStorageLocation;
+
+    [ObservableProperty]
+    private LookupItemDto? selectedSeller;
+
+    [ObservableProperty]
+    private string? originalCostAmountText;
+
+    [ObservableProperty]
+    private CurrencyOption? selectedOriginalCostCurrency;
+
+    [ObservableProperty]
+    private string? costUsdText;
+
+    [ObservableProperty]
+    private string? costEurText;
+
+    [ObservableProperty]
+    private string? costLocalText;
+
+    [ObservableProperty]
+    private DateTimeOffset? exchangeRateUpdatedAt;
+
+    [ObservableProperty]
+    private string? productUrl;
+
+    [ObservableProperty]
+    private DateTimeOffset? purchaseDate;
+
+    [ObservableProperty]
+    private DateTimeOffset? openedDate;
+
+    [ObservableProperty]
+    private DateTimeOffset? expirationDate;
+
+    [ObservableProperty]
+    private string? notes;
+
+    [ObservableProperty]
+    private bool isBusy;
+
+    [ObservableProperty]
+    private string statusText = "Ready";
+
+    [ObservableProperty]
+    private string? nameValidationMessage;
+
+    [ObservableProperty]
+    private string? categoryValidationMessage;
+
+    [ObservableProperty]
+    private string? trackingValidationMessage;
+
+    [ObservableProperty]
+    private string? currentQuantityValidationMessage;
+
+    [ObservableProperty]
+    private string? quantityUnitValidationMessage;
+
+    [ObservableProperty]
+    private string? approximateLevelValidationMessage;
+
+    [ObservableProperty]
+    private string? minimumQuantityValidationMessage;
+
+    [ObservableProperty]
+    private string? targetQuantityValidationMessage;
+
+    [ObservableProperty]
+    private string? packageSizeValidationMessage;
+
+    [ObservableProperty]
+    private string? originalCostValidationMessage;
+
+    [ObservableProperty]
+    private string? convertedCostValidationMessage;
+
+    [ObservableProperty]
+    private string? productUrlValidationMessage;
+
+    [ObservableProperty]
+    private string? lifecycleValidationMessage;
+
+    [ObservableProperty]
+    private string? formValidationMessage;
+
+    public ConsumableEditViewModel(
+        IWorkshopService workshop,
+        IKitLookupService kitLookups,
+        IWorkshopLookupService workshopLookups,
+        IUserDialogService dialogs,
+        ICurrencyConversionService currencyConversionService,
+        CurrencyOptions currencyOptions,
+        ILocalCurrencySettingsService localCurrencySettings)
+        : base("Add Consumable", "Workshop stock inventory")
+    {
+        _workshop = workshop;
+        _kitLookups = kitLookups;
+        _workshopLookups = workshopLookups;
+        _dialogs = dialogs;
+        _currencyConversionService = currencyConversionService;
+        _currencyOptions = currencyOptions;
+        _localCurrencySettings = localCurrencySettings;
+        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
+        _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;
+        _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
+
+        foreach (var mode in Enum.GetValues<ConsumableTrackingMode>())
+        {
+            TrackingModes.Add(
+                new ConsumableTrackingModeOption(mode.ToDisplayName(), mode));
+        }
+
+        foreach (var unit in Enum.GetValues<ConsumableQuantityUnit>())
+        {
+            QuantityUnits.Add(
+                new ConsumableQuantityUnitOption(unit.ToDisplayName(), unit));
+        }
+
+        foreach (var level in Enum.GetValues<ConsumableApproximateLevel>())
+        {
+            ApproximateLevels.Add(
+                new ConsumableApproximateLevelOption(level.ToDisplayName(), level));
+        }
+
+        RefreshCurrencyOptions();
+    }
+
+    public event EventHandler<int>? Saved;
+
+    public event EventHandler? CancelRequested;
+
+    public ObservableCollection<LookupItemDto> Manufacturers { get; } = new();
+
+    public ObservableCollection<WorkshopLookupValueDto> Categories { get; } = new();
+
+    public ObservableCollection<ConsumableTrackingModeOption> TrackingModes { get; } =
+        new();
+
+    public ObservableCollection<ConsumableQuantityUnitOption> QuantityUnits { get; } =
+        new();
+
+    public ObservableCollection<ConsumableApproximateLevelOption> ApproximateLevels
+    {
+        get;
+    } = new();
+
+    public ObservableCollection<WorkshopLookupValueDto> StorageLocations { get; } =
+        new();
+
+    public ObservableCollection<LookupItemDto> Sellers { get; } = new();
+
+    public ObservableCollection<CurrencyOption> Currencies { get; } = new();
+
+    public bool IsEditMode => ConsumableId.HasValue;
+
+    public string SaveButtonText =>
+        IsEditMode ? "Save changes" : "Add consumable";
+
+    public string LocalCurrencyCostLabel => $"Cost {_currentLocalCurrencyCode}";
+
+    public bool IsExactQuantity =>
+        SelectedTrackingMode?.TrackingMode
+        == ConsumableTrackingMode.ExactQuantity;
+
+    public bool IsApproximateLevel =>
+        SelectedTrackingMode?.TrackingMode
+        == ConsumableTrackingMode.ApproximateLevel;
+
+    public bool IsNotTracked =>
+        SelectedTrackingMode?.TrackingMode
+        == ConsumableTrackingMode.NotTracked;
+
+    public bool ShowsPackageSize => IsExactQuantity || IsApproximateLevel;
+
+    public string TrackingHelpText => SelectedTrackingMode?.TrackingMode switch
+    {
+        ConsumableTrackingMode.ExactQuantity =>
+            "Exact stock uses current and minimum quantities to calculate status.",
+        ConsumableTrackingMode.ApproximateLevel =>
+            "Approximate stock uses the selected level. Exact values are preserved but inactive.",
+        _ =>
+            "Stock status and low-stock calculations are unavailable. Existing stock values are preserved."
+    };
+
+    public async Task StartNewAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
+        ResetFields();
+        StatusText = "Ready";
+    }
+
+    public async Task<bool> LoadForEditAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        IsBusy = true;
+        StatusText = "Loading consumable";
+        try
+        {
+            await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
+            var consumable = await _workshop.GetConsumableAsync(id, cancellationToken);
+            if (consumable is null)
+            {
+                await _dialogs.ShowErrorAsync(
+                    "Consumable not found",
+                    "The selected consumable no longer exists.");
+                return false;
+            }
+
+            ApplyConsumable(consumable);
+            StatusText = "Ready";
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Could not load consumable";
+            await _dialogs.ShowErrorAsync("Could not load consumable", ex.Message);
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (!TryCreateConsumable(out var consumable))
+        {
+            StatusText = "Fix validation errors";
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = IsEditMode ? "Saving consumable" : "Adding consumable";
+        try
+        {
+            var result = IsEditMode
+                ? await _workshop.UpdateConsumableAsync(
+                    ConsumableId!.Value,
+                    consumable,
+                    cancellationToken)
+                : await _workshop.CreateConsumableAsync(
+                    consumable,
+                    cancellationToken);
+
+            if (result.IsMissing)
+            {
+                FormValidationMessage = "The consumable no longer exists.";
+                return;
+            }
+
+            if (!result.IsSuccess || result.Value is null)
+            {
+                ApplyValidationErrors(result.Validation.Errors);
+                FormValidationMessage ??= string.Join(
+                    " ",
+                    result.Validation.Errors.Select(error => error.Message));
+                StatusText = "Fix validation errors";
+                return;
+            }
+
+            StatusText = "Consumable saved";
+            Saved?.Invoke(this, result.Value.Id);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            FormValidationMessage = ex.Message;
+            StatusText = "Could not save consumable";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ResetAsync(CancellationToken cancellationToken)
+    {
+        if (ConsumableId.HasValue)
+        {
+            await LoadForEditAsync(ConsumableId.Value, cancellationToken);
+        }
+        else
+        {
+            ResetFields();
+        }
+    }
+
+    [RelayCommand]
+    private void Cancel() => CancelRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void ClearManufacturer() => SelectedManufacturer = null;
+
+    [RelayCommand]
+    private void ClearStorageLocation() => SelectedStorageLocation = null;
+
+    [RelayCommand]
+    private void ClearSeller() => SelectedSeller = null;
+
+    [RelayCommand]
+    private void ClearOriginalCostCurrency() =>
+        SelectedOriginalCostCurrency = null;
+
+    [RelayCommand]
+    private async Task RecalculateCurrenciesAsync(
+        CancellationToken cancellationToken)
+    {
+        OriginalCostValidationMessage = null;
+        ConvertedCostValidationMessage = null;
+        if (!TryReadNonNegativeAmount(
+                OriginalCostAmountText,
+                "Original cost amount",
+                out var amount,
+                out var message)
+            || !amount.HasValue)
+        {
+            OriginalCostValidationMessage =
+                message
+                ?? "Original cost amount is required before recalculating currencies.";
+            return;
+        }
+
+        if (SelectedOriginalCostCurrency is null)
+        {
+            OriginalCostValidationMessage =
+                "Original cost currency is required before recalculating currencies.";
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Recalculating currencies";
+        try
+        {
+            var result = await _currencyConversionService.ConvertAsync(
+                amount.Value,
+                SelectedOriginalCostCurrency.Currency.Value,
+                cancellationToken);
+            if (!result.Success)
+            {
+                ConvertedCostValidationMessage =
+                    result.ErrorMessage ?? "Currency conversion failed.";
+                return;
+            }
+
+            OriginalCostAmountText = FormatAmount(amount);
+            CostUsdText = FormatAmount(result.CostUsd);
+            CostEurText = FormatAmount(result.CostEur);
+            CostLocalText = FormatAmount(result.CostLocal);
+            _currentLocalCurrencyCode = result.LocalCurrencyCode;
+            ExchangeRateUpdatedAt = result.ExchangeRateUpdatedAt;
+            OnPropertyChanged(nameof(LocalCurrencyCostLabel));
+            StatusText = "Currencies recalculated";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ConvertedCostValidationMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool TryCreateConsumable(out Consumable consumable)
+    {
+        ClearValidation();
+        var isValid = true;
+        var trimmedName = Name.Trim();
+        ValidateRequiredText(
+            trimmedName,
+            MaxNameLength,
+            "Consumable name",
+            message => NameValidationMessage = message,
+            ref isValid);
+        ValidateOptionalText(
+            ProductCode,
+            MaxProductCodeLength,
+            "Product code",
+            message => FormValidationMessage = message,
+            ref isValid);
+        ValidateOptionalText(
+            Description,
+            MaxDescriptionLength,
+            "Description",
+            message => FormValidationMessage = message,
+            ref isValid);
+        ValidateOptionalText(
+            Notes,
+            MaxNotesLength,
+            "Notes",
+            message => FormValidationMessage = message,
+            ref isValid);
+
+        if (SelectedCategory is null)
+        {
+            CategoryValidationMessage = "Category is required.";
+            isValid = false;
+        }
+
+        if (SelectedTrackingMode is null)
+        {
+            TrackingValidationMessage = "Tracking mode is required.";
+            isValid = false;
+        }
+
+        var currentValid = TryReadAmount(
+            CurrentQuantityText,
+            out var currentQuantity);
+        var minimumValid = TryReadAmount(
+            MinimumQuantityText,
+            out var minimumQuantity);
+        var targetValid = TryReadAmount(
+            TargetQuantityText,
+            out var targetQuantity);
+        if (!currentValid)
+        {
+            CurrentQuantityValidationMessage = "Current quantity must be a number.";
+            isValid = false;
+        }
+
+        if (!minimumValid)
+        {
+            MinimumQuantityValidationMessage = "Minimum quantity must be a number.";
+            isValid = false;
+        }
+
+        if (!targetValid)
+        {
+            TargetQuantityValidationMessage = "Target quantity must be a number.";
+            isValid = false;
+        }
+
+        if (IsExactQuantity)
+        {
+            if (!currentQuantity.HasValue)
+            {
+                CurrentQuantityValidationMessage = "Current quantity is required.";
+                isValid = false;
+            }
+            else if (currentQuantity < 0)
+            {
+                CurrentQuantityValidationMessage =
+                    "Current quantity cannot be negative.";
+                isValid = false;
+            }
+
+            if (SelectedQuantityUnit is null)
+            {
+                QuantityUnitValidationMessage = "Quantity unit is required.";
+                isValid = false;
+            }
+
+            if (minimumQuantity < 0)
+            {
+                MinimumQuantityValidationMessage =
+                    "Minimum quantity cannot be negative.";
+                isValid = false;
+            }
+
+            if (targetQuantity < 0)
+            {
+                TargetQuantityValidationMessage =
+                    "Target quantity cannot be negative.";
+                isValid = false;
+            }
+
+            if (minimumQuantity.HasValue
+                && targetQuantity.HasValue
+                && targetQuantity < minimumQuantity)
+            {
+                TargetQuantityValidationMessage =
+                    "Target quantity cannot be less than minimum quantity.";
+                isValid = false;
+            }
+        }
+        else if (IsApproximateLevel && SelectedApproximateLevel is null)
+        {
+            ApproximateLevelValidationMessage =
+                "Approximate level is required.";
+            isValid = false;
+        }
+
+        if (!TryReadNonNegativeAmount(
+                PackageSizeText,
+                "Package size",
+                out var packageSize,
+                out var packageMessage))
+        {
+            PackageSizeValidationMessage = packageMessage;
+            isValid = false;
+        }
+
+        var validOriginal = TryReadNonNegativeAmount(
+            OriginalCostAmountText,
+            "Original cost amount",
+            out var originalCost,
+            out var originalMessage);
+        if (!validOriginal)
+        {
+            OriginalCostValidationMessage = originalMessage;
+            isValid = false;
+        }
+        else if (originalCost.HasValue && SelectedOriginalCostCurrency is null)
+        {
+            OriginalCostValidationMessage =
+                "Original cost currency is required when an amount is entered.";
+            isValid = false;
+        }
+
+        var validUsd = TryReadNonNegativeAmount(
+            CostUsdText,
+            "Cost USD",
+            out var costUsd,
+            out var usdMessage);
+        var validEur = TryReadNonNegativeAmount(
+            CostEurText,
+            "Cost EUR",
+            out var costEur,
+            out var eurMessage);
+        var validLocal = TryReadNonNegativeAmount(
+            CostLocalText,
+            LocalCurrencyCostLabel,
+            out var costLocal,
+            out var localMessage);
+        if (!validUsd || !validEur || !validLocal)
+        {
+            ConvertedCostValidationMessage =
+                usdMessage ?? eurMessage ?? localMessage;
+            isValid = false;
+        }
+
+        var trimmedUrl = ToNullIfWhiteSpace(ProductUrl);
+        if (trimmedUrl?.Length > MaxUrlLength
+            || trimmedUrl is not null
+                && (!Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var uri)
+                    || uri.Scheme is not ("http" or "https")))
+        {
+            ProductUrlValidationMessage =
+                "Product URL must be a valid HTTP or HTTPS URL.";
+            isValid = false;
+        }
+
+        var purchaseDate = ToDateOnly(PurchaseDate);
+        var openedDate = ToDateOnly(OpenedDate);
+        var expirationDate = ToDateOnly(ExpirationDate);
+        if (expirationDate.HasValue
+            && (purchaseDate.HasValue && expirationDate < purchaseDate
+                || openedDate.HasValue && expirationDate < openedDate))
+        {
+            LifecycleValidationMessage =
+                "Expiration date cannot be earlier than purchase or opened date.";
+            isValid = false;
+        }
+
+        consumable = new Consumable
+        {
+            Name = trimmedName,
+            ManufacturerId = SelectedManufacturer?.Id,
+            ProductCode = ToNullIfWhiteSpace(ProductCode),
+            ConsumableCategoryId = SelectedCategory?.Id ?? 0,
+            Description = ToNullIfWhiteSpace(Description),
+            TrackingMode = SelectedTrackingMode?.TrackingMode
+                ?? ConsumableTrackingMode.NotTracked,
+            CurrentQuantity = currentQuantity,
+            QuantityUnit = SelectedQuantityUnit?.QuantityUnit,
+            ApproximateLevel = SelectedApproximateLevel?.ApproximateLevel,
+            MinimumQuantity = minimumQuantity,
+            TargetQuantity = targetQuantity,
+            PackageSize = packageSize,
+            StorageLocationId = SelectedStorageLocation?.Id,
+            SellerId = SelectedSeller?.Id,
+            OriginalCostAmount = originalCost,
+            OriginalCostCurrency = SelectedOriginalCostCurrency?.Currency,
+            CostUsd = costUsd,
+            CostEur = costEur,
+            CostLocal = costLocal,
+            LocalCurrencyCode =
+                GetValidLocalCurrencyCode(_currentLocalCurrencyCode),
+            ExchangeRateUpdatedAt = ExchangeRateUpdatedAt,
+            ProductUrl = trimmedUrl,
+            PurchaseDate = purchaseDate,
+            OpenedDate = openedDate,
+            ExpirationDate = expirationDate,
+            Notes = ToNullIfWhiteSpace(Notes)
+        };
+
+        return isValid;
+    }
+
+    private async Task EnsureLookupsLoadedAsync(
+        CancellationToken cancellationToken,
+        bool forceReload)
+    {
+        if (_lookupsLoaded && !forceReload)
+        {
+            return;
+        }
+
+        await ReplaceAsync(
+            Manufacturers,
+            _kitLookups.ListManufacturersAsync(
+                cancellationToken: cancellationToken));
+        await ReplaceAsync(
+            Categories,
+            _workshopLookups.ListAsync(
+                WorkshopLookupType.ConsumableCategory,
+                activeOnly: true,
+                cancellationToken));
+        await ReplaceAsync(
+            StorageLocations,
+            _workshopLookups.ListAsync(
+                WorkshopLookupType.StorageLocation,
+                activeOnly: true,
+                cancellationToken));
+        await ReplaceAsync(
+            Sellers,
+            _kitLookups.ListSellersAsync(cancellationToken: cancellationToken));
+        _lookupsLoaded = true;
+    }
+
+    private void ApplyConsumable(Consumable consumable)
+    {
+        ConsumableId = consumable.Id;
+        Name = consumable.Name;
+        SelectedManufacturer = FindOrAdd(
+            Manufacturers,
+            consumable.ManufacturerId,
+            consumable.Manufacturer?.Name);
+        ProductCode = consumable.ProductCode;
+        SelectedCategory = FindOrAdd(
+            Categories,
+            consumable.ConsumableCategoryId,
+            consumable.ConsumableCategory?.Name);
+        Description = consumable.Description;
+        SelectedTrackingMode = TrackingModes.FirstOrDefault(
+            mode => mode.TrackingMode == consumable.TrackingMode);
+        CurrentQuantityText = FormatQuantity(consumable.CurrentQuantity);
+        SelectedQuantityUnit = QuantityUnits.FirstOrDefault(
+            unit => unit.QuantityUnit == consumable.QuantityUnit);
+        SelectedApproximateLevel = ApproximateLevels.FirstOrDefault(
+            level => level.ApproximateLevel == consumable.ApproximateLevel);
+        MinimumQuantityText = FormatQuantity(consumable.MinimumQuantity);
+        TargetQuantityText = FormatQuantity(consumable.TargetQuantity);
+        PackageSizeText = FormatQuantity(consumable.PackageSize);
+        SelectedStorageLocation = FindOrAdd(
+            StorageLocations,
+            consumable.StorageLocationId,
+            consumable.StorageLocation?.Name);
+        SelectedSeller = FindOrAdd(
+            Sellers,
+            consumable.SellerId,
+            consumable.Seller?.Name);
+        OriginalCostAmountText = FormatAmount(consumable.OriginalCostAmount);
+        SelectedOriginalCostCurrency = consumable.OriginalCostCurrency.HasValue
+            ? FindOrAddCurrency(consumable.OriginalCostCurrency.Value)
+            : null;
+        CostUsdText = FormatAmount(consumable.CostUsd);
+        CostEurText = FormatAmount(consumable.CostEur);
+        CostLocalText = FormatAmount(consumable.CostLocal);
+        _currentLocalCurrencyCode =
+            GetValidLocalCurrencyCode(consumable.LocalCurrencyCode);
+        ExchangeRateUpdatedAt = consumable.ExchangeRateUpdatedAt;
+        ProductUrl = consumable.ProductUrl;
+        PurchaseDate = ToDateTimeOffset(consumable.PurchaseDate);
+        OpenedDate = ToDateTimeOffset(consumable.OpenedDate);
+        ExpirationDate = ToDateTimeOffset(consumable.ExpirationDate);
+        Notes = consumable.Notes;
+        ClearValidation();
+        NotifyModeChanged();
+    }
+
+    private void ResetFields()
+    {
+        ConsumableId = null;
+        Name = string.Empty;
+        SelectedManufacturer = null;
+        ProductCode = null;
+        SelectedCategory = null;
+        Description = null;
+        SelectedTrackingMode = TrackingModes.First(
+            mode => mode.TrackingMode == ConsumableTrackingMode.NotTracked);
+        CurrentQuantityText = "0";
+        SelectedQuantityUnit = QuantityUnits.FirstOrDefault(
+            unit => unit.QuantityUnit == ConsumableQuantityUnit.Pieces);
+        SelectedApproximateLevel = ApproximateLevels.FirstOrDefault(
+            level => level.ApproximateLevel == ConsumableApproximateLevel.Unknown);
+        MinimumQuantityText = null;
+        TargetQuantityText = null;
+        PackageSizeText = null;
+        SelectedStorageLocation = null;
+        SelectedSeller = null;
+        OriginalCostAmountText = null;
+        SelectedOriginalCostCurrency =
+            FindCurrency(_currencyOptions.DefaultOriginalCurrency);
+        CostUsdText = null;
+        CostEurText = null;
+        CostLocalText = null;
+        _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;
+        ExchangeRateUpdatedAt = null;
+        ProductUrl = null;
+        PurchaseDate = null;
+        OpenedDate = null;
+        ExpirationDate = null;
+        Notes = null;
+        ClearValidation();
+        NotifyModeChanged();
+    }
+
+    private void ApplyValidationErrors(IEnumerable<ValidationError> errors)
+    {
+        foreach (var error in errors)
+        {
+            switch (error.Field)
+            {
+                case nameof(Consumable.Name):
+                    NameValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.ConsumableCategoryId):
+                    CategoryValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.TrackingMode):
+                    TrackingValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.CurrentQuantity):
+                    CurrentQuantityValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.QuantityUnit):
+                    QuantityUnitValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.ApproximateLevel):
+                    ApproximateLevelValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.MinimumQuantity):
+                    MinimumQuantityValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.TargetQuantity):
+                    TargetQuantityValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.PackageSize):
+                    PackageSizeValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.OriginalCostAmount):
+                case nameof(Consumable.OriginalCostCurrency):
+                    OriginalCostValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.CostUsd):
+                case nameof(Consumable.CostEur):
+                case nameof(Consumable.CostLocal):
+                case nameof(Consumable.LocalCurrencyCode):
+                    ConvertedCostValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.ProductUrl):
+                    ProductUrlValidationMessage = error.Message;
+                    break;
+                case nameof(Consumable.ExpirationDate):
+                    LifecycleValidationMessage = error.Message;
+                    break;
+                default:
+                    FormValidationMessage = error.Message;
+                    break;
+            }
+        }
+    }
+
+    private void ClearValidation()
+    {
+        NameValidationMessage = null;
+        CategoryValidationMessage = null;
+        TrackingValidationMessage = null;
+        CurrentQuantityValidationMessage = null;
+        QuantityUnitValidationMessage = null;
+        ApproximateLevelValidationMessage = null;
+        MinimumQuantityValidationMessage = null;
+        TargetQuantityValidationMessage = null;
+        PackageSizeValidationMessage = null;
+        OriginalCostValidationMessage = null;
+        ConvertedCostValidationMessage = null;
+        ProductUrlValidationMessage = null;
+        LifecycleValidationMessage = null;
+        FormValidationMessage = null;
+    }
+
+    private void NotifyModeChanged()
+    {
+        Title = IsEditMode ? "Edit Consumable" : "Add Consumable";
+        Subtitle = IsEditMode
+            ? "Update workshop stock"
+            : "Create a workshop stock item";
+        OnPropertyChanged(nameof(IsEditMode));
+        OnPropertyChanged(nameof(SaveButtonText));
+        OnPropertyChanged(nameof(IsExactQuantity));
+        OnPropertyChanged(nameof(IsApproximateLevel));
+        OnPropertyChanged(nameof(IsNotTracked));
+        OnPropertyChanged(nameof(ShowsPackageSize));
+        OnPropertyChanged(nameof(TrackingHelpText));
+        OnPropertyChanged(nameof(LocalCurrencyCostLabel));
+    }
+
+    partial void OnConsumableIdChanged(int? value) => NotifyModeChanged();
+
+    partial void OnSelectedTrackingModeChanged(
+        ConsumableTrackingModeOption? value) => NotifyModeChanged();
+
+    partial void OnOriginalCostAmountTextChanged(string? value) =>
+        FormatAmountText(value, formatted => OriginalCostAmountText = formatted);
+
+    partial void OnCostUsdTextChanged(string? value) =>
+        FormatAmountText(value, formatted => CostUsdText = formatted);
+
+    partial void OnCostEurTextChanged(string? value) =>
+        FormatAmountText(value, formatted => CostEurText = formatted);
+
+    partial void OnCostLocalTextChanged(string? value) =>
+        FormatAmountText(value, formatted => CostLocalText = formatted);
+
+    private void OnLocalCurrencyChanged(
+        object? sender,
+        LocalCurrencyChangedEventArgs e)
+    {
+        _currentLocalCurrencyCode = e.CurrentCurrencyCode;
+        RefreshCurrencyOptions();
+        OnPropertyChanged(nameof(LocalCurrencyCostLabel));
+    }
+
+    private void RefreshCurrencyOptions()
+    {
+        foreach (var code in
+            CurrencyOptionsValidator.GetSupportedCurrencyCodes(_currencyOptions))
+        {
+            if (FindCurrency(code) is null)
+            {
+                Currencies.Add(new CurrencyOption(code, CurrencyCode.Parse(code)));
+            }
+        }
+    }
+
+    private CurrencyOption? FindCurrency(string? code) =>
+        CurrencyCode.TryCreate(code, out var currency)
+            ? Currencies.FirstOrDefault(option => option.Currency == currency)
+            : null;
+
+    private CurrencyOption FindOrAddCurrency(CurrencyCode currency)
+    {
+        var existing = Currencies.FirstOrDefault(
+            option => option.Currency == currency);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var option = new CurrencyOption($"{currency.Value} (saved)", currency);
+        Currencies.Add(option);
+        return option;
+    }
+
+    private string GetValidLocalCurrencyCode(string? code) =>
+        CurrencyCode.TryCreate(code, out var currency)
+            ? currency.Value
+            : _currencyOptions.LocalCurrency;
+
+    private static bool TryReadAmount(string? text, out decimal? amount)
+    {
+        amount = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        if (!decimal.TryParse(
+                text.Trim(),
+                NumberStyles.Number,
+                CultureInfo.CurrentCulture,
+                out var parsed)
+            && !decimal.TryParse(
+                text.Trim(),
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out parsed))
+        {
+            return false;
+        }
+
+        amount = parsed;
+        return true;
+    }
+
+    private static bool TryReadNonNegativeAmount(
+        string? text,
+        string label,
+        out decimal? amount,
+        out string? message)
+    {
+        message = null;
+        if (!TryReadAmount(text, out amount))
+        {
+            message = $"{label} must be a valid number.";
+            return false;
+        }
+
+        if (amount < 0)
+        {
+            message = $"{label} cannot be negative.";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void ValidateRequiredText(
+        string value,
+        int maxLength,
+        string label,
+        Action<string> setMessage,
+        ref bool isValid)
+    {
+        if (value.Length == 0)
+        {
+            setMessage($"{label} is required.");
+            isValid = false;
+        }
+        else if (value.Length > maxLength)
+        {
+            setMessage($"{label} must be {maxLength} characters or fewer.");
+            isValid = false;
+        }
+    }
+
+    private static void ValidateOptionalText(
+        string? value,
+        int maxLength,
+        string label,
+        Action<string> setMessage,
+        ref bool isValid)
+    {
+        if (value?.Trim().Length > maxLength)
+        {
+            setMessage($"{label} must be {maxLength} characters or fewer.");
+            isValid = false;
+        }
+    }
+
+    private static async Task ReplaceAsync<T>(
+        ObservableCollection<T> target,
+        Task<IReadOnlyList<T>> sourceTask)
+    {
+        var source = await sourceTask;
+        target.Clear();
+        foreach (var item in source)
+        {
+            target.Add(item);
+        }
+    }
+
+    private static LookupItemDto? FindOrAdd(
+        ObservableCollection<LookupItemDto> values,
+        int? id,
+        string? name)
+    {
+        var existing = id.HasValue
+            ? values.FirstOrDefault(value => value.Id == id.Value)
+            : null;
+        if (existing is not null || !id.HasValue || string.IsNullOrWhiteSpace(name))
+        {
+            return existing;
+        }
+
+        var value = new LookupItemDto(id.Value, name, false);
+        values.Add(value);
+        return value;
+    }
+
+    private static WorkshopLookupValueDto? FindOrAdd(
+        ObservableCollection<WorkshopLookupValueDto> values,
+        int? id,
+        string? name)
+    {
+        var existing = id.HasValue
+            ? values.FirstOrDefault(value => value.Id == id.Value)
+            : null;
+        if (existing is not null || !id.HasValue || string.IsNullOrWhiteSpace(name))
+        {
+            return existing;
+        }
+
+        var value = new WorkshopLookupValueDto(
+            id.Value,
+            name,
+            null,
+            0,
+            false,
+            default,
+            default);
+        values.Add(value);
+        return value;
+    }
+
+    private static string? FormatQuantity(decimal? quantity) =>
+        quantity?.ToString("0.##", CultureInfo.CurrentCulture);
+
+    private static string? FormatAmount(decimal? amount) =>
+        amount?.ToString("0.00", CultureInfo.CurrentCulture);
+
+    private void FormatAmountText(string? text, Action<string?> update)
+    {
+        if (_isFormattingAmountText
+            || !TryReadNonNegativeAmount(
+                text,
+                "Amount",
+                out var amount,
+                out _)
+            || !amount.HasValue)
+        {
+            return;
+        }
+
+        var formatted = FormatAmount(amount);
+        if (string.Equals(text, formatted, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _isFormattingAmountText = true;
+        try
+        {
+            update(formatted);
+        }
+        finally
+        {
+            _isFormattingAmountText = false;
+        }
+    }
+
+    private static DateTimeOffset? ToDateTimeOffset(DateOnly? date) =>
+        date.HasValue
+            ? new DateTimeOffset(
+                date.Value.ToDateTime(TimeOnly.MinValue),
+                TimeSpan.Zero)
+            : null;
+
+    private static DateOnly? ToDateOnly(DateTimeOffset? date) =>
+        date.HasValue ? DateOnly.FromDateTime(date.Value.DateTime) : null;
+
+    private static string? ToNullIfWhiteSpace(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

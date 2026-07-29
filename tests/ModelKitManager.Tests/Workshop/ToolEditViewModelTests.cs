@@ -116,6 +116,16 @@ public sealed class ToolEditViewModelTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
 
+        public Task<IReadOnlyList<ConsumableListItemDto>> ListConsumableItemsAsync(
+            ConsumableListQuery? query = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ConsumableListItemDto>>([]);
+
+        public Task<ConsumableDetailsDto?> GetConsumableDetailsAsync(
+            int id,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<ConsumableDetailsDto?>(null);
+
         public Task<IReadOnlyList<Consumable>> ListConsumablesAsync(
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Consumable>>([]);
@@ -140,6 +150,25 @@ public sealed class ToolEditViewModelTests
             int id,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
+
+        public Task<WorkshopSaveResult<Consumable>> AdjustConsumableQuantityAsync(
+            int id,
+            decimal adjustment,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(WorkshopSaveResult<Consumable>.Missing());
+
+        public Task<WorkshopSaveResult<Consumable>> SetConsumableQuantityAsync(
+            int id,
+            decimal quantity,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(WorkshopSaveResult<Consumable>.Missing());
+
+        public Task<WorkshopSaveResult<Consumable>>
+            SetConsumableApproximateLevelAsync(
+                int id,
+                ConsumableApproximateLevel level,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult(WorkshopSaveResult<Consumable>.Missing());
 
         public Task<IReadOnlyList<ToolConsumable>> ListToolConsumablesAsync(
             int toolId,

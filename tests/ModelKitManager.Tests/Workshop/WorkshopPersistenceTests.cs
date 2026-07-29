@@ -36,6 +36,38 @@ public sealed class WorkshopPersistenceTests
     }
 
     [Fact]
+    public void DatabaseInitializer_SeedsConsumableCategoriesWithoutOverwritingValues()
+    {
+        using var connection = CreateOpenConnection();
+        var factory = CreateFactory(connection);
+        var initializer = new ModelKitManagerDatabaseInitializer(
+            factory,
+            new FixedTimeProvider(FixedTimestamp));
+
+        initializer.Initialize();
+        using (var dbContext = factory.CreateDbContext())
+        {
+            var blades = dbContext.ConsumableCategories.Single(
+                category => category.Name == "Blades");
+            blades.Description = "User description";
+            blades.SortOrder = 99;
+            blades.IsActive = false;
+            dbContext.SaveChanges();
+        }
+
+        initializer.Initialize();
+        using var verification = factory.CreateDbContext();
+        var saved = verification.ConsumableCategories.Single(
+            category => category.Name == "Blades");
+        Assert.Equal("User description", saved.Description);
+        Assert.Equal(99, saved.SortOrder);
+        Assert.False(saved.IsActive);
+        Assert.Contains(
+            verification.ConsumableCategories,
+            category => category.Name == "Replacement Parts");
+    }
+
+    [Fact]
     public async Task EfWorkshopStore_CreatesEditsAndDeletesTool()
     {
         await using var connection = CreateOpenConnection();
@@ -135,6 +167,179 @@ public sealed class WorkshopPersistenceTests
         Assert.True(await store.DeleteMaintenanceRecordAsync(created.Id));
         Assert.Empty(await store.ListMaintenanceHistoryAsync(toolId));
         Assert.Null(await store.GetMaintenanceRecordDetailsAsync(created.Id));
+    }
+
+    [Fact]
+    public async Task EfWorkshopStore_CreatesEditsAndDeletesConsumable()
+    {
+        await using var connection = CreateOpenConnection();
+        int categoryId;
+        await using (var dbContext = CreateContext(connection))
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+            var category = new ConsumableCategory { Name = "Blades" };
+            dbContext.ConsumableCategories.Add(category);
+            await dbContext.SaveChangesAsync();
+            categoryId = category.Id;
+        }
+
+        var store = new EfWorkshopStore(CreateFactory(connection));
+        var created = await store.AddConsumableAsync(
+            new Consumable
+            {
+                Name = "Hobby blades",
+                ConsumableCategoryId = categoryId,
+                TrackingMode = ConsumableTrackingMode.ExactQuantity,
+                CurrentQuantity = 10,
+                QuantityUnit = ConsumableQuantityUnit.Pieces,
+                MinimumQuantity = 3,
+                TargetQuantity = 20
+            });
+
+        Assert.True(created.Id > 0);
+        created.Name = "Precision hobby blades";
+        created.CurrentQuantity = 8;
+        created.TargetQuantity = 16;
+        Assert.True(await store.UpdateConsumableAsync(created));
+
+        var updated = await store.GetConsumableDetailsAsync(created.Id);
+        Assert.NotNull(updated);
+        Assert.Equal("Precision hobby blades", updated.Name);
+        Assert.Equal(8, updated.CurrentQuantity);
+        Assert.Equal(16, updated.TargetQuantity);
+
+        Assert.True(await store.DeleteConsumableAsync(created.Id));
+        Assert.Null(await store.GetConsumableDetailsAsync(created.Id));
+    }
+
+    [Fact]
+    public async Task ConsumableList_AppliesSearchStockExpirationAndLookupFilters()
+    {
+        await using var connection = CreateOpenConnection();
+        var seeded = await SeedConsumableQueriesAsync(connection);
+        var service = CreateWorkshopService(
+            new EfWorkshopStore(CreateFactory(connection)),
+            new FixedTimeProvider(FixedTimestamp));
+
+        foreach (var searchText in new[]
+        {
+            "precision",
+            "tamiya",
+            "bl-1",
+            "replacement",
+            "sharp"
+        })
+        {
+            var result = await service.ListConsumableItemsAsync(
+                new ConsumableListQuery { SearchText = searchText });
+            Assert.Equal(seeded.ExactLowId, Assert.Single(result).Id);
+        }
+
+        var lowStock = await service.ListConsumableItemsAsync(
+            new ConsumableListQuery
+            {
+                StockState = ConsumableStockState.LowStock
+            });
+        Assert.Equal(
+            [seeded.ApproximateLowId, seeded.ExactLowId],
+            lowStock.Select(item => item.Id));
+        Assert.All(
+            lowStock,
+            item => Assert.Equal(
+                ConsumableStockState.LowStock,
+                item.StockState));
+        var exactLow = lowStock.Single(item => item.Id == seeded.ExactLowId);
+        Assert.Equal(5, exactLow.TargetQuantity);
+        Assert.Equal("Hobby shop", exactLow.Seller);
+        Assert.Equal("https://example.test/blades", exactLow.ProductUrl);
+
+        var needsRestock = await service.ListConsumableItemsAsync(
+            new ConsumableListQuery { NeedsRestockOnly = true });
+        Assert.Equal(
+            [
+                seeded.ApproximateLowId,
+                seeded.OutOfStockId,
+                seeded.ExactLowId
+            ],
+            needsRestock.Select(item => item.Id));
+
+        var combined = await service.ListConsumableItemsAsync(
+            new ConsumableListQuery
+            {
+                CategoryId = seeded.PrimaryCategoryId,
+                ManufacturerId = seeded.ManufacturerId,
+                TrackingMode = ConsumableTrackingMode.ExactQuantity,
+                StorageLocationId = seeded.StorageLocationId
+            });
+        Assert.Equal(seeded.ExactLowId, Assert.Single(combined).Id);
+
+        var expiringSoon = await service.ListConsumableItemsAsync(
+            new ConsumableListQuery
+            {
+                ExpirationState = ConsumableExpirationState.ExpiringSoon,
+                SortBy = ConsumableSortField.ExpirationDate
+            });
+        Assert.Equal(
+            [seeded.ExactAtMinimumId, seeded.ApproximateLowId],
+            expiringSoon.Select(item => item.Id));
+        Assert.All(
+            expiringSoon,
+            item => Assert.Equal(
+                ConsumableExpirationState.ExpiringSoon,
+                item.ExpirationState));
+
+        var noExpiration = await service.ListConsumableItemsAsync(
+            new ConsumableListQuery
+            {
+                ExpirationState =
+                    ConsumableExpirationState.NoExpirationDate
+            });
+        Assert.Equal(seeded.NotTrackedId, Assert.Single(noExpiration).Id);
+
+        var outOfStock = await service.ListConsumableItemsAsync(
+            new ConsumableListQuery
+            {
+                StockState = ConsumableStockState.OutOfStock
+            });
+        Assert.Equal(seeded.OutOfStockId, Assert.Single(outOfStock).Id);
+    }
+
+    [Theory]
+    [InlineData(ConsumableSortField.Name)]
+    [InlineData(ConsumableSortField.Category)]
+    [InlineData(ConsumableSortField.Manufacturer)]
+    [InlineData(ConsumableSortField.StockStatus)]
+    [InlineData(ConsumableSortField.ExpirationDate)]
+    [InlineData(ConsumableSortField.PurchaseDate)]
+    public async Task ConsumableList_SortsByEverySupportedField(
+        ConsumableSortField sortField)
+    {
+        await using var connection = CreateOpenConnection();
+        await SeedConsumableQueriesAsync(connection);
+        var store = new EfWorkshopStore(CreateFactory(connection));
+
+        var ascending = await store.ListConsumableItemsAsync(
+            new ConsumableListQuery
+            {
+                SortBy = sortField,
+                SortDirection = SortDirection.Ascending
+            },
+            new DateOnly(2026, 7, 29),
+            new DateOnly(2026, 8, 28));
+        var descending = await store.ListConsumableItemsAsync(
+            new ConsumableListQuery
+            {
+                SortBy = sortField,
+                SortDirection = SortDirection.Descending
+            },
+            new DateOnly(2026, 7, 29),
+            new DateOnly(2026, 8, 28));
+
+        Assert.Equal(5, ascending.Count);
+        Assert.Equal(5, descending.Count);
+        Assert.Equal(
+            ascending.Select(item => item.Id).Order(),
+            descending.Select(item => item.Id).Order());
     }
 
     [Fact]
@@ -838,6 +1043,111 @@ public sealed class WorkshopPersistenceTests
         };
     }
 
+    private static async Task<ConsumableQuerySeedResult>
+        SeedConsumableQueriesAsync(SqliteConnection connection)
+    {
+        await using var dbContext = CreateContext(connection);
+        await dbContext.Database.EnsureCreatedAsync();
+
+        var blades = new ConsumableCategory { Name = "Blades", SortOrder = 1 };
+        var supplies = new ConsumableCategory
+        {
+            Name = "Painting Supplies",
+            SortOrder = 2
+        };
+        var tamiya = new Manufacturer { Name = "Tamiya" };
+        var vallejo = new Manufacturer { Name = "Vallejo" };
+        var drawer = new StorageLocation { Name = "Drawer" };
+        var shelf = new StorageLocation { Name = "Shelf" };
+        var seller = new Seller { Name = "Hobby shop" };
+        dbContext.AddRange(
+            blades,
+            supplies,
+            tamiya,
+            vallejo,
+            drawer,
+            shelf,
+            seller);
+        await dbContext.SaveChangesAsync();
+
+        var exactLow = new Consumable
+        {
+            Name = "Precision blades",
+            ConsumableCategoryId = blades.Id,
+            ManufacturerId = tamiya.Id,
+            ProductCode = "BL-1",
+            Description = "Replacement scalpel blades",
+            Notes = "Keep sharp",
+            TrackingMode = ConsumableTrackingMode.ExactQuantity,
+            CurrentQuantity = 1,
+            QuantityUnit = ConsumableQuantityUnit.Packs,
+            MinimumQuantity = 2,
+            TargetQuantity = 5,
+            StorageLocationId = drawer.Id,
+            SellerId = seller.Id,
+            ProductUrl = "https://example.test/blades",
+            PurchaseDate = new DateOnly(2026, 1, 1),
+            ExpirationDate = new DateOnly(2026, 8, 29)
+        };
+        var exactAtMinimum = new Consumable
+        {
+            Name = "Exact at minimum",
+            ConsumableCategoryId = supplies.Id,
+            ManufacturerId = vallejo.Id,
+            TrackingMode = ConsumableTrackingMode.ExactQuantity,
+            CurrentQuantity = 2,
+            QuantityUnit = ConsumableQuantityUnit.Bottles,
+            MinimumQuantity = 2,
+            TargetQuantity = 4,
+            StorageLocationId = shelf.Id,
+            PurchaseDate = new DateOnly(2026, 2, 1),
+            ExpirationDate = new DateOnly(2026, 7, 29)
+        };
+        var approximateLow = new Consumable
+        {
+            Name = "Approximate low supplies",
+            ConsumableCategoryId = supplies.Id,
+            TrackingMode = ConsumableTrackingMode.ApproximateLevel,
+            ApproximateLevel = ConsumableApproximateLevel.Low,
+            PackageSize = 100,
+            PurchaseDate = new DateOnly(2026, 3, 1),
+            ExpirationDate = new DateOnly(2026, 8, 28)
+        };
+        var outOfStock = new Consumable
+        {
+            Name = "Empty applicators",
+            ConsumableCategoryId = supplies.Id,
+            TrackingMode = ConsumableTrackingMode.ApproximateLevel,
+            ApproximateLevel = ConsumableApproximateLevel.Empty,
+            PurchaseDate = new DateOnly(2026, 4, 1),
+            ExpirationDate = new DateOnly(2026, 7, 28)
+        };
+        var notTracked = new Consumable
+        {
+            Name = "Untracked gloves",
+            ConsumableCategoryId = supplies.Id,
+            TrackingMode = ConsumableTrackingMode.NotTracked,
+            PurchaseDate = new DateOnly(2026, 5, 1)
+        };
+        dbContext.Consumables.AddRange(
+            exactLow,
+            exactAtMinimum,
+            approximateLow,
+            outOfStock,
+            notTracked);
+        await dbContext.SaveChangesAsync();
+
+        return new ConsumableQuerySeedResult(
+            exactLow.Id,
+            exactAtMinimum.Id,
+            approximateLow.Id,
+            outOfStock.Id,
+            notTracked.Id,
+            blades.Id,
+            tamiya.Id,
+            drawer.Id);
+    }
+
     private static WorkshopService CreateWorkshopService(
         IWorkshopStore workshopStore,
         TimeProvider timeProvider)
@@ -944,4 +1254,14 @@ public sealed class WorkshopPersistenceTests
         int DueTodayToolId,
         int WindowBoundaryToolId,
         int SecondaryCategoryId);
+
+    private sealed record ConsumableQuerySeedResult(
+        int ExactLowId,
+        int ExactAtMinimumId,
+        int ApproximateLowId,
+        int OutOfStockId,
+        int NotTrackedId,
+        int PrimaryCategoryId,
+        int ManufacturerId,
+        int StorageLocationId);
 }

@@ -10,9 +10,10 @@ scale-model collection. It has no web server or remote database. The current
 application supports kit management, filtering and summary views, lookup
 management, Scalemates CSV import, CSV/Excel export, SQLite backup and restore,
 theme selection, configurable local currency, Markdown-formatted kit memos,
-and a Workshop Tools inventory with category and maintenance management. The
-solution also contains the domain, application-service, and SQLite persistence
-foundation for future Workshop consumables UI.
+and Workshop inventories for tools and consumables with category, maintenance,
+stock-state, and expiration management. The solution also contains the domain,
+application-service, and SQLite persistence foundation for future
+tool-consumable relationship UI.
 
 Current platform and main libraries:
 
@@ -62,8 +63,9 @@ behavior in Desktop.
 The main navigation is owned by `NavigationViewModel`:
 
 - Primary pages: Kits, Summary, Add Kit, and Lookups.
-- Workshop pages: Tools and Maintenance Due. The tool editor, tool-category
-  manager, and maintenance editor are hidden subpages reached from those pages.
+- Workshop pages: Tools, Consumables, and Maintenance Due. Tool and consumable
+  editors, both category managers, and the maintenance editor are hidden
+  subpages reached from those pages.
 - Utility pages: Import, Export, Backup, and Settings.
 - `App.axaml` maps page view-model types to views with data templates.
 - Kit creation and editing both use `KitEditViewModel`, `AddKitPage`, and the
@@ -124,7 +126,8 @@ The Workshop module adds:
   workflows, `WorkshopLookupService` for the richer category/location lookups,
   and `IWorkshopStore`/`EfWorkshopStore` for persistence.
 
-The implemented Workshop UI covers tools and their simple maintenance history:
+The implemented Workshop UI covers tools, consumables, and simple maintenance
+history:
 
 - `ToolsListViewModel` and `ToolsPage` provide debounced search, filters, all
   supported sorts, a responsive list/details layout, and delete confirmation.
@@ -156,9 +159,25 @@ The implemented Workshop UI covers tools and their simple maintenance history:
   active next date is `NoSchedule`, dates before/today/after the local date are
   `Overdue`/`DueToday`/`Upcoming`. Date-dependent Workshop behavior uses the
   injected `TimeProvider`.
-- Consumables UI, tool-consumable relationship UI, shopping lists, photos,
-  attachments, recurring schedules, reminders, notifications, and background
-  processing are not implemented.
+- `ConsumablesListViewModel` and `ConsumablesPage` provide debounced search,
+  category/manufacturer/location/tracking/stock/expiration filters, all
+  supported sorts, a responsive list/details layout, delete confirmation, and
+  a predefined Low Stock view. List/details reads use the projected
+  `ListConsumableItemsAsync` and `GetConsumableDetailsAsync` queries.
+- `ConsumableEditViewModel` and `ConsumableEditPage` provide create/edit
+  validation, currency conversion, shared manufacturer/seller/location
+  selection, and dynamic exact-quantity, approximate-level, and not-tracked
+  sections. Switching modes must preserve values from inactive sections.
+- Exact quantities support increment, decrement/use-one, and set-quantity
+  actions; approximate stock supports setting its level. These actions use the
+  normal validated update path and deliberately do not create stock history.
+- `ConsumableCategoriesViewModel` and `ConsumableCategoriesPage` manage category
+  name, description, sort order, and active state. Referenced category deletion
+  is blocked through `WorkshopLookupService`. Startup seeds only missing
+  suggested category names and never overwrites existing rows.
+- Tool-consumable relationship UI, shopping lists, stock-adjustment history,
+  photos, attachments, recurring schedules, reminders, notifications, and
+  background processing are not implemented.
 
 Workshop categories and storage locations derive from `WorkshopLookupEntity`,
 which extends the existing lookup convention with description and sort order.
@@ -167,9 +186,15 @@ SQLite `NOCASE` indexes. Manufacturers and sellers remain shared lookups.
 Workshop purchase and maintenance costs use the same original, USD, EUR, local
 amount, currency-code, and exchange-rate timestamp fields as model kits.
 
-`ConsumableStockStateCalculator` must branch on tracking mode: exact stock uses
-current and minimum quantities, approximate stock uses only the approximate
-level, and not-tracked stock always returns `NotTracked`. Do not add
+`ConsumableStockStateCalculator` must branch on tracking mode. Exact stock is
+`OutOfStock` at zero, `LowStock` only when positive and strictly below minimum,
+`InStock` at or above minimum, and `Unknown` for missing or invalid values.
+Approximate stock maps empty/low to `OutOfStock`/`LowStock`, full/high/half to
+`InStock`, and missing/unknown to `Unknown`; not-tracked stock is always
+`NotTracked`. `ConsumableExpirationStateCalculator` classifies dates before the
+local date as expired, dates through the inclusive 30-day window as expiring
+soon, and later dates as valid. Keep these rules centralized and use the
+injected `TimeProvider` for date-dependent application behavior. Do not add
 stock-adjustment history or shopping-list behavior during Workshop work.
 
 Workshop category foreign keys use restricted deletion; shared manufacturer,
