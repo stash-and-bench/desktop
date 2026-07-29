@@ -34,6 +34,24 @@ public interface IWorkshopStore
         int toolId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ToolMaintenanceRecordDto>> ListMaintenanceHistoryAsync(
+        int toolId,
+        CancellationToken cancellationToken = default);
+
+    Task<ToolMaintenanceRecordDto?> GetMaintenanceRecordDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Uses the record with the greatest maintenance date and then greatest ID
+    /// for each tool. That record alone supplies the active next-maintenance date.
+    /// </summary>
+    Task<IReadOnlyList<MaintenanceDueItemDto>> ListMaintenanceDueItemsAsync(
+        MaintenanceDueQuery query,
+        DateOnly today,
+        DateOnly upcomingWindowEnd,
+        CancellationToken cancellationToken = default);
+
     Task<ToolMaintenanceRecord?> GetMaintenanceRecordAsync(
         int id,
         CancellationToken cancellationToken = default);

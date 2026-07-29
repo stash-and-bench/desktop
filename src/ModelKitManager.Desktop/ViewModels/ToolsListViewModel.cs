@@ -62,6 +62,9 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     private ToolDetailsSummaryViewModel? selectedToolDetails;
 
     [ObservableProperty]
+    private string maintenanceCostSummaryText = "No recorded maintenance costs.";
+
+    [ObservableProperty]
     private string statusText = "Ready";
 
     public ToolsListViewModel(
@@ -110,7 +113,16 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     public event EventHandler? ManageCategoriesRequested;
 
+    public event EventHandler<int>? AddMaintenanceRequested;
+
+    public event EventHandler<int>? EditMaintenanceRequested;
+
+    public event EventHandler? ExternalToolDetailsOpened;
+
     public ObservableCollection<ToolListItemViewModel> Tools { get; } = new();
+
+    public ObservableCollection<ToolMaintenanceRecordViewModel> MaintenanceHistory { get; } =
+        new();
 
     public ObservableCollection<WorkshopLookupValueDto> Categories { get; } = new();
 
@@ -135,6 +147,10 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     public bool HasSelectedToolDetails => SelectedToolDetails is not null;
 
     public bool HasNoSelectedToolDetails => SelectedToolDetails is null;
+
+    public bool HasMaintenanceHistory => MaintenanceHistory.Count > 0;
+
+    public bool HasNoMaintenanceHistory => MaintenanceHistory.Count == 0;
 
     private bool HasActiveFilters =>
         !string.IsNullOrWhiteSpace(SearchText)
@@ -180,6 +196,34 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         await RefreshCoreAsync(cancellationToken);
     }
 
+    public async Task OpenToolDetailsAsync(
+        int toolId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_isInitialized)
+        {
+            await InitializeAsync(cancellationToken);
+        }
+
+        var existing = Tools.FirstOrDefault(tool => tool.Id == toolId);
+        _suppressSelectedToolDetailsLoad = true;
+        try
+        {
+            SelectedTool = existing;
+        }
+        finally
+        {
+            _suppressSelectedToolDetailsLoad = false;
+        }
+
+        await LoadDetailsCoreAsync(
+            toolId,
+            existing?.Name ?? "tool",
+            requireSelectedTool: false,
+            cancellationToken);
+        ExternalToolDetailsOpened?.Invoke(this, EventArgs.Empty);
+    }
+
     [RelayCommand]
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
@@ -202,6 +246,76 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     private void ManageCategories()
     {
         ManageCategoriesRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void AddMaintenance()
+    {
+        if (SelectedToolDetails is not null)
+        {
+            AddMaintenanceRequested?.Invoke(this, SelectedToolDetails.Id);
+        }
+    }
+
+    [RelayCommand]
+    private void EditMaintenance(ToolMaintenanceRecordViewModel? record)
+    {
+        if (record is not null)
+        {
+            EditMaintenanceRequested?.Invoke(this, record.Id);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteMaintenanceAsync(
+        ToolMaintenanceRecordViewModel? record,
+        CancellationToken cancellationToken)
+    {
+        if (record is null)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Delete maintenance record",
+            $"Delete the {record.MaintenanceDateText} maintenance record for "
+                + $"\"{record.ToolName}\"? This cannot be undone.",
+            "Delete");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Deleting maintenance record";
+
+        try
+        {
+            if (!await _workshop.DeleteMaintenanceRecordAsync(
+                    record.Id,
+                    cancellationToken))
+            {
+                await _dialogs.ShowErrorAsync(
+                    "Could not delete maintenance record",
+                    "The selected maintenance record no longer exists.");
+                return;
+            }
+
+            await RefreshCoreAsync(cancellationToken);
+            await OpenToolDetailsAsync(record.ToolId, cancellationToken);
+            StatusText = "Maintenance record deleted";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Failed to delete maintenance record";
+            await _dialogs.ShowErrorAsync(
+                "Could not delete maintenance record",
+                ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -339,20 +453,43 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         ToolListItemViewModel tool,
         CancellationToken cancellationToken)
     {
+        await LoadDetailsCoreAsync(
+            tool.Id,
+            tool.Name,
+            requireSelectedTool: true,
+            cancellationToken);
+    }
+
+    private async Task LoadDetailsCoreAsync(
+        int toolId,
+        string toolName,
+        bool requireSelectedTool,
+        CancellationToken cancellationToken)
+    {
         var loadVersion = ++_detailsLoadVersion;
         IsBusy = true;
-        StatusText = $"Loading {tool.Name}";
+        StatusText = $"Loading {toolName}";
 
         try
         {
-            var details = await _workshop.GetToolDetailsAsync(tool.Id, cancellationToken);
-            if (loadVersion != _detailsLoadVersion || SelectedTool?.Id != tool.Id)
+            var detailsTask = _workshop.GetToolDetailsAsync(toolId, cancellationToken);
+            var historyTask = _workshop.ListMaintenanceHistoryAsync(
+                toolId,
+                cancellationToken);
+            await Task.WhenAll(detailsTask, historyTask);
+
+            var details = await detailsTask;
+            var history = await historyTask;
+            if (loadVersion != _detailsLoadVersion
+                || (requireSelectedTool && SelectedTool?.Id != toolId))
             {
                 return;
             }
 
             if (details is null)
             {
+                SelectedToolDetails = null;
+                ReplaceMaintenanceHistory([]);
                 StatusText = "Tool was not found";
                 await _dialogs.ShowErrorAsync(
                     "Tool not found",
@@ -361,6 +498,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             }
 
             SelectedToolDetails = new ToolDetailsSummaryViewModel(details, _currencyOptions);
+            ReplaceMaintenanceHistory(history);
             StatusText = "Ready";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -380,6 +518,21 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                 IsBusy = false;
             }
         }
+    }
+
+    private void ReplaceMaintenanceHistory(
+        IReadOnlyList<ToolMaintenanceRecordDto> records)
+    {
+        MaintenanceHistory.Clear();
+        foreach (var record in records)
+        {
+            MaintenanceHistory.Add(new ToolMaintenanceRecordViewModel(record));
+        }
+
+        MaintenanceCostSummaryText =
+            ToolMaintenanceRecordViewModel.FormatTotalRecordedCost(records);
+        OnPropertyChanged(nameof(HasMaintenanceHistory));
+        OnPropertyChanged(nameof(HasNoMaintenanceHistory));
     }
 
     private async Task LoadLookupsAsync(CancellationToken cancellationToken)
@@ -537,6 +690,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         {
             _detailsLoadVersion++;
             SelectedToolDetails = null;
+            ReplaceMaintenanceHistory([]);
             StatusText = "Ready";
             IsBusy = false;
             return;

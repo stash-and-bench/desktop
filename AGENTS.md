@@ -9,10 +9,10 @@ Model Kit Manager is a local-first Windows desktop application for cataloging a
 scale-model collection. It has no web server or remote database. The current
 application supports kit management, filtering and summary views, lookup
 management, Scalemates CSV import, CSV/Excel export, SQLite backup and restore,
-theme selection, configurable local currency, and Markdown-formatted kit memos.
-The solution also contains the domain, application-service, and SQLite
-persistence foundation for a future Workshop module covering tools and
-consumables; Workshop UI and navigation are not implemented yet.
+theme selection, configurable local currency, Markdown-formatted kit memos,
+and a Workshop Tools inventory with category and maintenance management. The
+solution also contains the domain, application-service, and SQLite persistence
+foundation for future Workshop consumables UI.
 
 Current platform and main libraries:
 
@@ -62,7 +62,9 @@ behavior in Desktop.
 The main navigation is owned by `NavigationViewModel`:
 
 - Primary pages: Kits, Summary, Add Kit, and Lookups.
-- Tool pages: Import, Export, Backup, and Settings.
+- Workshop pages: Tools and Maintenance Due. The tool editor, tool-category
+  manager, and maintenance editor are hidden subpages reached from those pages.
+- Utility pages: Import, Export, Backup, and Settings.
 - `App.axaml` maps page view-model types to views with data templates.
 - Kit creation and editing both use `KitEditViewModel`, `AddKitPage`, and the
   shared `KitEditForm`.
@@ -108,7 +110,7 @@ Important behavior:
   `src/ModelKitManager.Infrastructure/Persistence/Migrations` and are applied at
   application startup.
 
-The Workshop persistence foundation adds:
+The Workshop module adds:
 
 - `ToolCategory`, `Tool`, and `ToolMaintenanceRecord` for durable tools and
   deliberately simple maintenance history.
@@ -121,6 +123,42 @@ The Workshop persistence foundation adds:
 - `WorkshopService` for application-boundary validation and persistence
   workflows, `WorkshopLookupService` for the richer category/location lookups,
   and `IWorkshopStore`/`EfWorkshopStore` for persistence.
+
+The implemented Workshop UI covers tools and their simple maintenance history:
+
+- `ToolsListViewModel` and `ToolsPage` provide debounced search, filters, all
+  supported sorts, a responsive list/details layout, and delete confirmation.
+- `ToolEditViewModel` and `ToolEditPage` provide create/edit validation,
+  currency conversion, shared manufacturer/seller/location selection, and
+  Markdown notes.
+- `ToolCategoriesViewModel` and `ToolCategoriesPage` manage category name,
+  description, sort order, and active state. Category deletion must use
+  `WorkshopLookupService`, which explicitly blocks referenced categories.
+- The Tool details pane shows maintenance tracking, the active maintenance
+  summary, total costs grouped by representable currency, and complete
+  newest-first history. Add/edit uses `MaintenanceEditViewModel` and
+  `MaintenanceEditPage`; delete stays on Tools and requires confirmation.
+- `MaintenanceDueViewModel` and `MaintenanceDuePage` show tracked tools that are
+  overdue, due today, or due in the next 30 days. They support status, category,
+  and maintenance-type filters and can open a tool directly in the Tools
+  details pane.
+- Tool list/details reads use the projected `ListToolItemsAsync` and
+  `GetToolDetailsAsync` queries. Do not replace them with entity/history loads;
+  maintenance summaries come from the latest maintenance record without
+  loading the complete history.
+- The active maintenance record is the one with the greatest maintenance date,
+  then greatest ID for same-date ties. Only that record supplies the active
+  next-maintenance date. `ListMaintenanceDueItemsAsync` applies this rule and
+  its filters in one projected query; `ListMaintenanceHistoryAsync` loads
+  complete history only for one selected tool.
+- Maintenance state is centralized in
+  `ToolMaintenanceSummaryCalculator`: disabled tracking is `NotTracked`, no
+  active next date is `NoSchedule`, dates before/today/after the local date are
+  `Overdue`/`DueToday`/`Upcoming`. Date-dependent Workshop behavior uses the
+  injected `TimeProvider`.
+- Consumables UI, tool-consumable relationship UI, shopping lists, photos,
+  attachments, recurring schedules, reminders, notifications, and background
+  processing are not implemented.
 
 Workshop categories and storage locations derive from `WorkshopLookupEntity`,
 which extends the existing lookup convention with description and sort order.

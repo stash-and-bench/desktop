@@ -7,9 +7,9 @@ The app focuses on practical collection management: tracking kits, normalizing
 lookup values, importing existing Scalemates stash data, exporting the catalog,
 and keeping local database backups.
 
-The repository also includes the domain, validation, and SQLite persistence
-foundation for a future Workshop module with tools and consumables. The
-Workshop UI is not implemented yet.
+The app also includes a Workshop Tools inventory with category management,
+maintenance history, and a 30-day Maintenance Due view. Consumables have domain
+and SQLite persistence foundations but no UI yet.
 
 ## Features
 
@@ -17,6 +17,11 @@ Workshop UI is not implemented yet.
   purchase date, original cost, converted costs, external link, and notes.
 - Browse and filter the full kit list.
 - Add and edit kits from the desktop UI.
+- Browse, search, filter, sort, add, edit, and delete Workshop tools.
+- View tool purchase and warranty details, manage tool categories, and add,
+  edit, view, or delete maintenance records.
+- Review tracked tools that are overdue, due today, or due for maintenance
+  within 30 days, with status, category, and maintenance-type filters.
 - View a read-only summary dashboard for collection totals and breakdowns.
 - Manage lookup values for manufacturers, scales, kit types, and sellers.
 - Import Scalemates "My stash" CSV exports.

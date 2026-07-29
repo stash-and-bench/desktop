@@ -4,7 +4,7 @@ public enum ToolMaintenanceState
 {
     NotTracked = 0,
     NoSchedule = 1,
-    Scheduled = 2,
+    Upcoming = 2,
     DueToday = 3,
     Overdue = 4
 }

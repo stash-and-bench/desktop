@@ -209,6 +209,12 @@ public sealed class EfWorkshopStore : IWorkshopStore
                     .Where(record => record.ToolId == tool.Id)
                     .OrderByDescending(record => record.MaintenanceDate)
                     .ThenByDescending(record => record.Id)
+                    .Select(record => (MaintenanceType?)record.MaintenanceType)
+                    .FirstOrDefault(),
+                dbContext.ToolMaintenanceRecords
+                    .Where(record => record.ToolId == tool.Id)
+                    .OrderByDescending(record => record.MaintenanceDate)
+                    .ThenByDescending(record => record.Id)
                     .Select(record => record.NextMaintenanceDate)
                     .FirstOrDefault(),
                 ToolMaintenanceState.NoSchedule,
@@ -339,6 +345,104 @@ public sealed class EfWorkshopStore : IWorkshopStore
             .Where(record => record.ToolId == toolId)
             .OrderByDescending(record => record.MaintenanceDate)
             .ThenByDescending(record => record.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ToolMaintenanceRecordDto>> ListMaintenanceHistoryAsync(
+        int toolId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await ProjectMaintenanceRecords(
+                dbContext.ToolMaintenanceRecords
+                    .AsNoTracking()
+                    .Where(record => record.ToolId == toolId)
+                    .OrderByDescending(record => record.MaintenanceDate)
+                    .ThenByDescending(record => record.Id))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ToolMaintenanceRecordDto?> GetMaintenanceRecordDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        return await ProjectMaintenanceRecords(
+                dbContext.ToolMaintenanceRecords
+                    .AsNoTracking()
+                    .Where(record => record.Id == id))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MaintenanceDueItemDto>> ListMaintenanceDueItemsAsync(
+        MaintenanceDueQuery query,
+        DateOnly today,
+        DateOnly upcomingWindowEnd,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // The active schedule is owned by the newest record by maintenance date,
+        // with the greatest ID breaking same-date ties. Older schedules are stale.
+        var records = dbContext.ToolMaintenanceRecords
+            .AsNoTracking()
+            .Where(record =>
+                record.Id == dbContext.ToolMaintenanceRecords
+                    .Where(candidate => candidate.ToolId == record.ToolId)
+                    .OrderByDescending(candidate => candidate.MaintenanceDate)
+                    .ThenByDescending(candidate => candidate.Id)
+                    .Select(candidate => candidate.Id)
+                    .First()
+                && record.Tool!.IsMaintenanceTrackingEnabled
+                && record.NextMaintenanceDate.HasValue
+                && record.NextMaintenanceDate.Value <= upcomingWindowEnd);
+
+        if (query.CategoryId.HasValue)
+        {
+            records = records.Where(
+                record => record.Tool!.ToolCategoryId == query.CategoryId.Value);
+        }
+
+        if (query.MaintenanceType.HasValue)
+        {
+            records = records.Where(
+                record => record.MaintenanceType == query.MaintenanceType.Value);
+        }
+
+        records = query.MaintenanceState switch
+        {
+            ToolMaintenanceState.Overdue => records.Where(
+                record => record.NextMaintenanceDate < today),
+            ToolMaintenanceState.DueToday => records.Where(
+                record => record.NextMaintenanceDate == today),
+            ToolMaintenanceState.Upcoming => records.Where(
+                record => record.NextMaintenanceDate > today),
+            ToolMaintenanceState.NotTracked or ToolMaintenanceState.NoSchedule =>
+                records.Where(_ => false),
+            _ => records
+        };
+
+        return await records
+            .OrderBy(record => record.NextMaintenanceDate)
+            .ThenBy(record => record.Tool!.Name)
+            .ThenBy(record => record.ToolId)
+            .Select(record => new MaintenanceDueItemDto(
+                record.ToolId,
+                record.Tool!.Name,
+                record.Tool.ToolCategory!.Name,
+                record.Tool.Status,
+                record.MaintenanceDate,
+                record.MaintenanceType,
+                record.NextMaintenanceDate!.Value,
+                ToolMaintenanceState.NoSchedule,
+                0))
             .ToListAsync(cancellationToken);
     }
 
@@ -613,6 +717,31 @@ public sealed class EfWorkshopStore : IWorkshopStore
             .Include(tool => tool.ToolCategory)
             .Include(tool => tool.StorageLocation)
             .Include(tool => tool.Seller);
+    }
+
+    private static IQueryable<ToolMaintenanceRecordDto> ProjectMaintenanceRecords(
+        IQueryable<ToolMaintenanceRecord> records)
+    {
+        return records.Select(record => new ToolMaintenanceRecordDto(
+            record.Id,
+            record.ToolId,
+            record.Tool!.Name,
+            record.MaintenanceDate,
+            record.MaintenanceType,
+            record.Description,
+            record.PartsReplaced,
+            record.OriginalCostAmount,
+            record.OriginalCostCurrency,
+            record.CostUsd,
+            record.CostEur,
+            record.CostLocal,
+            record.LocalCurrencyCode,
+            record.ExchangeRateUpdatedAt,
+            record.PerformedBy,
+            record.NextMaintenanceDate,
+            record.Notes,
+            record.CreatedAt,
+            record.UpdatedAt));
     }
 
     private static string CreateContainsLikePattern(string value)
