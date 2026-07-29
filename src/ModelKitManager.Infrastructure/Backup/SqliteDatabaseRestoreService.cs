@@ -122,7 +122,7 @@ public sealed class SqliteDatabaseRestoreService(
         {
             logger.LogError(ex, "Database restore failed.");
             return DatabaseRestoreResult.Failed(
-                $"Restore failed and the current database was left unchanged: {ex.Message}",
+                "Restore failed and the current database was left unchanged.",
                 safetyBackupPath);
         }
     }
@@ -176,8 +176,12 @@ public sealed class SqliteDatabaseRestoreService(
         var missingTables = await GetMissingExpectedTablesAsync(connection, cancellationToken);
         if (missingTables.Count > 0)
         {
+            logger.LogWarning(
+                "Database backup {BackupFilePath} is missing expected tables: {MissingTables}.",
+                backupPath,
+                string.Join(", ", missingTables));
             return RestoreSourceValidationResult.Invalid(
-                $"Selected backup is missing expected table(s): {string.Join(", ", missingTables)}.");
+                "Selected backup is not compatible with Model Kit Manager.");
         }
 
         return RestoreSourceValidationResult.Valid();

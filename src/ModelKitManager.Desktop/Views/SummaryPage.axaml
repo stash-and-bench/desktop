@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="16">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="16">
       <Border Classes="command-bar">
         <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <StackPanel VerticalAlignment="Center">
@@ -228,6 +228,111 @@
           </ItemsControl>
           <TextBlock Text="No original costs are recorded for active kits." Classes="muted" IsVisible="{Binding HasNoOriginalCostTotals}" />
         </StackPanel>
+      </Border>
+
+      <Border Grid.Row="5" Classes="card" Padding="18">
+        <Grid RowDefinitions="Auto,Auto" RowSpacing="12">
+          <StackPanel>
+            <TextBlock Text="Workshop overview" Classes="section-title" />
+            <TextBlock
+                Text="Open a focused Workshop view from any summary."
+                Classes="muted"
+                Margin="0,3,0,0" />
+          </StackPanel>
+
+          <WrapPanel Grid.Row="1" Orientation="Horizontal">
+            <Button
+                Command="{Binding OpenActiveToolsCommand}"
+                Width="190"
+                Margin="0,0,10,10"
+                HorizontalContentAlignment="Stretch">
+              <StackPanel>
+                <TextBlock Text="Active tools" Classes="muted" />
+                <TextBlock
+                    Text="{Binding ActiveToolCount}"
+                    Classes="metric-value" />
+              </StackPanel>
+            </Button>
+
+            <Button
+                Command="{Binding OpenMaintenanceDueCommand}"
+                Width="190"
+                Margin="0,0,10,10"
+                HorizontalContentAlignment="Stretch">
+              <StackPanel>
+                <TextBlock Text="Maintenance due" Classes="muted" />
+                <TextBlock
+                    Text="{Binding MaintenanceDueToolCount}"
+                    Classes="metric-value" />
+              </StackPanel>
+            </Button>
+
+            <Button
+                Command="{Binding OpenBrokenToolsCommand}"
+                Width="190"
+                Margin="0,0,10,10"
+                HorizontalContentAlignment="Stretch">
+              <StackPanel>
+                <TextBlock Text="Broken tools" Classes="muted" />
+                <TextBlock
+                    Text="{Binding BrokenToolCount}"
+                    Classes="metric-value" />
+              </StackPanel>
+            </Button>
+
+            <Button
+                Command="{Binding OpenLowStockConsumablesCommand}"
+                Width="190"
+                Margin="0,0,10,10"
+                HorizontalContentAlignment="Stretch">
+              <StackPanel>
+                <TextBlock Text="Low stock" Classes="muted" />
+                <TextBlock
+                    Text="{Binding LowStockConsumableCount}"
+                    Classes="metric-value" />
+              </StackPanel>
+            </Button>
+
+            <Button
+                Command="{Binding OpenOutOfStockConsumablesCommand}"
+                Width="190"
+                Margin="0,0,10,10"
+                HorizontalContentAlignment="Stretch">
+              <StackPanel>
+                <TextBlock Text="Out of stock" Classes="muted" />
+                <TextBlock
+                    Text="{Binding OutOfStockConsumableCount}"
+                    Classes="metric-value" />
+              </StackPanel>
+            </Button>
+
+            <Button
+                Command="{Binding OpenExpiredConsumablesCommand}"
+                Width="190"
+                Margin="0,0,10,10"
+                HorizontalContentAlignment="Stretch">
+              <StackPanel>
+                <TextBlock Text="Expired" Classes="muted" />
+                <TextBlock
+                    Text="{Binding ExpiredConsumableCount}"
+                    Classes="metric-value" />
+              </StackPanel>
+            </Button>
+
+            <Button
+                Command="{Binding OpenExpiringSoonConsumablesCommand}"
+                Width="190"
+                Margin="0,0,10,10"
+                HorizontalContentAlignment="Stretch">
+              <StackPanel>
+                <TextBlock Text="Expiring soon" Classes="muted" />
+                <TextBlock
+                    Text="{Binding ExpiringSoonConsumableCount}"
+                    Classes="metric-value" />
+              </StackPanel>
+            </Button>
+          </WrapPanel>
+        </Grid>
       </Border>
     </Grid>
   </ScrollViewer>

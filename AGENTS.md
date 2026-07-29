@@ -62,10 +62,11 @@ behavior in Desktop.
 The main navigation is owned by `NavigationViewModel`:
 
 - Primary pages: Kits, Summary, Add Kit, and Lookups.
-- Workshop pages: Tools, Consumables, and Maintenance Due. Tool and consumable
-  editors, both category managers, the maintenance editor, and the shared
-  tool-consumable relationship editor are hidden subpages reached from those
-  pages.
+- Workshop pages: Tools, Consumables, Maintenance Due, and Low Stock. Low Stock
+  is a predefined Consumables filter, not a separate inventory. Tool and
+  consumable editors, both category managers, the maintenance editor, and the
+  shared tool-consumable relationship editor are hidden subpages reached from
+  those pages.
 - Utility pages: Import, Export, Backup, and Settings.
 - `App.axaml` maps page view-model types to views with data templates.
 - Kit creation and editing both use `KitEditViewModel`, `AddKitPage`, and the
@@ -125,6 +126,9 @@ The Workshop module adds:
 - `WorkshopService` for application-boundary validation and persistence
   workflows, `WorkshopLookupService` for the richer category/location lookups,
   and `IWorkshopStore`/`EfWorkshopStore` for persistence.
+- `WorkshopReportingService` and `IWorkshopReportingStore`/
+  `EfWorkshopReportingStore` provide time-aware overview counts and projected
+  multi-sheet export data without loading complete entity graphs.
 
 The implemented Workshop UI covers tools, consumables, and simple maintenance
 history:
@@ -197,6 +201,9 @@ history:
 - Tool and consumable deletion confirmations query distinct related-entity
   counts and warn that relationship rows will be removed. Existing cascade
   mappings delete those rows while preserving the opposite endpoint.
+- The main Summary page includes actionable Workshop counts. Cards open the
+  corresponding active/broken tool, maintenance, stock, or expiration view.
+  Active tools exclude Retired, Sold, and Discarded.
 - Shopping lists, purchase planning, automatic stock changes,
   stock-adjustment history, photos, attachments, recurring schedules,
   reminders, notifications, and background processing are not implemented.
@@ -342,15 +349,22 @@ live network rates unless that registration changes.
   `Notes`. Existing-link accounting is used to make repeated imports
   idempotent while preserving legitimate duplicate-link copies from one source
   file.
-- CSV and Excel exporters share `ModelKitExportRowProvider` and the fixed column
-  order in `ModelKitExportColumns`. Keep both formats aligned when changing the
-  export contract.
+- CSV remains a model-kit-only export. Excel combines the same model-kit rows
+  with projected Workshop reporting data in `Model Kits`, `Tools`,
+  `Tool Maintenance`, `Consumables`, `Tool Consumable Relationships`,
+  `Tool Categories`, `Consumable Categories`, and `Storage Locations` sheets.
+  Keep the existing model-kit columns aligned between CSV and Excel; preserve
+  stable Workshop IDs needed to understand maintenance and relationships.
 - Backups use SQLite `VACUUM INTO`, preferring
   `%OneDrive%\ModelKitManager\Backups` when OneDrive exists and otherwise using
-  the configured fallback folder.
+  the configured fallback folder. Isolated tests set
+  `DatabaseBackupOptions.UseOneDriveWhenAvailable` to `false`; never let backup
+  tests write into a user's OneDrive or active application-data folder.
 - Restore validates the SQLite header, integrity, and expected tables, creates a
   safety backup, checkpoints the active database, replaces it, removes SQLite
-  sidecar files, and recommends an application restart.
+  sidecar files, and recommends an application restart. The restored database
+  is migrated by the normal startup initializer, including valid pre-Workshop
+  databases.
 
 Do not test restore behavior against the user's active database casually.
 
@@ -395,6 +409,9 @@ Do not test restore behavior against the user's active database casually.
 - Desktop filesystem and shell interactions belong behind services such as
   `IImportFileOpenService`, `IExportFileSaveService`, `IExternalLinkService`, and
   `IUserDialogService`.
+- Use the exception-aware `IUserDialogService.ShowErrorAsync` overload for
+  unexpected UI failures. It logs technical exception details and presents the
+  supplied stable message; do not expose raw database or stack details.
 
 ## Build, verification, migrations, and publishing
 

@@ -100,6 +100,14 @@ public sealed class EfWorkshopStore : IWorkshopStore
             tools = tools.Where(tool => tool.IsFavorite);
         }
 
+        if (query.ActiveOnly)
+        {
+            tools = tools.Where(tool =>
+                tool.Status != ToolStatus.Retired
+                && tool.Status != ToolStatus.Sold
+                && tool.Status != ToolStatus.Discarded);
+        }
+
         var candidates = tools.Select(tool => new
         {
             Tool = tool,

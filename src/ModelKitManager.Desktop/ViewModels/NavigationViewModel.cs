@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using ModelKitManager.Application.Workshop;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Desktop.UI;
+using ModelKitManager.Domain.Enums;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
@@ -108,6 +109,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _consumableCategories.CloseRequested += OnConsumableCategoriesClosed;
         _relationshipEditor.Saved += OnRelationshipSaved;
         _relationshipEditor.CancelRequested += OnRelationshipCanceled;
+        _summary.OpenWorkshopViewRequested +=
+            OnWorkshopSummaryViewRequested;
         import.ImportCompleted += OnImportCompleted;
 
         PrimaryItems = new ObservableCollection<NavigationItemViewModel>
@@ -130,7 +133,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
                 "Maintenance Due",
                 FluentIconData.Maintenance,
                 NavigationPageKey.MaintenanceDue,
-                maintenanceDue)
+                maintenanceDue),
+            new(
+                "Low Stock",
+                FluentIconData.Consumables,
+                NavigationPageKey.LowStock,
+                consumables)
         };
 
         ToolItems = new ObservableCollection<NavigationItemViewModel>
@@ -192,6 +200,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void NavigateToMaintenanceDue()
     {
         NavigateTo(NavigationPageKey.MaintenanceDue);
+    }
+
+    [RelayCommand]
+    private void NavigateToLowStock()
+    {
+        NavigateTo(NavigationPageKey.LowStock);
     }
 
     [RelayCommand]
@@ -334,12 +348,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
 
         CurrentPage = item.Page;
-        OnPageSelected(item.Page);
+        OnPageSelected(item);
     }
 
-    private void OnPageSelected(PageViewModelBase page)
+    private void OnPageSelected(NavigationItemViewModel item)
     {
-        switch (page)
+        switch (item.Page)
         {
             case KitsListViewModel:
                 RunNavigationTask(() => _kits.InitializeAsync(), "Could not load kits");
@@ -358,6 +372,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
                     () => _maintenanceDue.InitializeAsync(),
                     "Could not load maintenance due");
                 break;
+            case ConsumablesListViewModel
+                when item.PageKey == NavigationPageKey.LowStock:
+                RunNavigationTask(
+                    () => _consumables.ShowLowStockViewAsync(),
+                    "Could not load low-stock consumables");
+                break;
             case ConsumablesListViewModel:
                 RunNavigationTask(
                     () => _consumables.InitializeAsync(),
@@ -372,6 +392,53 @@ public sealed partial class NavigationViewModel : ViewModelBase
             case KitEditViewModel:
                 RunNavigationTask(() => _addKit.StartNewAsync(), "Could not open kit editor");
                 break;
+        }
+    }
+
+    private async void OnWorkshopSummaryViewRequested(
+        object? sender,
+        WorkshopSummaryNavigationTarget target)
+    {
+        try
+        {
+            switch (target)
+            {
+                case WorkshopSummaryNavigationTarget.ActiveTools:
+                    await _tools.ShowActiveToolsAsync();
+                    NavigateTo(NavigationPageKey.Tools);
+                    break;
+                case WorkshopSummaryNavigationTarget.MaintenanceDue:
+                    NavigateTo(NavigationPageKey.MaintenanceDue);
+                    break;
+                case WorkshopSummaryNavigationTarget.BrokenTools:
+                    await _tools.ShowStatusAsync(ToolStatus.Broken);
+                    NavigateTo(NavigationPageKey.Tools);
+                    break;
+                case WorkshopSummaryNavigationTarget.LowStockConsumables:
+                    NavigateTo(NavigationPageKey.LowStock);
+                    break;
+                case WorkshopSummaryNavigationTarget.OutOfStockConsumables:
+                    await _consumables.ShowStockStateAsync(
+                        ConsumableStockState.OutOfStock);
+                    NavigateTo(NavigationPageKey.Consumables);
+                    break;
+                case WorkshopSummaryNavigationTarget.ExpiredConsumables:
+                    await _consumables.ShowExpirationStateAsync(
+                        ConsumableExpirationState.Expired);
+                    NavigateTo(NavigationPageKey.Consumables);
+                    break;
+                case WorkshopSummaryNavigationTarget.ExpiringSoonConsumables:
+                    await _consumables.ShowExpirationStateAsync(
+                        ConsumableExpirationState.ExpiringSoon);
+                    NavigateTo(NavigationPageKey.Consumables);
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync(
+                "Could not open Workshop summary view",
+                ex);
         }
     }
 
@@ -859,6 +926,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     private Task ShowNavigationErrorAsync(string title, Exception exception)
     {
-        return _dialogs.ShowErrorAsync(title, exception.Message);
+        return _dialogs.ShowErrorAsync(
+            title,
+            "The requested page or record could not be opened. Try again.",
+            exception);
     }
 }

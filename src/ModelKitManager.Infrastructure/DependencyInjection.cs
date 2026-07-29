@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddSingleton<IDatabaseRestoreService, SqliteDatabaseRestoreService>();
         services.AddSingleton<IModelKitStore, EfModelKitStore>();
         services.AddSingleton<IWorkshopStore, EfWorkshopStore>();
+        services.AddSingleton<IWorkshopReportingStore, EfWorkshopReportingStore>();
         services.AddSingleton(typeof(ILookupStore<>), typeof(EfLookupStore<>));
 
         return services;

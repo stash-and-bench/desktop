@@ -23,6 +23,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     private bool _isInitialized;
     private bool _suppressRefresh;
     private bool _suppressSelectedToolDetailsLoad;
+    private bool _activeOnly;
     private int _detailsLoadVersion;
 
     [ObservableProperty]
@@ -199,7 +200,8 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         || SelectedStatusFilter is not null
         || SelectedConditionFilter is not null
         || SelectedStorageLocationFilter is not null
-        || FavoritesOnly;
+        || FavoritesOnly
+        || _activeOnly;
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -234,6 +236,42 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
         await LoadLookupsAsync(cancellationToken);
         await RefreshCoreAsync(cancellationToken);
+    }
+
+    public Task ShowActiveToolsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        _suppressRefresh = true;
+        try
+        {
+            ResetFilters();
+            _activeOnly = true;
+        }
+        finally
+        {
+            _suppressRefresh = false;
+        }
+
+        return LoadPresetAsync(cancellationToken);
+    }
+
+    public Task ShowStatusAsync(
+        ToolStatus status,
+        CancellationToken cancellationToken = default)
+    {
+        _suppressRefresh = true;
+        try
+        {
+            ResetFilters();
+            SelectedStatusFilter = Statuses.First(option =>
+                option.Status == status);
+        }
+        finally
+        {
+            _suppressRefresh = false;
+        }
+
+        return LoadPresetAsync(cancellationToken);
     }
 
     public async Task OpenToolDetailsAsync(
@@ -386,7 +424,8 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             StatusText = "Could not remove relationship";
             await _dialogs.ShowErrorAsync(
                 "Could not remove relationship",
-                ex.Message);
+                "The relationship could not be removed. Neither item was changed.",
+                ex);
         }
         finally
         {
@@ -438,7 +477,8 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             StatusText = "Failed to delete maintenance record";
             await _dialogs.ShowErrorAsync(
                 "Could not delete maintenance record",
-                ex.Message);
+                "The maintenance record could not be deleted.",
+                ex);
         }
         finally
         {
@@ -490,7 +530,8 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         {
             await _dialogs.ShowErrorAsync(
                 "Could not inspect tool relationships",
-                ex.Message);
+                "Linked consumables could not be checked. The tool was not deleted.",
+                ex);
             return;
         }
 
@@ -526,7 +567,10 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Failed to delete tool";
-            await _dialogs.ShowErrorAsync("Could not delete tool", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not delete tool",
+                "The tool could not be deleted.",
+                ex);
         }
         finally
         {
@@ -559,7 +603,13 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     private void ClearFilters()
     {
         _suppressRefresh = true;
+        ResetFilters();
+        _suppressRefresh = false;
+        RequestRefresh();
+    }
 
+    private void ResetFilters()
+    {
         SearchText = null;
         SelectedCategoryFilter = null;
         SelectedManufacturerFilter = null;
@@ -569,9 +619,14 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         FavoritesOnly = false;
         SortDescending = false;
         SelectedSortOption = SortOptions.FirstOrDefault();
+        _activeOnly = false;
+    }
 
-        _suppressRefresh = false;
-        RequestRefresh();
+    private Task LoadPresetAsync(CancellationToken cancellationToken)
+    {
+        return _isInitialized
+            ? RefreshCoreAsync(cancellationToken)
+            : InitializeAsync(cancellationToken);
     }
 
     private async Task SelectAndLoadDetailsAsync(
@@ -662,7 +717,10 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             }
 
             StatusText = "Failed to load tool details";
-            await _dialogs.ShowErrorAsync("Failed to load tool", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Failed to load tool",
+                "The selected tool details could not be loaded.",
+                ex);
         }
         finally
         {
@@ -790,6 +848,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                     Condition = SelectedConditionFilter?.Condition,
                     StorageLocationId = SelectedStorageLocationFilter?.Id,
                     FavoritesOnly = FavoritesOnly,
+                    ActiveOnly = _activeOnly,
                     SortBy = SelectedSortOption?.Field ?? ToolSortField.Name,
                     SortDirection = SortDescending
                         ? SortDirection.Descending
@@ -813,7 +872,10 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Failed to load tools";
-            await _dialogs.ShowErrorAsync("Failed to load tools", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Failed to load tools",
+                "The tools inventory could not be loaded.",
+                ex);
         }
         finally
         {

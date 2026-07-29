@@ -115,7 +115,10 @@ public sealed partial class ConsumableCategoriesViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await _dialogs.ShowErrorAsync("Could not save category", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not save category",
+                "The consumable category could not be saved.",
+                ex);
         }
         finally
         {
@@ -167,7 +170,10 @@ public sealed partial class ConsumableCategoriesViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await _dialogs.ShowErrorAsync("Could not delete category", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not delete category",
+                "The consumable category could not be deleted.",
+                ex);
         }
         finally
         {
@@ -211,7 +217,10 @@ public sealed partial class ConsumableCategoriesViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await _dialogs.ShowErrorAsync("Could not load categories", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not load categories",
+                "Consumable categories could not be loaded.",
+                ex);
         }
         finally
         {

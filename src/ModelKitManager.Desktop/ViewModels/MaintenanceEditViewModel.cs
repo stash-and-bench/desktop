@@ -211,7 +211,10 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Could not load tool";
-            await _dialogs.ShowErrorAsync("Could not add maintenance", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not add maintenance",
+                "The selected tool could not be loaded.",
+                ex);
             return false;
         }
         finally
@@ -249,7 +252,8 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             StatusText = "Could not load maintenance record";
             await _dialogs.ShowErrorAsync(
                 "Could not edit maintenance",
-                ex.Message);
+                "The maintenance record could not be loaded.",
+                ex);
             return false;
         }
         finally
@@ -305,8 +309,13 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            FormValidationMessage = ex.Message;
+            FormValidationMessage =
+                "The maintenance record could not be saved. Review the form and try again.";
             StatusText = "Could not save maintenance record";
+            await _dialogs.ShowErrorAsync(
+                "Could not save maintenance record",
+                FormValidationMessage,
+                ex);
         }
         finally
         {

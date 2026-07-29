@@ -9,4 +9,12 @@ public interface IUserDialogService
         string cancelText = "Cancel");
 
     Task ShowErrorAsync(string title, string message);
+
+    Task ShowErrorAsync(
+        string title,
+        string message,
+        Exception exception)
+    {
+        return ShowErrorAsync(title, message);
+    }
 }

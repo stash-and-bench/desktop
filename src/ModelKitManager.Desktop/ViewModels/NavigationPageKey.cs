@@ -12,5 +12,6 @@ public enum NavigationPageKey
     Settings = 7,
     Tools = 8,
     MaintenanceDue = 9,
-    Consumables = 10
+    Consumables = 10,
+    LowStock = 11
 }

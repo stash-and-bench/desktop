@@ -259,6 +259,38 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         await RefreshCoreAsync(cancellationToken);
     }
 
+    public Task ShowLowStockViewAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return ShowStockPresetAsync(
+            ConsumableStockState.LowStock,
+            needsRestockOnly: false,
+            expirationState: null,
+            cancellationToken);
+    }
+
+    public Task ShowStockStateAsync(
+        ConsumableStockState stockState,
+        CancellationToken cancellationToken = default)
+    {
+        return ShowStockPresetAsync(
+            stockState,
+            needsRestockOnly: false,
+            expirationState: null,
+            cancellationToken);
+    }
+
+    public Task ShowExpirationStateAsync(
+        ConsumableExpirationState expirationState,
+        CancellationToken cancellationToken = default)
+    {
+        return ShowStockPresetAsync(
+            stockState: null,
+            needsRestockOnly: false,
+            expirationState,
+            cancellationToken);
+    }
+
     public async Task OpenConsumableDetailsAsync(
         int consumableId,
         CancellationToken cancellationToken = default)
@@ -383,7 +415,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
             StatusText = "Could not remove relationship";
             await _dialogs.ShowErrorAsync(
                 "Could not remove relationship",
-                ex.Message);
+                "The relationship could not be removed. Neither item was changed.",
+                ex);
         }
         finally
         {
@@ -436,7 +469,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         {
             await _dialogs.ShowErrorAsync(
                 "Could not inspect consumable relationships",
-                ex.Message);
+                "Related tools could not be checked. The consumable was not deleted.",
+                ex);
             return;
         }
 
@@ -474,7 +508,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
             StatusText = "Could not delete consumable";
             await _dialogs.ShowErrorAsync(
                 "Could not delete consumable",
-                ex.Message);
+                "The consumable could not be deleted.",
+                ex);
         }
         finally
         {
@@ -486,16 +521,7 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
     private void ClearFilters()
     {
         _suppressRefresh = true;
-        SearchText = null;
-        SelectedCategoryFilter = null;
-        SelectedManufacturerFilter = null;
-        SelectedTrackingModeFilter = null;
-        SelectedStockStateFilter = null;
-        NeedsRestockOnly = false;
-        SelectedStorageLocationFilter = null;
-        SelectedExpirationStateFilter = null;
-        SortDescending = false;
-        SelectedSortOption = SortOptions.FirstOrDefault();
+        ResetFilters();
         _suppressRefresh = false;
         RequestRefresh();
     }
@@ -508,6 +534,50 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         NeedsRestockOnly = true;
         _suppressRefresh = false;
         RequestRefresh();
+    }
+
+    private Task ShowStockPresetAsync(
+        ConsumableStockState? stockState,
+        bool needsRestockOnly,
+        ConsumableExpirationState? expirationState,
+        CancellationToken cancellationToken)
+    {
+        _suppressRefresh = true;
+        try
+        {
+            ResetFilters();
+            SelectedStockStateFilter = stockState.HasValue
+                ? StockStates.First(option =>
+                    option.StockState == stockState.Value)
+                : null;
+            NeedsRestockOnly = needsRestockOnly;
+            SelectedExpirationStateFilter = expirationState.HasValue
+                ? ExpirationStates.First(option =>
+                    option.ExpirationState == expirationState.Value)
+                : null;
+        }
+        finally
+        {
+            _suppressRefresh = false;
+        }
+
+        return _isInitialized
+            ? RefreshCoreAsync(cancellationToken)
+            : InitializeAsync(cancellationToken);
+    }
+
+    private void ResetFilters()
+    {
+        SearchText = null;
+        SelectedCategoryFilter = null;
+        SelectedManufacturerFilter = null;
+        SelectedTrackingModeFilter = null;
+        SelectedStockStateFilter = null;
+        NeedsRestockOnly = false;
+        SelectedStorageLocationFilter = null;
+        SelectedExpirationStateFilter = null;
+        SortDescending = false;
+        SelectedSortOption = SortOptions.FirstOrDefault();
     }
 
     [RelayCommand]
@@ -637,7 +707,10 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Could not update stock";
-            await _dialogs.ShowErrorAsync("Could not update stock", ex.Message);
+            await _dialogs.ShowErrorAsync(
+                "Could not update stock",
+                "The stock value could not be updated.",
+                ex);
         }
         finally
         {
@@ -697,7 +770,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
                 StatusText = "Could not load consumable";
                 await _dialogs.ShowErrorAsync(
                     "Could not load consumable",
-                    ex.Message);
+                    "The selected consumable details could not be loaded.",
+                    ex);
             }
         }
         finally
@@ -813,7 +887,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
             StatusText = "Could not load consumables";
             await _dialogs.ShowErrorAsync(
                 "Could not load consumables",
-                ex.Message);
+                "The consumables inventory could not be loaded.",
+                ex);
         }
         finally
         {
