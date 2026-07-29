@@ -16,6 +16,7 @@ public sealed class WorkshopService : IWorkshopService
     private const int MaxUrlLength = 2048;
     private const int MaxSerialNumberLength = 200;
     private const int MaxPerformedByLength = 200;
+    private const int MaintenanceUpcomingWindowDays = 30;
 
     private readonly IWorkshopStore _workshop;
     private readonly ILookupStore<Manufacturer> _manufacturers;
@@ -165,6 +166,43 @@ public sealed class WorkshopService : IWorkshopService
         CancellationToken cancellationToken = default)
     {
         return _workshop.ListMaintenanceRecordsAsync(toolId, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<ToolMaintenanceRecordDto>> ListMaintenanceHistoryAsync(
+        int toolId,
+        CancellationToken cancellationToken = default)
+    {
+        return _workshop.ListMaintenanceHistoryAsync(toolId, cancellationToken);
+    }
+
+    public Task<ToolMaintenanceRecordDto?> GetMaintenanceRecordDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        return _workshop.GetMaintenanceRecordDetailsAsync(id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MaintenanceDueItemDto>> ListMaintenanceDueAsync(
+        MaintenanceDueQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var today = GetLocalToday();
+        var items = await _workshop.ListMaintenanceDueItemsAsync(
+            query ?? new MaintenanceDueQuery(),
+            today,
+            today.AddDays(MaintenanceUpcomingWindowDays),
+            cancellationToken);
+
+        return items
+            .Select(item => item with
+            {
+                MaintenanceState = ToolMaintenanceSummaryCalculator.Calculate(
+                    isTrackingEnabled: true,
+                    item.NextMaintenanceDate,
+                    today),
+                DaysUntilDue = item.NextMaintenanceDate.DayNumber - today.DayNumber
+            })
+            .ToArray();
     }
 
     public async Task<WorkshopSaveResult<ToolMaintenanceRecord>> CreateMaintenanceRecordAsync(

@@ -18,6 +18,9 @@ internal static class WorkshopDisplayNames
     public static string ToDisplayName(this ToolCondition value) =>
         SplitPascalCase(value.ToString());
 
+    public static string ToDisplayName(this MaintenanceType value) =>
+        SplitPascalCase(value.ToString());
+
     public static string ToDisplayName(this ToolMaintenanceState value)
     {
         return value switch

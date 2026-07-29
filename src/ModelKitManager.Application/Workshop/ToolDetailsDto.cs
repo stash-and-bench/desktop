@@ -35,6 +35,7 @@ public sealed record ToolDetailsDto(
     bool IsMaintenanceTrackingEnabled,
     string? Notes,
     DateOnly? LastMaintenanceDate,
+    MaintenanceType? LastMaintenanceType,
     DateOnly? NextMaintenanceDate,
     ToolMaintenanceState MaintenanceState,
     DateTimeOffset CreatedAt,

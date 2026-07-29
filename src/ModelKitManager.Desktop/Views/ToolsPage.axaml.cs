@@ -11,11 +11,66 @@ public sealed partial class ToolsPage : UserControl
 {
     private const double CompactDetailsThreshold = 720;
     private bool _isCompactDetailsLayout;
+    private bool _isAttachedToVisualTree;
+    private ToolsListViewModel? _subscribedViewModel;
 
     public ToolsPage()
     {
         InitializeComponent();
         SizeChanged += OnPageSizeChanged;
+        DataContextChanged += OnDataContextChanged;
+        AttachedToVisualTree += OnAttachedToVisualTree;
+        DetachedFromVisualTree += OnDetachedFromVisualTree;
+    }
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (!_isAttachedToVisualTree)
+        {
+            return;
+        }
+
+        SubscribeToViewModel(DataContext as ToolsListViewModel);
+    }
+
+    private void OnAttachedToVisualTree(
+        object? sender,
+        VisualTreeAttachmentEventArgs e)
+    {
+        _isAttachedToVisualTree = true;
+        SubscribeToViewModel(DataContext as ToolsListViewModel);
+    }
+
+    private void OnDetachedFromVisualTree(
+        object? sender,
+        VisualTreeAttachmentEventArgs e)
+    {
+        _isAttachedToVisualTree = false;
+        SubscribeToViewModel(null);
+    }
+
+    private void SubscribeToViewModel(ToolsListViewModel? viewModel)
+    {
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.ExternalToolDetailsOpened -=
+                OnExternalToolDetailsOpened;
+        }
+
+        _subscribedViewModel = viewModel;
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.ExternalToolDetailsOpened +=
+                OnExternalToolDetailsOpened;
+        }
+    }
+
+    private void OnExternalToolDetailsOpened(object? sender, EventArgs e)
+    {
+        if (_isCompactDetailsLayout)
+        {
+            ShowCompactDetails();
+        }
     }
 
     private void ToolsGrid_OnDoubleTapped(object? sender, TappedEventArgs e)

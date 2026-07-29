@@ -11,10 +11,11 @@ public sealed class WorkshopServiceValidationTests
 {
     [Theory]
     [InlineData(false, null, ToolMaintenanceState.NotTracked)]
+    [InlineData(false, "2026-07-29", ToolMaintenanceState.NotTracked)]
     [InlineData(true, null, ToolMaintenanceState.NoSchedule)]
     [InlineData(true, "2026-07-28", ToolMaintenanceState.Overdue)]
     [InlineData(true, "2026-07-29", ToolMaintenanceState.DueToday)]
-    [InlineData(true, "2026-07-30", ToolMaintenanceState.Scheduled)]
+    [InlineData(true, "2026-07-30", ToolMaintenanceState.Upcoming)]
     public void MaintenanceSummary_UsesTrackingAndNextDate(
         bool trackingEnabled,
         string? nextDateText,
@@ -408,6 +409,29 @@ public sealed class WorkshopServiceValidationTests
             CancellationToken cancellationToken = default)
         {
             return Task.FromResult<IReadOnlyList<ToolMaintenanceRecord>>([]);
+        }
+
+        public Task<IReadOnlyList<ToolMaintenanceRecordDto>> ListMaintenanceHistoryAsync(
+            int toolId,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<ToolMaintenanceRecordDto>>([]);
+        }
+
+        public Task<ToolMaintenanceRecordDto?> GetMaintenanceRecordDetailsAsync(
+            int id,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<ToolMaintenanceRecordDto?>(null);
+        }
+
+        public Task<IReadOnlyList<MaintenanceDueItemDto>> ListMaintenanceDueItemsAsync(
+            MaintenanceDueQuery query,
+            DateOnly today,
+            DateOnly upcomingWindowEnd,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<MaintenanceDueItemDto>>([]);
         }
 
         public Task<ToolMaintenanceRecord?> GetMaintenanceRecordAsync(

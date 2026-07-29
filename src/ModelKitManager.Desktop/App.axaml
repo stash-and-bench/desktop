@@ -28,6 +28,12 @@
     <DataTemplate DataType="{x:Type vm:ToolCategoriesViewModel}">
       <views:ToolCategoriesPage />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:MaintenanceEditViewModel}">
+      <views:MaintenanceEditPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:MaintenanceDueViewModel}">
+      <views:MaintenanceDuePage />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ImportViewModel}">
       <views:ImportPage />
     </DataTemplate>

@@ -32,6 +32,18 @@ public interface IWorkshopService
         int toolId,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ToolMaintenanceRecordDto>> ListMaintenanceHistoryAsync(
+        int toolId,
+        CancellationToken cancellationToken = default);
+
+    Task<ToolMaintenanceRecordDto?> GetMaintenanceRecordDetailsAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<MaintenanceDueItemDto>> ListMaintenanceDueAsync(
+        MaintenanceDueQuery? query = null,
+        CancellationToken cancellationToken = default);
+
     Task<WorkshopSaveResult<ToolMaintenanceRecord>> CreateMaintenanceRecordAsync(
         ToolMaintenanceRecord maintenanceRecord,
         CancellationToken cancellationToken = default);

@@ -83,6 +83,21 @@ public sealed class ToolEditViewModelTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ToolMaintenanceRecord>>([]);
 
+        public Task<IReadOnlyList<ToolMaintenanceRecordDto>> ListMaintenanceHistoryAsync(
+            int toolId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ToolMaintenanceRecordDto>>([]);
+
+        public Task<ToolMaintenanceRecordDto?> GetMaintenanceRecordDetailsAsync(
+            int id,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<ToolMaintenanceRecordDto?>(null);
+
+        public Task<IReadOnlyList<MaintenanceDueItemDto>> ListMaintenanceDueAsync(
+            MaintenanceDueQuery? query = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MaintenanceDueItemDto>>([]);
+
         public Task<WorkshopSaveResult<ToolMaintenanceRecord>> CreateMaintenanceRecordAsync(
             ToolMaintenanceRecord maintenanceRecord,
             CancellationToken cancellationToken = default) =>

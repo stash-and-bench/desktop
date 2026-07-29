@@ -3,10 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.ModelKits;
+using ModelKitManager.Application.Persistence;
 using ModelKitManager.Application.Workshop;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
+using ModelKitManager.Domain.ValueObjects;
 using ModelKitManager.Infrastructure.Persistence;
 
 namespace ModelKitManager.Tests.Workshop;
@@ -73,6 +76,221 @@ public sealed class WorkshopPersistenceTests
 
         Assert.True(await store.DeleteToolAsync(created.Id));
         Assert.Null(await store.GetToolDetailsAsync(created.Id));
+    }
+
+    [Fact]
+    public async Task EfWorkshopStore_CreatesEditsAndDeletesMaintenanceRecord()
+    {
+        await using var connection = CreateOpenConnection();
+        int toolId;
+        await using (var dbContext = CreateContext(connection))
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+            var category = new ToolCategory { Name = "Airbrushes" };
+            dbContext.ToolCategories.Add(category);
+            await dbContext.SaveChangesAsync();
+
+            var tool = new Tool
+            {
+                Name = "Detail airbrush",
+                ToolCategoryId = category.Id
+            };
+            dbContext.Tools.Add(tool);
+            await dbContext.SaveChangesAsync();
+            toolId = tool.Id;
+        }
+
+        var store = new EfWorkshopStore(CreateFactory(connection));
+        var created = await store.AddMaintenanceRecordAsync(
+            new ToolMaintenanceRecord
+            {
+                ToolId = toolId,
+                MaintenanceDate = new DateOnly(2026, 7, 20),
+                MaintenanceType = MaintenanceType.Cleaning,
+                Description = "Flushed paint path",
+                PartsReplaced = "Needle seal",
+                OriginalCostAmount = 15,
+                OriginalCostCurrency = CurrencyCode.Usd,
+                CostUsd = 15,
+                PerformedBy = "Owner",
+                NextMaintenanceDate = new DateOnly(2026, 8, 20),
+                Notes = "Used approved lubricant"
+            });
+
+        Assert.True(created.Id > 0);
+        created.MaintenanceType = MaintenanceType.Repair;
+        created.Description = "Replaced needle seal";
+        created.CostUsd = 18;
+        created.NextMaintenanceDate = new DateOnly(2026, 9, 20);
+        Assert.True(await store.UpdateMaintenanceRecordAsync(created));
+
+        var updated = await store.GetMaintenanceRecordDetailsAsync(created.Id);
+        Assert.NotNull(updated);
+        Assert.Equal("Detail airbrush", updated.ToolName);
+        Assert.Equal(MaintenanceType.Repair, updated.MaintenanceType);
+        Assert.Equal("Replaced needle seal", updated.Description);
+        Assert.Equal(18, updated.CostUsd);
+        Assert.Equal(new DateOnly(2026, 9, 20), updated.NextMaintenanceDate);
+
+        Assert.True(await store.DeleteMaintenanceRecordAsync(created.Id));
+        Assert.Empty(await store.ListMaintenanceHistoryAsync(toolId));
+        Assert.Null(await store.GetMaintenanceRecordDetailsAsync(created.Id));
+    }
+
+    [Fact]
+    public async Task MaintenanceHistory_UsesNewestDateThenGreatestIdForActiveSchedule()
+    {
+        await using var connection = CreateOpenConnection();
+        int toolId;
+        int sameDateFirstId;
+        int sameDateLastId;
+        await using (var dbContext = CreateContext(connection))
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+            var category = new ToolCategory { Name = "Cutting" };
+            dbContext.ToolCategories.Add(category);
+            await dbContext.SaveChangesAsync();
+
+            var tool = new Tool
+            {
+                Name = "Precision knife",
+                ToolCategoryId = category.Id,
+                IsMaintenanceTrackingEnabled = true
+            };
+            dbContext.Tools.Add(tool);
+            await dbContext.SaveChangesAsync();
+            toolId = tool.Id;
+
+            var older = new ToolMaintenanceRecord
+            {
+                ToolId = tool.Id,
+                MaintenanceDate = new DateOnly(2026, 6, 1),
+                MaintenanceType = MaintenanceType.Cleaning,
+                Description = "Older record",
+                NextMaintenanceDate = new DateOnly(2026, 7, 1)
+            };
+            var sameDateFirst = new ToolMaintenanceRecord
+            {
+                ToolId = tool.Id,
+                MaintenanceDate = new DateOnly(2026, 7, 15),
+                MaintenanceType = MaintenanceType.Inspection,
+                Description = "First record on latest date",
+                NextMaintenanceDate = new DateOnly(2026, 8, 1)
+            };
+            var sameDateLast = new ToolMaintenanceRecord
+            {
+                ToolId = tool.Id,
+                MaintenanceDate = new DateOnly(2026, 7, 15),
+                MaintenanceType = MaintenanceType.Repair,
+                Description = "Last record on latest date",
+                NextMaintenanceDate = new DateOnly(2026, 9, 1)
+            };
+            dbContext.ToolMaintenanceRecords.AddRange(
+                older,
+                sameDateFirst,
+                sameDateLast);
+            await dbContext.SaveChangesAsync();
+            sameDateFirstId = sameDateFirst.Id;
+            sameDateLastId = sameDateLast.Id;
+        }
+
+        var store = new EfWorkshopStore(CreateFactory(connection));
+        var history = await store.ListMaintenanceHistoryAsync(toolId);
+        var details = await store.GetToolDetailsAsync(toolId);
+
+        Assert.Equal(
+            [sameDateLastId, sameDateFirstId],
+            history.Take(2).Select(record => record.Id));
+        Assert.NotNull(details);
+        Assert.Equal(new DateOnly(2026, 7, 15), details.LastMaintenanceDate);
+        Assert.Equal(MaintenanceType.Repair, details.LastMaintenanceType);
+        Assert.Equal(new DateOnly(2026, 9, 1), details.NextMaintenanceDate);
+    }
+
+    [Fact]
+    public async Task MaintenanceDue_UsesActiveScheduleTrackingFiltersAndThirtyDayWindow()
+    {
+        await using var connection = CreateOpenConnection();
+        var seeded = await SeedMaintenanceDueAsync(connection);
+        var service = CreateWorkshopService(
+            new EfWorkshopStore(CreateFactory(connection)),
+            new FixedTimeProvider(FixedTimestamp));
+
+        var all = await service.ListMaintenanceDueAsync();
+
+        Assert.Equal(
+            [
+                seeded.OverdueToolId,
+                seeded.DueTodayToolId,
+                seeded.WindowBoundaryToolId
+            ],
+            all.Select(item => item.ToolId));
+        Assert.Collection(
+            all,
+            item =>
+            {
+                Assert.Equal(ToolMaintenanceState.Overdue, item.MaintenanceState);
+                Assert.Equal(-1, item.DaysUntilDue);
+            },
+            item =>
+            {
+                Assert.Equal(ToolMaintenanceState.DueToday, item.MaintenanceState);
+                Assert.Equal(0, item.DaysUntilDue);
+            },
+            item =>
+            {
+                Assert.Equal(ToolMaintenanceState.Upcoming, item.MaintenanceState);
+                Assert.Equal(30, item.DaysUntilDue);
+            });
+
+        await AssertSingleDueFilterAsync(
+            service,
+            new MaintenanceDueQuery
+            {
+                MaintenanceState = ToolMaintenanceState.Overdue
+            },
+            seeded.OverdueToolId);
+        await AssertSingleDueFilterAsync(
+            service,
+            new MaintenanceDueQuery
+            {
+                MaintenanceState = ToolMaintenanceState.DueToday
+            },
+            seeded.DueTodayToolId);
+        await AssertSingleDueFilterAsync(
+            service,
+            new MaintenanceDueQuery
+            {
+                MaintenanceState = ToolMaintenanceState.Upcoming
+            },
+            seeded.WindowBoundaryToolId);
+        await AssertSingleDueFilterAsync(
+            service,
+            new MaintenanceDueQuery
+            {
+                CategoryId = seeded.SecondaryCategoryId
+            },
+            seeded.WindowBoundaryToolId);
+        await AssertSingleDueFilterAsync(
+            service,
+            new MaintenanceDueQuery
+            {
+                MaintenanceType = MaintenanceType.Repair
+            },
+            seeded.DueTodayToolId);
+
+        Assert.Empty(
+            await service.ListMaintenanceDueAsync(
+                new MaintenanceDueQuery
+                {
+                    MaintenanceState = ToolMaintenanceState.NotTracked
+                }));
+        Assert.Empty(
+            await service.ListMaintenanceDueAsync(
+                new MaintenanceDueQuery
+                {
+                    MaintenanceState = ToolMaintenanceState.NoSchedule
+                }));
     }
 
     [Fact]
@@ -512,6 +730,138 @@ public sealed class WorkshopPersistenceTests
             bench.Id);
     }
 
+    private static async Task<MaintenanceDueSeedResult> SeedMaintenanceDueAsync(
+        SqliteConnection connection)
+    {
+        await using var dbContext = CreateContext(connection);
+        await dbContext.Database.EnsureCreatedAsync();
+
+        var primaryCategory = new ToolCategory { Name = "Airbrushes" };
+        var secondaryCategory = new ToolCategory { Name = "Power tools" };
+        dbContext.ToolCategories.AddRange(primaryCategory, secondaryCategory);
+        await dbContext.SaveChangesAsync();
+
+        var overdue = CreateDueTool("Overdue airbrush", primaryCategory.Id);
+        var dueToday = CreateDueTool("Due today compressor", primaryCategory.Id);
+        var windowBoundary = CreateDueTool(
+            "Window boundary drill",
+            secondaryCategory.Id);
+        var outsideWindow = CreateDueTool(
+            "Outside window sander",
+            secondaryCategory.Id);
+        var trackingDisabled = CreateDueTool(
+            "Tracking disabled cutter",
+            primaryCategory.Id);
+        trackingDisabled.IsMaintenanceTrackingEnabled = false;
+        var noSchedule = CreateDueTool("No schedule knife", primaryCategory.Id);
+        var staleSchedule = CreateDueTool(
+            "Stale schedule saw",
+            primaryCategory.Id);
+        dbContext.Tools.AddRange(
+            overdue,
+            dueToday,
+            windowBoundary,
+            outsideWindow,
+            trackingDisabled,
+            noSchedule,
+            staleSchedule);
+        await dbContext.SaveChangesAsync();
+
+        dbContext.ToolMaintenanceRecords.AddRange(
+            CreateDueRecord(
+                overdue.Id,
+                MaintenanceType.Cleaning,
+                new DateOnly(2026, 7, 28)),
+            CreateDueRecord(
+                dueToday.Id,
+                MaintenanceType.Repair,
+                new DateOnly(2026, 7, 29)),
+            CreateDueRecord(
+                windowBoundary.Id,
+                MaintenanceType.Lubrication,
+                new DateOnly(2026, 8, 28)),
+            CreateDueRecord(
+                outsideWindow.Id,
+                MaintenanceType.Calibration,
+                new DateOnly(2026, 8, 29)),
+            CreateDueRecord(
+                trackingDisabled.Id,
+                MaintenanceType.Inspection,
+                new DateOnly(2026, 7, 29)),
+            new ToolMaintenanceRecord
+            {
+                ToolId = staleSchedule.Id,
+                MaintenanceDate = new DateOnly(2026, 6, 1),
+                MaintenanceType = MaintenanceType.Inspection,
+                Description = "Stale due schedule",
+                NextMaintenanceDate = new DateOnly(2026, 7, 29)
+            },
+            new ToolMaintenanceRecord
+            {
+                ToolId = staleSchedule.Id,
+                MaintenanceDate = new DateOnly(2026, 7, 1),
+                MaintenanceType = MaintenanceType.Cleaning,
+                Description = "Active schedule outside the window",
+                NextMaintenanceDate = new DateOnly(2026, 8, 29)
+            });
+        await dbContext.SaveChangesAsync();
+
+        return new MaintenanceDueSeedResult(
+            overdue.Id,
+            dueToday.Id,
+            windowBoundary.Id,
+            secondaryCategory.Id);
+    }
+
+    private static Tool CreateDueTool(string name, int categoryId)
+    {
+        return new Tool
+        {
+            Name = name,
+            ToolCategoryId = categoryId,
+            IsMaintenanceTrackingEnabled = true
+        };
+    }
+
+    private static ToolMaintenanceRecord CreateDueRecord(
+        int toolId,
+        MaintenanceType maintenanceType,
+        DateOnly nextMaintenanceDate)
+    {
+        return new ToolMaintenanceRecord
+        {
+            ToolId = toolId,
+            MaintenanceDate = new DateOnly(2026, 7, 1),
+            MaintenanceType = maintenanceType,
+            Description = "Scheduled maintenance",
+            NextMaintenanceDate = nextMaintenanceDate
+        };
+    }
+
+    private static WorkshopService CreateWorkshopService(
+        IWorkshopStore workshopStore,
+        TimeProvider timeProvider)
+    {
+        return new WorkshopService(
+            workshopStore,
+            new ModelKitManager.Tests.FakeLookupStore<Manufacturer>(),
+            new ModelKitManager.Tests.FakeLookupStore<Seller>(),
+            new ModelKitManager.Tests.FakeLookupStore<ToolCategory>(),
+            new ModelKitManager.Tests.FakeLookupStore<ConsumableCategory>(),
+            new ModelKitManager.Tests.FakeLookupStore<StorageLocation>(),
+            new CurrencyOptions { LocalCurrency = "UAH" },
+            timeProvider);
+    }
+
+    private static async Task AssertSingleDueFilterAsync(
+        IWorkshopService service,
+        MaintenanceDueQuery query,
+        int expectedToolId)
+    {
+        var item = Assert.Single(await service.ListMaintenanceDueAsync(query));
+        Assert.Equal(expectedToolId, item.ToolId);
+    }
+
     private static void AssertIndex(
         Microsoft.EntityFrameworkCore.Metadata.IEntityType entityType,
         params string[] propertyNames)
@@ -588,4 +938,10 @@ public sealed class WorkshopPersistenceTests
         int PrimaryCategoryId,
         int PrimaryManufacturerId,
         int PrimaryStorageLocationId);
+
+    private sealed record MaintenanceDueSeedResult(
+        int OverdueToolId,
+        int DueTodayToolId,
+        int WindowBoundaryToolId,
+        int SecondaryCategoryId);
 }

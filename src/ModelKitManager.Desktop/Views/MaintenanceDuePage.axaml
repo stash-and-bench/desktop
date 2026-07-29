@@ -1,0 +1,104 @@
+<UserControl
+    x:Class="ModelKitManager.Desktop.Views.MaintenanceDuePage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ModelKitManager.Desktop.Controls">
+
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+    <Border Classes="command-bar">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
+        </StackPanel>
+        <Button Grid.Column="1" Command="{Binding RefreshCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Width="16" Height="16" Data="{StaticResource IconRefresh}" />
+            <TextBlock Text="Refresh" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="1" Classes="card" Padding="16,16,4,4">
+      <UniformGrid Columns="4">
+        <StackPanel Classes="filter-cell">
+          <TextBlock Text="Due status" Classes="field-label" />
+          <controls:WheelComboBox ItemsSource="{Binding States}" SelectedItem="{Binding SelectedStateFilter}" Classes="form-input" HorizontalAlignment="Stretch">
+            <controls:WheelComboBox.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+            </controls:WheelComboBox.ItemTemplate>
+          </controls:WheelComboBox>
+        </StackPanel>
+        <StackPanel Classes="filter-cell">
+          <TextBlock Text="Tool category" Classes="field-label" />
+          <controls:WheelComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" Classes="form-input" HorizontalAlignment="Stretch">
+            <controls:WheelComboBox.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+            </controls:WheelComboBox.ItemTemplate>
+          </controls:WheelComboBox>
+        </StackPanel>
+        <StackPanel Classes="filter-cell">
+          <TextBlock Text="Maintenance type" Classes="field-label" />
+          <controls:WheelComboBox ItemsSource="{Binding MaintenanceTypes}" SelectedItem="{Binding SelectedMaintenanceTypeFilter}" Classes="form-input" HorizontalAlignment="Stretch">
+            <controls:WheelComboBox.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+            </controls:WheelComboBox.ItemTemplate>
+          </controls:WheelComboBox>
+        </StackPanel>
+        <StackPanel Classes="filter-cell">
+          <TextBlock Text="Filters" Classes="field-label" />
+          <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+      </UniformGrid>
+    </Border>
+
+    <Border Grid.Row="2" Classes="card">
+      <Grid RowDefinitions="Auto,*">
+        <ProgressBar Classes="page-progress" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+        <Grid Grid.Row="1">
+          <DataGrid
+              Classes="modern-grid"
+              ItemsSource="{Binding Items}"
+              AutoGenerateColumns="False"
+              IsReadOnly="True"
+              HeadersVisibility="Column"
+              BorderThickness="0"
+              Margin="1"
+              IsVisible="{Binding HasItems}"
+              ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Tool" Binding="{Binding ToolName}" Width="*" />
+              <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="160" />
+              <DataGridTextColumn Header="Tool status" Binding="{Binding ToolStatus}" Width="120" />
+              <DataGridTextColumn Header="Last maintenance" Binding="{Binding LastMaintenanceDate}" Width="130" />
+              <DataGridTextColumn Header="Type" Binding="{Binding LastMaintenanceType}" Width="130" />
+              <DataGridTextColumn Header="Next maintenance" Binding="{Binding NextMaintenanceDate}" Width="135" />
+              <DataGridTextColumn Header="Due status" Binding="{Binding MaintenanceState}" Width="110" />
+              <DataGridTextColumn Header="Timing" Binding="{Binding Timing}" Width="130" />
+              <DataGridTemplateColumn Header="Action" Width="90">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Button
+                        Content="Open"
+                        Classes="compact"
+                        Command="{Binding DataContext.OpenToolCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                        CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <Border IsVisible="{Binding HasNoItems}" Margin="18" Classes="empty-state">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+              <PathIcon Width="28" Height="28" Data="{StaticResource IconView}" Foreground="{DynamicResource MutedTextBrush}" />
+              <TextBlock Text="Nothing due" Classes="section-title" HorizontalAlignment="Center" />
+              <TextBlock Text="No tracked tools match the current 30-day maintenance window and filters." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

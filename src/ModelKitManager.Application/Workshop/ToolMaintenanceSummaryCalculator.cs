@@ -21,7 +21,7 @@ public static class ToolMaintenanceSummaryCalculator
         {
             < 0 => ToolMaintenanceState.Overdue,
             0 => ToolMaintenanceState.DueToday,
-            _ => ToolMaintenanceState.Scheduled
+            _ => ToolMaintenanceState.Upcoming
         };
     }
 }

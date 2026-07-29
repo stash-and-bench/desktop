@@ -47,6 +47,7 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
         IsMaintenanceTrackingEnabled = tool.IsMaintenanceTrackingEnabled;
         MaintenanceTracking = tool.IsMaintenanceTrackingEnabled ? "Enabled" : "Disabled";
         LastMaintenanceDate = FormatDate(tool.LastMaintenanceDate);
+        LastMaintenanceType = tool.LastMaintenanceType?.ToDisplayName() ?? EmptyValue;
         NextMaintenanceDate = FormatDate(tool.NextMaintenanceDate);
         MaintenanceState = tool.MaintenanceState.ToDisplayName();
         UpdatedAt = tool.UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
@@ -107,6 +108,8 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
     public string MaintenanceTracking { get; }
 
     public string LastMaintenanceDate { get; }
+
+    public string LastMaintenanceType { get; }
 
     public string NextMaintenanceDate { get; }
 

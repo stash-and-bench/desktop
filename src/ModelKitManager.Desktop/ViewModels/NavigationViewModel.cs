@@ -15,6 +15,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly ToolsListViewModel _tools;
     private readonly ToolEditViewModel _toolEditor;
     private readonly ToolCategoriesViewModel _toolCategories;
+    private readonly MaintenanceEditViewModel _maintenanceEditor;
+    private readonly MaintenanceDueViewModel _maintenanceDue;
     private bool _keepEditorStateOnNextSelection;
     private bool _isUpdatingSelection;
 
@@ -41,6 +43,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         ToolsListViewModel tools,
         ToolEditViewModel toolEditor,
         ToolCategoriesViewModel toolCategories,
+        MaintenanceEditViewModel maintenanceEditor,
+        MaintenanceDueViewModel maintenanceDue,
         ImportViewModel import,
         ExportViewModel export,
         BackupViewModel backup,
@@ -53,6 +57,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _tools = tools;
         _toolEditor = toolEditor;
         _toolCategories = toolCategories;
+        _maintenanceEditor = maintenanceEditor;
+        _maintenanceDue = maintenanceDue;
         _dialogs = dialogs;
 
         _kits.NewKitRequested += OnNewKitRequested;
@@ -62,9 +68,14 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _tools.NewToolRequested += OnNewToolRequested;
         _tools.EditToolRequested += OnEditToolRequested;
         _tools.ManageCategoriesRequested += OnManageCategoriesRequested;
+        _tools.AddMaintenanceRequested += OnAddMaintenanceRequested;
+        _tools.EditMaintenanceRequested += OnEditMaintenanceRequested;
         _toolEditor.Saved += OnToolSaved;
         _toolEditor.CancelRequested += OnToolEditCanceled;
         _toolCategories.CloseRequested += OnToolCategoriesClosed;
+        _maintenanceEditor.Saved += OnMaintenanceSaved;
+        _maintenanceEditor.CancelRequested += OnMaintenanceEditCanceled;
+        _maintenanceDue.OpenToolRequested += OnMaintenanceDueToolRequested;
         import.ImportCompleted += OnImportCompleted;
 
         PrimaryItems = new ObservableCollection<NavigationItemViewModel>
@@ -77,7 +88,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
         WorkshopItems = new ObservableCollection<NavigationItemViewModel>
         {
-            new("Tools", FluentIconData.Tools, NavigationPageKey.Tools, tools)
+            new("Tools", FluentIconData.Tools, NavigationPageKey.Tools, tools),
+            new(
+                "Maintenance Due",
+                FluentIconData.Maintenance,
+                NavigationPageKey.MaintenanceDue,
+                maintenanceDue)
         };
 
         ToolItems = new ObservableCollection<NavigationItemViewModel>
@@ -127,6 +143,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void NavigateToTools()
     {
         NavigateTo(NavigationPageKey.Tools);
+    }
+
+    [RelayCommand]
+    private void NavigateToMaintenanceDue()
+    {
+        NavigateTo(NavigationPageKey.MaintenanceDue);
     }
 
     [RelayCommand]
@@ -288,6 +310,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
             case ToolsListViewModel:
                 RunNavigationTask(() => _tools.InitializeAsync(), "Could not load tools");
                 break;
+            case MaintenanceDueViewModel:
+                RunNavigationTask(
+                    () => _maintenanceDue.InitializeAsync(),
+                    "Could not load maintenance due");
+                break;
             case BackupViewModel backup:
                 RunNavigationTask(backup.InitializeAsync, "Could not load backups");
                 break;
@@ -339,6 +366,36 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
+    private async void OnAddMaintenanceRequested(object? sender, int toolId)
+    {
+        try
+        {
+            if (await _maintenanceEditor.StartNewAsync(toolId))
+            {
+                ShowWorkshopSubPage(_maintenanceEditor);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not add maintenance", ex);
+        }
+    }
+
+    private async void OnEditMaintenanceRequested(object? sender, int recordId)
+    {
+        try
+        {
+            if (await _maintenanceEditor.LoadForEditAsync(recordId))
+            {
+                ShowWorkshopSubPage(_maintenanceEditor);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not edit maintenance", ex);
+        }
+    }
+
     private async void OnToolSaved(object? sender, int toolId)
     {
         try
@@ -355,6 +412,47 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void OnToolEditCanceled(object? sender, EventArgs e)
     {
         NavigateTo(NavigationPageKey.Tools);
+    }
+
+    private async void OnMaintenanceSaved(object? sender, int toolId)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Tools);
+            await _tools.ReloadAsync();
+            await _tools.OpenToolDetailsAsync(toolId);
+            await _maintenanceDue.ReloadAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not reload maintenance", ex);
+        }
+    }
+
+    private async void OnMaintenanceEditCanceled(object? sender, int toolId)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Tools);
+            await _tools.OpenToolDetailsAsync(toolId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not reopen tool details", ex);
+        }
+    }
+
+    private async void OnMaintenanceDueToolRequested(object? sender, int toolId)
+    {
+        try
+        {
+            NavigateTo(NavigationPageKey.Tools);
+            await _tools.OpenToolDetailsAsync(toolId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await ShowNavigationErrorAsync("Could not open tool details", ex);
+        }
     }
 
     private async void OnToolCategoriesClosed(object? sender, EventArgs e)

@@ -10,5 +10,6 @@ public enum NavigationPageKey
     Export = 5,
     Backup = 6,
     Settings = 7,
-    Tools = 8
+    Tools = 8,
+    MaintenanceDue = 9
 }
