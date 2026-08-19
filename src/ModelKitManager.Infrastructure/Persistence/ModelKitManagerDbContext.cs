@@ -66,6 +66,8 @@ public sealed class ModelKitManagerDbContext : DbContext
 
     public DbSet<Consumable> Consumables => Set<Consumable>();
 
+    public DbSet<ConsumablePhoto> ConsumablePhotos => Set<ConsumablePhoto>();
+
     public DbSet<ToolConsumable> ToolConsumables => Set<ToolConsumable>();
 
     public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
@@ -176,6 +178,7 @@ public sealed class ModelKitManagerDbContext : DbContext
         ConfigureTool(modelBuilder);
         ConfigureToolMaintenanceRecord(modelBuilder);
         ConfigureConsumable(modelBuilder);
+        ConfigureConsumablePhoto(modelBuilder);
         ConfigureToolConsumable(modelBuilder);
     }
 
@@ -421,6 +424,39 @@ public sealed class ModelKitManagerDbContext : DbContext
         });
     }
 
+    private static void ConfigureConsumablePhoto(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ConsumablePhoto>(entity =>
+        {
+            entity.ToTable("ConsumablePhotos");
+            entity.HasKey(photo => photo.ConsumableId);
+
+            entity.Property(photo => photo.Content)
+                .HasColumnType("BLOB")
+                .IsRequired();
+            entity.Property(photo => photo.ThumbnailContent)
+                .HasColumnType("BLOB")
+                .IsRequired();
+            entity.Property(photo => photo.ContentType)
+                .HasMaxLength(32)
+                .IsRequired();
+            entity.Property(photo => photo.Width).IsRequired();
+            entity.Property(photo => photo.Height).IsRequired();
+            entity.Property(photo => photo.ContentLength).IsRequired();
+            entity.Property(photo => photo.ThumbnailWidth).IsRequired();
+            entity.Property(photo => photo.ThumbnailHeight).IsRequired();
+            entity.Property(photo => photo.ThumbnailContentLength).IsRequired();
+            ConfigureTimestamps(
+                entity.Property(photo => photo.CreatedAt),
+                entity.Property(photo => photo.UpdatedAt));
+
+            entity.HasOne(photo => photo.Consumable)
+                .WithOne(consumable => consumable.Photo)
+                .HasForeignKey<ConsumablePhoto>(photo => photo.ConsumableId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
     private static void ConfigureLookup<TLookup>(ModelBuilder modelBuilder, string tableName)
         where TLookup : LookupEntity
     {
@@ -619,6 +655,11 @@ public sealed class ModelKitManagerDbContext : DbContext
             UpdateConsumableTimestamps(entry, timestamp);
         }
 
+        foreach (var entry in ChangeTracker.Entries<ConsumablePhoto>())
+        {
+            UpdateConsumablePhotoTimestamps(entry, timestamp);
+        }
+
         foreach (var entry in ChangeTracker.Entries<ToolConsumable>())
         {
             if (entry.State == EntityState.Added && entry.Entity.CreatedAt == default)
@@ -737,6 +778,29 @@ public sealed class ModelKitManagerDbContext : DbContext
         else if (entry.State == EntityState.Modified)
         {
             entry.Property(consumable => consumable.CreatedAt).IsModified = false;
+            entry.Entity.UpdatedAt = timestamp;
+        }
+    }
+
+    private static void UpdateConsumablePhotoTimestamps(
+        EntityEntry<ConsumablePhoto> entry,
+        DateTimeOffset timestamp)
+    {
+        if (entry.State == EntityState.Added)
+        {
+            if (entry.Entity.CreatedAt == default)
+            {
+                entry.Entity.CreatedAt = timestamp;
+            }
+
+            if (entry.Entity.UpdatedAt == default)
+            {
+                entry.Entity.UpdatedAt = timestamp;
+            }
+        }
+        else if (entry.State == EntityState.Modified)
+        {
+            entry.Property(photo => photo.CreatedAt).IsModified = false;
             entry.Entity.UpdatedAt = timestamp;
         }
     }

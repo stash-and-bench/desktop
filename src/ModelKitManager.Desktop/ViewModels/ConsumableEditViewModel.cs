@@ -1,7 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using ModelKitManager.Application.ConsumablePhotos;
 using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.Results;
@@ -13,7 +17,9 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
-public sealed partial class ConsumableEditViewModel : PageViewModelBase
+public sealed partial class ConsumableEditViewModel
+    : PageViewModelBase,
+      IDisposable
 {
     private const int MaxNameLength = 200;
     private const int MaxProductCodeLength = 100;
@@ -28,9 +34,20 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
     private readonly ICurrencyConversionService _currencyConversionService;
     private readonly CurrencyOptions _currencyOptions;
     private readonly ILocalCurrencySettingsService _localCurrencySettings;
+    private readonly IConsumablePhotoService? _photoService;
+    private readonly IConsumablePhotoProcessor? _photoProcessor;
+    private readonly IConsumablePhotoFileOpenService? _photoFiles;
+    private readonly IConsumablePhotoBitmapService? _photoBitmaps;
+    private readonly IConsumablePhotoPreviewService? _photoPreviewService;
+    private readonly ILogger<ConsumableEditViewModel> _logger;
     private bool _lookupsLoaded;
     private bool _isFormattingAmountText;
     private string _currentLocalCurrencyCode;
+    private bool _hadStoredPhoto;
+    private ProcessedConsumablePhoto? _pendingPhoto;
+    private ConsumablePhotoChangeKind _photoChangeKind;
+    private byte[]? _photoContentForPreview;
+    private CancellationTokenSource? _photoProcessingCancellation;
 
     [ObservableProperty]
     private int? consumableId;
@@ -158,6 +175,18 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
     [ObservableProperty]
     private string? formValidationMessage;
 
+    [ObservableProperty]
+    private IImage? photoPreview;
+
+    [ObservableProperty]
+    private string photoStatusText = "No photo selected.";
+
+    [ObservableProperty]
+    private string? photoValidationMessage;
+
+    [ObservableProperty]
+    private bool isProcessingPhoto;
+
     public ConsumableEditViewModel(
         IWorkshopService workshop,
         IKitLookupService kitLookups,
@@ -165,7 +194,13 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
         IUserDialogService dialogs,
         ICurrencyConversionService currencyConversionService,
         CurrencyOptions currencyOptions,
-        ILocalCurrencySettingsService localCurrencySettings)
+        ILocalCurrencySettingsService localCurrencySettings,
+        IConsumablePhotoService? photoService = null,
+        IConsumablePhotoProcessor? photoProcessor = null,
+        IConsumablePhotoFileOpenService? photoFiles = null,
+        IConsumablePhotoBitmapService? photoBitmaps = null,
+        IConsumablePhotoPreviewService? photoPreviewService = null,
+        ILogger<ConsumableEditViewModel>? logger = null)
         : base("Add Consumable", "Workshop stock inventory")
     {
         _workshop = workshop;
@@ -175,6 +210,12 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
         _currencyConversionService = currencyConversionService;
         _currencyOptions = currencyOptions;
         _localCurrencySettings = localCurrencySettings;
+        _photoService = photoService;
+        _photoProcessor = photoProcessor;
+        _photoFiles = photoFiles;
+        _photoBitmaps = photoBitmaps;
+        _photoPreviewService = photoPreviewService;
+        _logger = logger ?? NullLogger<ConsumableEditViewModel>.Instance;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;
         _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
@@ -247,6 +288,16 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
 
     public bool ShowsPackageSize => IsExactQuantity || IsApproximateLevel;
 
+    public bool HasPhotoPreview => PhotoPreview is not null;
+
+    public bool HasNoPhotoPreview => PhotoPreview is null;
+
+    public bool CanRemovePhoto =>
+        _hadStoredPhoto || _pendingPhoto is not null;
+
+    public string SelectPhotoButtonText =>
+        CanRemovePhoto ? "Replace photo" : "Select photo";
+
     public string TrackingHelpText => SelectedTrackingMode?.TrackingMode switch
     {
         ConsumableTrackingMode.ExactQuantity =>
@@ -283,6 +334,7 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
             }
 
             ApplyConsumable(consumable);
+            await LoadStoredPhotoAsync(id, cancellationToken);
             StatusText = "Ready";
             return true;
         }
@@ -318,9 +370,11 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
                 ? await _workshop.UpdateConsumableAsync(
                     ConsumableId!.Value,
                     consumable,
+                    CreatePhotoChange(),
                     cancellationToken)
                 : await _workshop.CreateConsumableAsync(
                     consumable,
+                    _pendingPhoto,
                     cancellationToken);
 
             if (result.IsMissing)
@@ -340,7 +394,9 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
             }
 
             StatusText = "Consumable saved";
-            Saved?.Invoke(this, result.Value.Id);
+            var savedId = result.Value.Id;
+            ClearPhotoState();
+            Saved?.Invoke(this, savedId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -372,7 +428,135 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void Cancel() => CancelRequested?.Invoke(this, EventArgs.Empty);
+    private void Cancel()
+    {
+        ClearPhotoState();
+        CancelRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private async Task SelectPhotoAsync(CancellationToken cancellationToken)
+    {
+        if (_photoFiles is null
+            || _photoProcessor is null
+            || _photoBitmaps is null)
+        {
+            PhotoValidationMessage =
+                "Photo selection is not available in this application session.";
+            return;
+        }
+
+        _photoProcessingCancellation?.Cancel();
+        var processingCancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _photoProcessingCancellation = processingCancellation;
+
+        try
+        {
+            await using var selection =
+                await _photoFiles.SelectAsync(processingCancellation.Token);
+            if (selection is null)
+            {
+                return;
+            }
+
+            IsProcessingPhoto = true;
+            IsBusy = true;
+            StatusText = "Processing photo";
+            PhotoValidationMessage = null;
+
+            var processed = await Task.Run(
+                () => _photoProcessor.ProcessAsync(
+                    selection.Content,
+                    processingCancellation.Token),
+                processingCancellation.Token);
+            if (!_photoBitmaps.TryCreate(processed.Content, out var preview)
+                || preview is null)
+            {
+                throw new ConsumablePhotoProcessingException(
+                    ConsumablePhotoProcessingError.DecodeFailed,
+                    "The processed photo could not be previewed.");
+            }
+
+            ReplacePhotoPreview(preview);
+            _pendingPhoto = processed;
+            _photoContentForPreview = processed.Content;
+            _photoChangeKind = ConsumablePhotoChangeKind.Replace;
+            PhotoStatusText =
+                $"{selection.FileName} · {processed.Width} × {processed.Height} · "
+                + $"{FormatBytes(processed.Content.Length)}";
+            StatusText = "Photo ready";
+            NotifyPhotoStateChanged();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Photo selection canceled";
+        }
+        catch (ConsumablePhotoProcessingException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Consumable photo processing failed with {ProcessingError}.",
+                ex.Error);
+            PhotoValidationMessage = ex.Message;
+            StatusText = "Photo not changed";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the selected consumable photo.");
+            PhotoValidationMessage =
+                "The selected photo could not be read. It may have become unavailable.";
+            StatusText = "Photo not changed";
+        }
+        finally
+        {
+            if (ReferenceEquals(
+                    _photoProcessingCancellation,
+                    processingCancellation))
+            {
+                _photoProcessingCancellation = null;
+            }
+
+            processingCancellation.Dispose();
+            IsProcessingPhoto = false;
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void RemovePhoto()
+    {
+        ReplacePhotoPreview(null);
+        _pendingPhoto = null;
+        _photoContentForPreview = null;
+        _photoChangeKind = _hadStoredPhoto
+            ? ConsumablePhotoChangeKind.Remove
+            : ConsumablePhotoChangeKind.Unchanged;
+        PhotoStatusText = _hadStoredPhoto
+            ? "The stored photo will be removed when you save."
+            : "No photo selected.";
+        PhotoValidationMessage = null;
+        NotifyPhotoStateChanged();
+    }
+
+    [RelayCommand]
+    private async Task OpenPhotoPreviewAsync(CancellationToken cancellationToken)
+    {
+        if (_photoPreviewService is null || _photoContentForPreview is null)
+        {
+            return;
+        }
+
+        if (!await _photoPreviewService.ShowAsync(
+                string.IsNullOrWhiteSpace(Name)
+                    ? "Consumable photo"
+                    : $"{Name} photo",
+                _photoContentForPreview,
+                cancellationToken))
+        {
+            PhotoValidationMessage = "The photo preview could not be opened.";
+        }
+    }
 
     [RelayCommand]
     private void ClearManufacturer() => SelectedManufacturer = null;
@@ -755,8 +939,92 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
         NotifyModeChanged();
     }
 
+    private async Task LoadStoredPhotoAsync(
+        int consumableId,
+        CancellationToken cancellationToken)
+    {
+        ClearPhotoState();
+        if (_photoService is null)
+        {
+            return;
+        }
+
+        var photo = await _photoService.GetAsync(consumableId, cancellationToken);
+        if (photo is null)
+        {
+            return;
+        }
+
+        _hadStoredPhoto = true;
+        _photoContentForPreview = photo.Content;
+        PhotoStatusText =
+            $"Stored photo · {photo.Width} × {photo.Height} · "
+            + FormatBytes(photo.ContentLength);
+
+        if (_photoBitmaps?.TryCreate(photo.Content, out var preview) == true
+            && preview is not null)
+        {
+            ReplacePhotoPreview(preview);
+        }
+        else
+        {
+            PhotoValidationMessage =
+                "The stored photo cannot be displayed. It will remain unchanged "
+                + "unless you replace or remove it.";
+        }
+
+        NotifyPhotoStateChanged();
+    }
+
+    private ConsumablePhotoChange CreatePhotoChange()
+    {
+        return _photoChangeKind switch
+        {
+            ConsumablePhotoChangeKind.Replace when _pendingPhoto is not null =>
+                ConsumablePhotoChange.Replace(_pendingPhoto),
+            ConsumablePhotoChangeKind.Remove => ConsumablePhotoChange.Remove,
+            _ => ConsumablePhotoChange.Unchanged
+        };
+    }
+
+    private void ClearPhotoState()
+    {
+        _photoProcessingCancellation?.Cancel();
+        ReplacePhotoPreview(null);
+        _hadStoredPhoto = false;
+        _pendingPhoto = null;
+        _photoContentForPreview = null;
+        _photoChangeKind = ConsumablePhotoChangeKind.Unchanged;
+        PhotoStatusText = "No photo selected.";
+        PhotoValidationMessage = null;
+        NotifyPhotoStateChanged();
+    }
+
+    private void ReplacePhotoPreview(IImage? preview)
+    {
+        var previous = PhotoPreview;
+        PhotoPreview = preview;
+        (previous as IDisposable)?.Dispose();
+    }
+
+    private void NotifyPhotoStateChanged()
+    {
+        OnPropertyChanged(nameof(HasPhotoPreview));
+        OnPropertyChanged(nameof(HasNoPhotoPreview));
+        OnPropertyChanged(nameof(CanRemovePhoto));
+        OnPropertyChanged(nameof(SelectPhotoButtonText));
+    }
+
+    private static string FormatBytes(int bytes)
+    {
+        return bytes >= 1024 * 1024
+            ? $"{bytes / (1024d * 1024d):0.##} MB"
+            : $"{Math.Max(1, bytes / 1024d):0.#} KB";
+    }
+
     private void ResetFields()
     {
+        ClearPhotoState();
         ConsumableId = null;
         Name = string.Empty;
         SelectedManufacturer = null;
@@ -884,6 +1152,9 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
 
     partial void OnConsumableIdChanged(int? value) => NotifyModeChanged();
 
+    partial void OnPhotoPreviewChanged(IImage? value) =>
+        NotifyPhotoStateChanged();
+
     partial void OnSelectedTrackingModeChanged(
         ConsumableTrackingModeOption? value) => NotifyModeChanged();
 
@@ -918,6 +1189,12 @@ public sealed partial class ConsumableEditViewModel : PageViewModelBase
                 Currencies.Add(new CurrencyOption(code, CurrencyCode.Parse(code)));
             }
         }
+    }
+
+    public void Dispose()
+    {
+        _localCurrencySettings.LocalCurrencyChanged -= OnLocalCurrencyChanged;
+        ClearPhotoState();
     }
 
     private CurrencyOption? FindCurrency(string? code) =>

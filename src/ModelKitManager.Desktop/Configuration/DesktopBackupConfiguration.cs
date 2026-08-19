@@ -5,16 +5,15 @@ namespace ModelKitManager.Desktop.Configuration;
 
 internal static class DesktopBackupConfiguration
 {
-    private const string SettingsFileName = "appsettings.json";
-    private const string BackupSectionName = "Backup";
-
     public static DatabaseBackupOptions Load()
     {
         var options = new DatabaseBackupOptions
         {
             FallbackBackupFolder = GetDefaultFallbackBackupFolder()
         };
-        var settingsPath = Path.Combine(AppContext.BaseDirectory, SettingsFileName);
+        var settingsPath = Path.Combine(
+            AppContext.BaseDirectory,
+            ConfigurationNames.SettingsFileName);
 
         if (File.Exists(settingsPath))
         {
@@ -29,7 +28,9 @@ internal static class DesktopBackupConfiguration
         using var stream = File.OpenRead(settingsPath);
         using var document = JsonDocument.Parse(stream);
 
-        if (!document.RootElement.TryGetProperty(BackupSectionName, out var backupSection)
+        if (!document.RootElement.TryGetProperty(
+                ConfigurationNames.Sections.Backup,
+                out var backupSection)
             || backupSection.ValueKind != JsonValueKind.Object)
         {
             return;

@@ -1,0 +1,24 @@
+<Window
+    x:Class="ModelKitManager.Desktop.Views.ConsumablePhotoPreviewWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="900"
+    Height="700"
+    MinWidth="420"
+    MinHeight="320"
+    WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto" Margin="18" RowSpacing="14">
+    <Border Classes="card" Padding="12">
+      <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
+        <Image x:Name="PhotoImage" Stretch="Uniform" />
+      </Viewbox>
+    </Border>
+    <Button
+        Grid.Row="1"
+        Content="Close"
+        HorizontalAlignment="Right"
+        IsDefault="True"
+        IsCancel="True"
+        Click="CloseButton_OnClick" />
+  </Grid>
+</Window>

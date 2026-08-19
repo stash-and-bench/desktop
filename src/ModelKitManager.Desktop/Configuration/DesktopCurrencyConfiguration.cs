@@ -6,13 +6,12 @@ namespace ModelKitManager.Desktop.Configuration;
 
 internal static class DesktopCurrencyConfiguration
 {
-    private const string SettingsFileName = "appsettings.json";
-    private const string CurrencySectionName = "Currency";
-
     public static CurrencyOptions Load()
     {
         var options = new CurrencyOptions();
-        var settingsPath = Path.Combine(AppContext.BaseDirectory, SettingsFileName);
+        var settingsPath = Path.Combine(
+            AppContext.BaseDirectory,
+            ConfigurationNames.SettingsFileName);
 
         if (File.Exists(settingsPath))
         {
@@ -59,7 +58,9 @@ internal static class DesktopCurrencyConfiguration
         using var stream = File.OpenRead(settingsPath);
         using var document = JsonDocument.Parse(stream);
 
-        if (!document.RootElement.TryGetProperty(CurrencySectionName, out var currencySection)
+        if (!document.RootElement.TryGetProperty(
+                ConfigurationNames.Sections.Currency,
+                out var currencySection)
             || currencySection.ValueKind != JsonValueKind.Object)
         {
             return;

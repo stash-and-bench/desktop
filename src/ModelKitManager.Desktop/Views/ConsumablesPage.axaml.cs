@@ -35,6 +35,28 @@ public sealed partial class ConsumablesPage : UserControl
         }
     }
 
+    private async void ConsumablesGrid_OnLoadingRow(
+        object? sender,
+        DataGridRowEventArgs e)
+    {
+        if (DataContext is ConsumablesListViewModel viewModel
+            && e.Row.DataContext is ConsumableListItemViewModel consumable)
+        {
+            await viewModel.LoadThumbnailAsync(consumable);
+        }
+    }
+
+    private void ConsumablesGrid_OnUnloadingRow(
+        object? sender,
+        DataGridRowEventArgs e)
+    {
+        if (DataContext is ConsumablesListViewModel viewModel
+            && e.Row.DataContext is ConsumableListItemViewModel consumable)
+        {
+            viewModel.ReleaseThumbnail(consumable);
+        }
+    }
+
     private void ViewDetailsButton_OnClick(object? sender, RoutedEventArgs e)
     {
         if (_isCompactDetailsLayout)

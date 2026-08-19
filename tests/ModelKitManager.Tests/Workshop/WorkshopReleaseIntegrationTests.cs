@@ -107,6 +107,11 @@ public sealed class WorkshopReleaseIntegrationTests
         var consumables = workbook.Worksheet("Consumables");
         Assert.Equal("Airbrush Cleaner", consumables.Cell(2, 2).GetString());
         Assert.Equal("Low stock", consumables.Cell(2, 12).GetString());
+        Assert.True(consumables.Cell(2, 21).GetBoolean());
+        Assert.Equal("image/jpeg", consumables.Cell(2, 22).GetString());
+        Assert.Equal(320, consumables.Cell(2, 23).GetValue<int>());
+        Assert.Equal(240, consumables.Cell(2, 24).GetValue<int>());
+        Assert.Equal(4, consumables.Cell(2, 25).GetValue<int>());
         Assert.Equal("Expiring soon", consumables.Cell(2, 19).GetString());
 
         var relationships =
@@ -158,6 +163,9 @@ public sealed class WorkshopReleaseIntegrationTests
         Assert.Equal(3, await restored.Tools.CountAsync());
         Assert.Equal(1, await restored.ToolMaintenanceRecords.CountAsync());
         Assert.Equal(2, await restored.Consumables.CountAsync());
+        var restoredPhoto = await restored.ConsumablePhotos.SingleAsync();
+        Assert.Equal([1, 2, 3, 4], restoredPhoto.Content);
+        Assert.Equal([5, 6], restoredPhoto.ThumbnailContent);
         Assert.Equal(1, await restored.ToolConsumables.CountAsync());
         Assert.True(await restored.ToolCategories.AnyAsync());
         Assert.True(await restored.ConsumableCategories.AnyAsync());
@@ -362,6 +370,18 @@ public sealed class WorkshopReleaseIntegrationTests
                 StorageLocation = storageLocation,
                 Notes = "Keep sealed"
             };
+        lowStock.Photo = new ConsumablePhoto
+        {
+            Content = [1, 2, 3, 4],
+            ThumbnailContent = [5, 6],
+            ContentType = "image/jpeg",
+            Width = 320,
+            Height = 240,
+            ContentLength = 4,
+            ThumbnailWidth = 64,
+            ThumbnailHeight = 48,
+            ThumbnailContentLength = 2
+        };
         var outOfStock =
             new Consumable
             {

@@ -1,3 +1,4 @@
+using ModelKitManager.Application.ConsumablePhotos;
 using ModelKitManager.Domain.Entities;
 using ModelKitManager.Domain.Enums;
 
@@ -76,10 +77,40 @@ public interface IWorkshopService
         Consumable consumable,
         CancellationToken cancellationToken = default);
 
+    async Task<WorkshopSaveResult<Consumable>> CreateConsumableAsync(
+        Consumable consumable,
+        ProcessedConsumablePhoto? photo,
+        CancellationToken cancellationToken = default)
+    {
+        if (photo is not null)
+        {
+            throw new NotSupportedException(
+                "This Workshop service does not support atomic photo creation.");
+        }
+
+        return await CreateConsumableAsync(consumable, cancellationToken);
+    }
+
     Task<WorkshopSaveResult<Consumable>> UpdateConsumableAsync(
         int id,
         Consumable consumable,
         CancellationToken cancellationToken = default);
+
+    async Task<WorkshopSaveResult<Consumable>> UpdateConsumableAsync(
+        int id,
+        Consumable consumable,
+        ConsumablePhotoChange photoChange,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(photoChange);
+        if (photoChange.Kind != ConsumablePhotoChangeKind.Unchanged)
+        {
+            throw new NotSupportedException(
+                "This Workshop service does not support atomic photo updates.");
+        }
+
+        return await UpdateConsumableAsync(id, consumable, cancellationToken);
+    }
 
     Task<bool> DeleteConsumableAsync(
         int id,

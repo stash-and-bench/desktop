@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Workshop;
@@ -7,13 +8,17 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
-public sealed class ConsumableDetailsSummaryViewModel : ObservableObject
+public sealed class ConsumableDetailsSummaryViewModel
+    : ObservableObject,
+      IDisposable
 {
     private readonly CurrencyOptions _currencyOptions;
 
     public ConsumableDetailsSummaryViewModel(
         ConsumableDetailsDto consumable,
-        CurrencyOptions currencyOptions)
+        CurrencyOptions currencyOptions,
+        IImage? photo = null,
+        bool photoUnavailable = false)
     {
         _currencyOptions = currencyOptions;
         CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
@@ -73,6 +78,12 @@ public sealed class ConsumableDetailsSummaryViewModel : ObservableObject
             ConsumableListItemViewModel.FormatDate(consumable.ExpirationDate);
         ExpirationState = consumable.ExpirationState.ToDisplayName();
         UpdatedAt = consumable.UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
+        Photo = photo;
+        HasPhoto = photo is not null;
+        HasNoPhoto = photo is null;
+        PhotoStatusText = photoUnavailable
+            ? "The stored photo could not be displayed."
+            : "No photo.";
     }
 
     public int Id { get; }
@@ -139,6 +150,14 @@ public sealed class ConsumableDetailsSummaryViewModel : ObservableObject
 
     public string UpdatedAt { get; }
 
+    public IImage? Photo { get; }
+
+    public bool HasPhoto { get; }
+
+    public bool HasNoPhoto { get; }
+
+    public string PhotoStatusText { get; }
+
     public bool IsExactQuantity =>
         TrackingModeValue == ConsumableTrackingMode.ExactQuantity;
 
@@ -151,6 +170,11 @@ public sealed class ConsumableDetailsSummaryViewModel : ObservableObject
     public void NotifyLocalCurrencyChanged()
     {
         OnPropertyChanged(nameof(LocalCurrencyLabel));
+    }
+
+    public void Dispose()
+    {
+        (Photo as IDisposable)?.Dispose();
     }
 
     private static string FormatOriginalCost(

@@ -72,7 +72,12 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
         "Opened Date",
         "Expiration Date",
         "Expiration Status",
-        "Notes"
+        "Notes",
+        "Has Photo",
+        "Photo Content Type",
+        "Photo Width",
+        "Photo Height",
+        "Photo Size Bytes"
     ];
 
     private static readonly string[] RelationshipHeaders =
@@ -275,6 +280,14 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
         ApplyWorksheetFormatting(worksheet, ToolHeaders.Length);
     }
 
+    private static void SetNullableInt(IXLCell cell, int? value)
+    {
+        if (value.HasValue)
+        {
+            cell.Value = value.Value;
+        }
+    }
+
     private static void WriteMaintenanceWorksheet(
         XLWorkbook workbook,
         IReadOnlyList<ToolMaintenanceExportRow> rows,
@@ -367,6 +380,11 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
             worksheet.Cell(rowNumber, 19).Value =
                 ToDisplayName(row.ExpirationState);
             worksheet.Cell(rowNumber, 20).Value = row.Notes;
+            worksheet.Cell(rowNumber, 21).Value = row.HasPhoto;
+            worksheet.Cell(rowNumber, 22).Value = row.PhotoContentType;
+            SetNullableInt(worksheet.Cell(rowNumber, 23), row.PhotoWidth);
+            SetNullableInt(worksheet.Cell(rowNumber, 24), row.PhotoHeight);
+            SetNullableInt(worksheet.Cell(rowNumber, 25), row.PhotoSizeBytes);
         }
 
         ApplyWorksheetFormatting(worksheet, ConsumableHeaders.Length);

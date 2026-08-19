@@ -20,4 +20,5 @@ public sealed record ConsumableListItemDto(
     ConsumableExpirationState ExpirationState,
     DateOnly? PurchaseDate,
     string? Seller,
-    string? ProductUrl);
+    string? ProductUrl,
+    bool HasPhoto);

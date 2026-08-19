@@ -72,6 +72,8 @@ public sealed class Consumable
 
     public DateTimeOffset UpdatedAt { get; set; }
 
+    public ConsumablePhoto? Photo { get; set; }
+
     public ICollection<ToolConsumable> ToolConsumables { get; } =
         new List<ToolConsumable>();
 }

@@ -155,8 +155,36 @@
                 Margin="1"
                 IsVisible="{Binding HasConsumables}"
                 DoubleTapped="ConsumablesGrid_OnDoubleTapped"
+                LoadingRow="ConsumablesGrid_OnLoadingRow"
+                UnloadingRow="ConsumablesGrid_OnUnloadingRow"
                 ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Photo" Width="58">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <Border
+                          Width="42"
+                          Height="42"
+                          Classes="empty-state"
+                          Padding="2">
+                        <Grid>
+                          <Image
+                              Source="{Binding Thumbnail}"
+                              Stretch="Uniform"
+                              IsVisible="{Binding HasThumbnail}" />
+                          <PathIcon
+                              Width="18"
+                              Height="18"
+                              Data="{StaticResource IconView}"
+                              Foreground="{DynamicResource MutedTextBrush}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              IsVisible="{Binding HasNoThumbnail}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="190" />
                 <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="160" />
                 <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="140" />
@@ -214,6 +242,44 @@
                   <PathIcon Data="{StaticResource IconBack}" />
                 </Button>
               </Grid>
+
+              <Border Height="1" Background="{DynamicResource BorderBrush}" />
+              <StackPanel Spacing="8">
+                <TextBlock Text="Photo" Classes="field-label" />
+                <Border
+                    MinHeight="150"
+                    MaxHeight="300"
+                    Classes="empty-state"
+                    Padding="8">
+                  <Grid>
+                    <Image
+                        Source="{Binding SelectedConsumableDetails.Photo}"
+                        Stretch="Uniform"
+                        IsVisible="{Binding SelectedConsumableDetails.HasPhoto}" />
+                    <StackPanel
+                        IsVisible="{Binding SelectedConsumableDetails.HasNoPhoto}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="6">
+                      <PathIcon
+                          Width="28"
+                          Height="28"
+                          Data="{StaticResource IconView}"
+                          Foreground="{DynamicResource MutedTextBrush}" />
+                      <TextBlock
+                          Text="{Binding SelectedConsumableDetails.PhotoStatusText}"
+                          Classes="muted"
+                          TextAlignment="Center"
+                          TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <Button
+                    Content="Open larger preview"
+                    Command="{Binding OpenSelectedPhotoCommand}"
+                    IsVisible="{Binding SelectedConsumableDetails.HasPhoto}"
+                    HorizontalAlignment="Left" />
+              </StackPanel>
 
               <Border Height="1" Background="{DynamicResource BorderBrush}" />
               <StackPanel Spacing="8">

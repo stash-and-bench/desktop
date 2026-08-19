@@ -186,6 +186,55 @@ namespace ModelKitManager.Infrastructure.Persistence.Migrations
                     b.ToTable("ConsumableCategories", (string)null);
                 });
 
+            modelBuilder.Entity("ModelKitManager.Domain.Entities.ConsumablePhoto", b =>
+                {
+                    b.Property<int>("ConsumableId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("ContentLength")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("ThumbnailContent")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("ThumbnailContentLength")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ThumbnailHeight")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ThumbnailWidth")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ConsumableId");
+
+                    b.ToTable("ConsumablePhotos", (string)null);
+                });
+
             modelBuilder.Entity("ModelKitManager.Domain.Entities.KitKind", b =>
                 {
                     b.Property<int>("Id")
@@ -744,6 +793,17 @@ namespace ModelKitManager.Infrastructure.Persistence.Migrations
                     b.Navigation("StorageLocation");
                 });
 
+            modelBuilder.Entity("ModelKitManager.Domain.Entities.ConsumablePhoto", b =>
+                {
+                    b.HasOne("ModelKitManager.Domain.Entities.Consumable", "Consumable")
+                        .WithOne("Photo")
+                        .HasForeignKey("ModelKitManager.Domain.Entities.ConsumablePhoto", "ConsumableId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Consumable");
+                });
+
             modelBuilder.Entity("ModelKitManager.Domain.Entities.ModelKit", b =>
                 {
                     b.HasOne("ModelKitManager.Domain.Entities.KitKind", "KitKind")
@@ -839,6 +899,8 @@ namespace ModelKitManager.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ModelKitManager.Domain.Entities.Consumable", b =>
                 {
+                    b.Navigation("Photo");
+
                     b.Navigation("ToolConsumables");
                 });
 
