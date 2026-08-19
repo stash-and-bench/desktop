@@ -192,6 +192,65 @@
         </Border>
 
         <Border Classes="card" Padding="18">
+          <StackPanel Spacing="12">
+            <TextBlock Text="Photo" Classes="section-title" />
+            <TextBlock
+                Text="One primary photo is normalized and stored with the database backup."
+                Classes="muted"
+                TextWrapping="Wrap" />
+
+            <Border
+                MinHeight="180"
+                MaxWidth="420"
+                HorizontalAlignment="Left"
+                Classes="empty-state"
+                Padding="10">
+              <Grid>
+                <Image
+                    Source="{Binding PhotoPreview}"
+                    MaxWidth="400"
+                    MaxHeight="280"
+                    Stretch="Uniform"
+                    IsVisible="{Binding HasPhotoPreview}" />
+                <StackPanel
+                    IsVisible="{Binding HasNoPhotoPreview}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="6">
+                  <PathIcon
+                      Width="28"
+                      Height="28"
+                      Data="{StaticResource IconView}"
+                      Foreground="{DynamicResource MutedTextBrush}" />
+                  <TextBlock Text="No photo preview" Classes="muted" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <TextBlock Text="{Binding PhotoStatusText}" Classes="caption" />
+            <TextBlock
+                Text="{Binding PhotoValidationMessage}"
+                Classes="validation"
+                TextWrapping="Wrap" />
+            <WrapPanel>
+              <Button
+                  Content="{Binding SelectPhotoButtonText}"
+                  Command="{Binding SelectPhotoCommand}"
+                  Margin="0,0,8,0" />
+              <Button
+                  Content="Open preview"
+                  Command="{Binding OpenPhotoPreviewCommand}"
+                  IsVisible="{Binding HasPhotoPreview}"
+                  Margin="0,0,8,0" />
+              <Button
+                  Content="Remove photo"
+                  Command="{Binding RemovePhotoCommand}"
+                  IsVisible="{Binding CanRemovePhoto}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="18">
           <StackPanel Spacing="8">
             <TextBlock Text="Notes" Classes="section-title" />
             <controls:MarkdownMemoEditor Text="{Binding Notes, Mode=TwoWay}" />

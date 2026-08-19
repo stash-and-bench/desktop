@@ -16,6 +16,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(DesktopBackupConfiguration.Load());
         services.AddSingleton(DesktopCurrencyConfiguration.Load());
+        services.AddSingleton(DesktopConsumablePhotoConfiguration.Load());
         services.AddLogging();
         services.AddApplication();
         services.AddInfrastructure(ModelKitManagerDatabase.GetDefaultDatabasePath());
@@ -24,6 +25,18 @@ public static class DependencyInjection
         services.AddSingleton<IExternalLinkService, ExternalLinkService>();
         services.AddSingleton<IExportFileSaveService, ExportFileSaveService>();
         services.AddSingleton<IImportFileOpenService, ImportFileOpenService>();
+        services.AddSingleton<
+            IConsumablePhotoFileOpenService,
+            ConsumablePhotoFileOpenService>();
+        services.AddSingleton<
+            IConsumablePhotoBitmapService,
+            ConsumablePhotoBitmapService>();
+        services.AddSingleton<
+            IConsumablePhotoPreviewService,
+            ConsumablePhotoPreviewService>();
+        services.AddSingleton<
+            IConsumableThumbnailCache,
+            ConsumableThumbnailCache>();
         services.AddSingleton<IApplicationThemeService, ApplicationThemeService>();
         services.AddSingleton<ILocalCurrencySettingsService, LocalCurrencySettingsService>();
 

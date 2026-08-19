@@ -1,7 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using ModelKitManager.Application.ConsumablePhotos;
 using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
@@ -12,7 +16,9 @@ using ModelKitManager.Domain.Enums;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
-public sealed partial class ConsumablesListViewModel : PageViewModelBase
+public sealed partial class ConsumablesListViewModel
+    : PageViewModelBase,
+      IDisposable
 {
     private readonly IWorkshopService _workshop;
     private readonly IKitLookupService _kitLookups;
@@ -21,11 +27,17 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
     private readonly IExternalLinkService _externalLinks;
     private readonly CurrencyOptions _currencyOptions;
     private readonly ILocalCurrencySettingsService _localCurrencySettings;
+    private readonly IConsumablePhotoService? _photoService;
+    private readonly IConsumablePhotoBitmapService? _photoBitmaps;
+    private readonly IConsumablePhotoPreviewService? _photoPreviewService;
+    private readonly IConsumableThumbnailCache? _thumbnailCache;
+    private readonly ILogger<ConsumablesListViewModel> _logger;
     private CancellationTokenSource? _refreshDebounce;
     private bool _isInitialized;
     private bool _suppressRefresh;
     private bool _suppressSelectedDetailsLoad;
     private int _detailsLoadVersion;
+    private byte[]? _selectedPhotoContent;
 
     [ObservableProperty]
     private bool isBusy;
@@ -82,7 +94,12 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         IUserDialogService dialogs,
         IExternalLinkService externalLinks,
         CurrencyOptions currencyOptions,
-        ILocalCurrencySettingsService localCurrencySettings)
+        ILocalCurrencySettingsService localCurrencySettings,
+        IConsumablePhotoService? photoService = null,
+        IConsumablePhotoBitmapService? photoBitmaps = null,
+        IConsumablePhotoPreviewService? photoPreviewService = null,
+        IConsumableThumbnailCache? thumbnailCache = null,
+        ILogger<ConsumablesListViewModel>? logger = null)
         : base("Consumables", "Workshop stock inventory")
     {
         _workshop = workshop;
@@ -92,6 +109,11 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         _externalLinks = externalLinks;
         _currencyOptions = currencyOptions;
         _localCurrencySettings = localCurrencySettings;
+        _photoService = photoService;
+        _photoBitmaps = photoBitmaps;
+        _photoPreviewService = photoPreviewService;
+        _thumbnailCache = thumbnailCache;
+        _logger = logger ?? NullLogger<ConsumablesListViewModel>.Instance;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
 
@@ -314,9 +336,91 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         await LoadDetailsCoreAsync(consumableId, cancellationToken);
     }
 
+    public async Task LoadThumbnailAsync(
+        ConsumableListItemViewModel consumable,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(consumable);
+        if (!consumable.HasPhoto
+            || consumable.ThumbnailLeaseHeld
+            || _thumbnailCache is null)
+        {
+            return;
+        }
+
+        consumable.ThumbnailLeaseHeld = true;
+        try
+        {
+            var thumbnail = await _thumbnailCache.AcquireAsync(
+                consumable.Id,
+                cancellationToken);
+            if (!consumable.ThumbnailLeaseHeld)
+            {
+                if (thumbnail is not null)
+                {
+                    _thumbnailCache.Release(consumable.Id);
+                }
+
+                return;
+            }
+
+            consumable.Thumbnail = thumbnail;
+            if (thumbnail is null)
+            {
+                consumable.ThumbnailLeaseHeld = false;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            consumable.ThumbnailLeaseHeld = false;
+        }
+        catch (Exception ex)
+        {
+            consumable.ThumbnailLeaseHeld = false;
+            _logger.LogWarning(
+                ex,
+                "Could not load the thumbnail for consumable {ConsumableId}.",
+                consumable.Id);
+        }
+    }
+
+    public void ReleaseThumbnail(ConsumableListItemViewModel consumable)
+    {
+        ArgumentNullException.ThrowIfNull(consumable);
+        if (!consumable.ThumbnailLeaseHeld)
+        {
+            return;
+        }
+
+        consumable.ThumbnailLeaseHeld = false;
+        consumable.Thumbnail = null;
+        _thumbnailCache?.Release(consumable.Id);
+    }
+
     [RelayCommand]
     private Task RefreshAsync(CancellationToken cancellationToken) =>
         ReloadAsync(cancellationToken);
+
+    [RelayCommand]
+    private async Task OpenSelectedPhotoAsync(CancellationToken cancellationToken)
+    {
+        if (_photoPreviewService is null
+            || _selectedPhotoContent is null
+            || SelectedConsumableDetails is null)
+        {
+            return;
+        }
+
+        if (!await _photoPreviewService.ShowAsync(
+                $"{SelectedConsumableDetails.Name} photo",
+                _selectedPhotoContent,
+                cancellationToken))
+        {
+            await _dialogs.ShowErrorAsync(
+                "Photo unavailable",
+                "The stored consumable photo could not be displayed.");
+        }
+    }
 
     [RelayCommand]
     private void NewConsumable() =>
@@ -499,7 +603,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
                 return;
             }
 
-            SelectedConsumableDetails = null;
+            ReplaceSelectedDetails(null);
+            _selectedPhotoContent = null;
             await RefreshCoreAsync(cancellationToken);
             StatusText = "Consumable deleted";
         }
@@ -734,10 +839,15 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
                 _workshop.ListToolConsumableRelationshipsForConsumableAsync(
                     consumableId,
                     cancellationToken);
-            await Task.WhenAll(detailsTask, relationshipsTask);
+            var photoTask = _photoService?.GetAsync(
+                    consumableId,
+                    cancellationToken)
+                ?? Task.FromResult<ConsumablePhotoDto?>(null);
+            await Task.WhenAll(detailsTask, relationshipsTask, photoTask);
 
             var details = await detailsTask;
             var relationships = await relationshipsTask;
+            var photo = await photoTask;
             if (loadVersion != _detailsLoadVersion)
             {
                 return;
@@ -745,7 +855,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
 
             if (details is null)
             {
-                SelectedConsumableDetails = null;
+                ReplaceSelectedDetails(null);
+                _selectedPhotoContent = null;
                 ReplaceRelatedTools([]);
                 await _dialogs.ShowErrorAsync(
                     "Consumable not found",
@@ -753,8 +864,18 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
                 return;
             }
 
-            SelectedConsumableDetails =
-                new ConsumableDetailsSummaryViewModel(details, _currencyOptions);
+            IImage? photoBitmap = null;
+            var photoUnavailable = photo is not null
+                && (_photoBitmaps?.TryCreate(photo.Content, out photoBitmap)
+                    != true
+                    || photoBitmap is null);
+            _selectedPhotoContent = photoUnavailable ? null : photo?.Content;
+            ReplaceSelectedDetails(
+                new ConsumableDetailsSummaryViewModel(
+                    details,
+                    _currencyOptions,
+                    photoBitmap,
+                    photoUnavailable));
             ReplaceRelatedTools(relationships);
             SetQuantityText = details.CurrentQuantity?.ToString(
                 "0.##",
@@ -870,6 +991,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
                 },
                 cancellationToken);
 
+            ReleaseAllThumbnails();
+            _thumbnailCache?.Clear();
             Consumables.Clear();
             foreach (var consumable in consumables)
             {
@@ -982,7 +1105,8 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         if (value is null)
         {
             _detailsLoadVersion++;
-            SelectedConsumableDetails = null;
+            ReplaceSelectedDetails(null);
+            _selectedPhotoContent = null;
             ReplaceRelatedTools([]);
             IsBusy = false;
             StatusText = "Ready";
@@ -1016,6 +1140,22 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
         }
     }
 
+    private void ReplaceSelectedDetails(
+        ConsumableDetailsSummaryViewModel? details)
+    {
+        var previous = SelectedConsumableDetails;
+        SelectedConsumableDetails = details;
+        previous?.Dispose();
+    }
+
+    private void ReleaseAllThumbnails()
+    {
+        foreach (var consumable in Consumables)
+        {
+            ReleaseThumbnail(consumable);
+        }
+    }
+
     private static T? FindById<T>(IEnumerable<T> values, int? id)
         where T : class
     {
@@ -1030,5 +1170,15 @@ public sealed partial class ConsumablesListViewModel : PageViewModelBase
             WorkshopLookupValueDto lookup => lookup.Id == id.Value,
             _ => false
         });
+    }
+
+    public void Dispose()
+    {
+        _refreshDebounce?.Cancel();
+        _refreshDebounce?.Dispose();
+        _localCurrencySettings.LocalCurrencyChanged -= OnLocalCurrencyChanged;
+        ReleaseAllThumbnails();
+        ReplaceSelectedDetails(null);
+        _selectedPhotoContent = null;
     }
 }

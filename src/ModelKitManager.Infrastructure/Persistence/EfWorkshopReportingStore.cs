@@ -159,7 +159,25 @@ internal sealed class EfWorkshopReportingStore : IWorkshopReportingStore
                 PurchaseDate = consumable.PurchaseDate,
                 OpenedDate = consumable.OpenedDate,
                 ExpirationDate = consumable.ExpirationDate,
-                Notes = consumable.Notes
+                Notes = consumable.Notes,
+                HasPhoto = dbContext.ConsumablePhotos.Any(
+                    photo => photo.ConsumableId == consumable.Id),
+                PhotoContentType = dbContext.ConsumablePhotos
+                    .Where(photo => photo.ConsumableId == consumable.Id)
+                    .Select(photo => photo.ContentType)
+                    .SingleOrDefault(),
+                PhotoWidth = dbContext.ConsumablePhotos
+                    .Where(photo => photo.ConsumableId == consumable.Id)
+                    .Select(photo => (int?)photo.Width)
+                    .SingleOrDefault(),
+                PhotoHeight = dbContext.ConsumablePhotos
+                    .Where(photo => photo.ConsumableId == consumable.Id)
+                    .Select(photo => (int?)photo.Height)
+                    .SingleOrDefault(),
+                PhotoSizeBytes = dbContext.ConsumablePhotos
+                    .Where(photo => photo.ConsumableId == consumable.Id)
+                    .Select(photo => (int?)photo.ContentLength)
+                    .SingleOrDefault()
             })
             .ToArrayAsync(cancellationToken);
 

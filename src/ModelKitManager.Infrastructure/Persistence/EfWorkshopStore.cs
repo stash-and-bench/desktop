@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ModelKitManager.Application.ConsumablePhotos;
 using ModelKitManager.Application.Persistence;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Application.Workshop;
@@ -686,7 +687,9 @@ public sealed class EfWorkshopStore : IWorkshopStore
                 ConsumableExpirationState.NoExpirationDate,
                 consumable.PurchaseDate,
                 consumable.Seller != null ? consumable.Seller.Name : null,
-                consumable.ProductUrl))
+                consumable.ProductUrl,
+                dbContext.ConsumablePhotos.Any(
+                    photo => photo.ConsumableId == consumable.Id)))
             .ToListAsync(cancellationToken);
     }
 
@@ -798,12 +801,32 @@ public sealed class EfWorkshopStore : IWorkshopStore
         Consumable consumable,
         CancellationToken cancellationToken = default)
     {
+        return await AddConsumableAsync(
+            consumable,
+            photo: null,
+            cancellationToken);
+    }
+
+    public async Task<Consumable> AddConsumableAsync(
+        Consumable consumable,
+        ProcessedConsumablePhoto? photo,
+        CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(consumable);
+        if (photo is not null)
+        {
+            ProcessedConsumablePhotoValidator.Validate(photo);
+        }
 
         await using var dbContext =
             await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var entity = CreateConsumable(consumable);
+        if (photo is not null)
+        {
+            entity.Photo = CreateConsumablePhoto(photo);
+        }
+
         dbContext.Consumables.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -815,7 +838,19 @@ public sealed class EfWorkshopStore : IWorkshopStore
         Consumable consumable,
         CancellationToken cancellationToken = default)
     {
+        return await UpdateConsumableAsync(
+            consumable,
+            ConsumablePhotoChange.Unchanged,
+            cancellationToken);
+    }
+
+    public async Task<bool> UpdateConsumableAsync(
+        Consumable consumable,
+        ConsumablePhotoChange photoChange,
+        CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(consumable);
+        ArgumentNullException.ThrowIfNull(photoChange);
 
         await using var dbContext =
             await _dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -830,6 +865,11 @@ public sealed class EfWorkshopStore : IWorkshopStore
         }
 
         ApplyConsumableValues(entity, consumable);
+        await ApplyConsumablePhotoChangeAsync(
+            dbContext,
+            entity.Id,
+            photoChange,
+            cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return true;
@@ -1540,5 +1580,70 @@ public sealed class EfWorkshopStore : IWorkshopStore
         target.OpenedDate = source.OpenedDate;
         target.ExpirationDate = source.ExpirationDate;
         target.Notes = source.Notes;
+    }
+
+    private static async Task ApplyConsumablePhotoChangeAsync(
+        ModelKitManagerDbContext dbContext,
+        int consumableId,
+        ConsumablePhotoChange photoChange,
+        CancellationToken cancellationToken)
+    {
+        if (photoChange.Kind == ConsumablePhotoChangeKind.Unchanged)
+        {
+            return;
+        }
+
+        var existingPhoto = await dbContext.ConsumablePhotos
+            .SingleOrDefaultAsync(
+                photo => photo.ConsumableId == consumableId,
+                cancellationToken);
+
+        if (photoChange.Kind == ConsumablePhotoChangeKind.Remove)
+        {
+            if (existingPhoto is not null)
+            {
+                dbContext.ConsumablePhotos.Remove(existingPhoto);
+            }
+
+            return;
+        }
+
+        var processedPhoto = photoChange.Photo
+            ?? throw new InvalidOperationException(
+                "A replacement photo is required for a replace operation.");
+        ProcessedConsumablePhotoValidator.Validate(processedPhoto);
+
+        if (existingPhoto is null)
+        {
+            existingPhoto = CreateConsumablePhoto(processedPhoto);
+            existingPhoto.ConsumableId = consumableId;
+            dbContext.ConsumablePhotos.Add(existingPhoto);
+            return;
+        }
+
+        ApplyConsumablePhotoValues(existingPhoto, processedPhoto);
+    }
+
+    private static ConsumablePhoto CreateConsumablePhoto(
+        ProcessedConsumablePhoto source)
+    {
+        var target = new ConsumablePhoto();
+        ApplyConsumablePhotoValues(target, source);
+        return target;
+    }
+
+    private static void ApplyConsumablePhotoValues(
+        ConsumablePhoto target,
+        ProcessedConsumablePhoto source)
+    {
+        target.Content = source.Content;
+        target.ThumbnailContent = source.ThumbnailContent;
+        target.ContentType = source.ContentType;
+        target.Width = source.Width;
+        target.Height = source.Height;
+        target.ContentLength = source.Content.Length;
+        target.ThumbnailWidth = source.ThumbnailWidth;
+        target.ThumbnailHeight = source.ThumbnailHeight;
+        target.ThumbnailContentLength = source.ThumbnailContent.Length;
     }
 }

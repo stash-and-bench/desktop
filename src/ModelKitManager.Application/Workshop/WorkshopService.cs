@@ -1,4 +1,5 @@
 using ModelKitManager.Application.Currencies;
+using ModelKitManager.Application.ConsumablePhotos;
 using ModelKitManager.Application.Persistence;
 using ModelKitManager.Application.Results;
 using ModelKitManager.Domain.Entities;
@@ -349,7 +350,22 @@ public sealed class WorkshopService : IWorkshopService
         Consumable consumable,
         CancellationToken cancellationToken = default)
     {
+        return await CreateConsumableAsync(
+            consumable,
+            photo: null,
+            cancellationToken);
+    }
+
+    public async Task<WorkshopSaveResult<Consumable>> CreateConsumableAsync(
+        Consumable consumable,
+        ProcessedConsumablePhoto? photo,
+        CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(consumable);
+        if (photo is not null)
+        {
+            ProcessedConsumablePhotoValidator.Validate(photo);
+        }
 
         var validation = await ValidateConsumableAsync(consumable, cancellationToken);
         if (!validation.IsValid)
@@ -359,6 +375,7 @@ public sealed class WorkshopService : IWorkshopService
 
         var saved = await _workshop.AddConsumableAsync(
             CreateConsumable(consumable),
+            photo,
             cancellationToken);
 
         return WorkshopSaveResult<Consumable>.Success(saved);
@@ -369,7 +386,21 @@ public sealed class WorkshopService : IWorkshopService
         Consumable consumable,
         CancellationToken cancellationToken = default)
     {
+        return await UpdateConsumableAsync(
+            id,
+            consumable,
+            ConsumablePhotoChange.Unchanged,
+            cancellationToken);
+    }
+
+    public async Task<WorkshopSaveResult<Consumable>> UpdateConsumableAsync(
+        int id,
+        Consumable consumable,
+        ConsumablePhotoChange photoChange,
+        CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(consumable);
+        ArgumentNullException.ThrowIfNull(photoChange);
 
         if (id <= 0 || !await _workshop.ConsumableExistsAsync(id, cancellationToken))
         {
@@ -385,7 +416,10 @@ public sealed class WorkshopService : IWorkshopService
         var entity = CreateConsumable(consumable);
         entity.Id = id;
 
-        if (!await _workshop.UpdateConsumableAsync(entity, cancellationToken))
+        if (!await _workshop.UpdateConsumableAsync(
+                entity,
+                photoChange,
+                cancellationToken))
         {
             return WorkshopSaveResult<Consumable>.Missing();
         }

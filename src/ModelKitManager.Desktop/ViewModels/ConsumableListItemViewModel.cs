@@ -1,10 +1,12 @@
 using System.Globalization;
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using ModelKitManager.Application.Workshop;
 using ModelKitManager.Domain.Enums;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
-public sealed class ConsumableListItemViewModel
+public sealed partial class ConsumableListItemViewModel : ObservableObject
 {
     private const string EmptyValue = "-";
 
@@ -31,6 +33,7 @@ public sealed class ConsumableListItemViewModel
         ExpirationState = consumable.ExpirationState.ToDisplayName();
         Seller = ToDisplayValue(consumable.Seller);
         ProductUrl = ToDisplayValue(consumable.ProductUrl);
+        HasPhoto = consumable.HasPhoto;
     }
 
     public int Id { get; }
@@ -66,6 +69,23 @@ public sealed class ConsumableListItemViewModel
     public string Seller { get; }
 
     public string ProductUrl { get; }
+
+    public bool HasPhoto { get; }
+
+    [ObservableProperty]
+    private IImage? thumbnail;
+
+    public bool HasThumbnail => Thumbnail is not null;
+
+    public bool HasNoThumbnail => Thumbnail is null;
+
+    internal bool ThumbnailLeaseHeld { get; set; }
+
+    partial void OnThumbnailChanged(IImage? value)
+    {
+        OnPropertyChanged(nameof(HasThumbnail));
+        OnPropertyChanged(nameof(HasNoThumbnail));
+    }
 
     private static string FormatCurrentStock(ConsumableListItemDto consumable)
     {

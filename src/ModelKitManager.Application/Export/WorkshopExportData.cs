@@ -61,6 +61,7 @@ public sealed class ToolExportRow
     public DateOnly? NextMaintenanceDate { get; init; }
 
     public string? Notes { get; init; }
+
 }
 
 public sealed class ToolMaintenanceExportRow
@@ -88,6 +89,7 @@ public sealed class ToolMaintenanceExportRow
     public DateOnly? NextMaintenanceDate { get; init; }
 
     public string? Notes { get; init; }
+
 }
 
 public sealed class ConsumableExportRow
@@ -131,6 +133,16 @@ public sealed class ConsumableExportRow
     public ConsumableExpirationState ExpirationState { get; set; }
 
     public string? Notes { get; init; }
+
+    public bool HasPhoto { get; init; }
+
+    public string? PhotoContentType { get; init; }
+
+    public int? PhotoWidth { get; init; }
+
+    public int? PhotoHeight { get; init; }
+
+    public int? PhotoSizeBytes { get; init; }
 }
 
 public sealed class ToolConsumableExportRow
