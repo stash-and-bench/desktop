@@ -411,6 +411,20 @@ the saved currency, and all detail labels use the record's code.
   `Notes`. Existing-link accounting is used to make repeated imports
   idempotent while preserving legitimate duplicate-link copies from one source
   file.
+- Scalemates validation is read-only and shares the import row checks. Import
+  commits each kit independently; newly created lookups commit separately and
+  may remain after a kit fails. The importer returns immutable partial counts,
+  typed row errors, and Completed/Canceled/Failed outcomes for parsing, storage,
+  and cancellation stops. Never discard those results or infer rollback from
+  cancellation. Kit creation reads its saved details inside the transaction,
+  honors cancellation before commit, and reports a completed commit as success.
+  The Import page runs validation before saving, supports progress/cancellation
+  and CSV error reports through the atomic export-save service, and raises its
+  change event for any committed kit or lookup so affected screens refresh.
+  Rows without links are skipped by default; importing them requires an explicit
+  option warning that retries may duplicate them. Preserve count-based matching
+  for linked rows and multiple legitimate copies. Import tests use isolated
+  temporary databases, never the active catalog.
 - CSV remains a model-kit-only export. Excel combines the same model-kit rows
   with projected Workshop reporting data in `Model Kits`, `Tools`,
   `Tool Maintenance`, `Consumables`, `Tool Consumable Relationships`,

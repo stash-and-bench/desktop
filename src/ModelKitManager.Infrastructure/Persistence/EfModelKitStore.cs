@@ -61,13 +61,19 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
 
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
+        // Keep the details read inside the transaction: a canceled/failed read must
+        // not leave a committed kit that the caller cannot count as saved.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var entity = CreateModelKit(modelKit);
         dbContext.ModelKits.Add(entity);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return await WithLookups(dbContext.ModelKits.AsNoTracking())
+        var saved = await WithLookups(dbContext.ModelKits.AsNoTracking())
             .SingleAsync(savedModelKit => savedModelKit.Id == entity.Id, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        await transaction.CommitAsync(CancellationToken.None);
+        return saved;
     }
 
     public async Task<bool> UpdateAsync(

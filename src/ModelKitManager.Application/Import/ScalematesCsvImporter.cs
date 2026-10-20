@@ -42,114 +42,152 @@ internal sealed class ScalematesCsvImporter(
         "Link"
     ];
 
-    public async Task<ScalematesImportResult> ImportAsync(
+    public Task<ScalematesImportResult> ImportAsync(
         Stream csvStream,
         KitStatus status,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<ScalematesImportProgress>? progress = null,
+        ScalematesImportOptions? options = null)
+    {
+        if (!Enum.IsDefined(status))
+            throw new ArgumentOutOfRangeException(nameof(status), status, "The selected kit status is invalid.");
+
+        return ProcessAsync(csvStream, status, false, cancellationToken, progress, options ?? new());
+    }
+
+    public Task<ScalematesImportResult> ValidateAsync(
+        Stream csvStream,
+        CancellationToken cancellationToken = default,
+        IProgress<ScalematesImportProgress>? progress = null,
+        ScalematesImportOptions? options = null) =>
+        ProcessAsync(csvStream, KitStatus.Backlog, true, cancellationToken, progress, options ?? new());
+
+    private async Task<ScalematesImportResult> ProcessAsync(
+        Stream csvStream,
+        KitStatus status,
+        bool validateOnly,
+        CancellationToken cancellationToken,
+        IProgress<ScalematesImportProgress>? progress,
+        ScalematesImportOptions options)
     {
         ArgumentNullException.ThrowIfNull(csvStream);
-
         if (!csvStream.CanRead)
-        {
             throw new ArgumentException("The Scalemates CSV stream must be readable.", nameof(csvStream));
-        }
 
-        if (!Enum.IsDefined(status))
-        {
-            throw new ArgumentOutOfRangeException(nameof(status), status, "The selected kit status is invalid.");
-        }
-
-        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
-
-        var existingLinkCounts = await LoadExistingLinkCountsAsync(cancellationToken);
-        var sourceLinkCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var lookupCaches = await LoadLookupCachesAsync(cancellationToken);
         var errors = new List<ScalematesImportRowError>();
         var totalRows = 0;
         var importedRows = 0;
         var skippedExistingRows = 0;
+        var skippedMissingLinkRows = 0;
+        var missingLinkRows = 0;
+        var readyRows = 0;
+        var createdLookupRows = 0;
+        var invalidRows = 0;
+        var progressClock = System.Diagnostics.Stopwatch.StartNew();
+        long lastProgressMilliseconds = -100;
+        var rowNumber = 0; // Zero denotes a file/catalog error, rather than a data row.
+        var headersRead = false;
+        var readingRow = false;
+        var stage = ScalematesImportErrorKind.Parsing;
+        var outcome = ScalematesImportOutcome.Completed;
+        Exception? failure = null;
 
-        using var reader = new StreamReader(
-            csvStream,
-            Encoding.UTF8,
-            detectEncodingFromByteOrderMarks: true,
-            bufferSize: 1024,
-            leaveOpen: true);
-        using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+        using var reader = new StreamReader(csvStream, Encoding.UTF8,
+            detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+        using var csv = new CsvReader(new CancellableReader(reader, cancellationToken), new CsvConfiguration(CultureInfo.InvariantCulture)
         {
             Delimiter = ",",
-            HasHeaderRecord = true
+            HasHeaderRecord = true,
+            PrepareHeaderForMatch = args => args.Header.ToUpperInvariant(),
+            DetectColumnCountChanges = true,
+            ExceptionMessagesContainRawData = false
         });
 
-        if (!await csv.ReadAsync())
-        {
-            throw new InvalidDataException("The selected file is empty.");
-        }
-
-        csv.ReadHeader();
-        ValidateHeaders(csv.HeaderRecord);
-
-        while (await csv.ReadAsync())
+        try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
+            // Keep one currency snapshot even if preferences change during this run.
+            var localCurrency = currencyOptions.LocalCurrency;
+            if (!await csv.ReadAsync())
+                throw new InvalidDataException("The selected file is empty.");
+            csv.ReadHeader();
+            ValidateHeaders(csv.HeaderRecord);
+            headersRead = true;
 
-            totalRows++;
-            var rowNumber = csv.Context.Parser?.Row ?? totalRows + 1;
-            var source = ReadSourceRow(csv);
-            var rowErrors = ValidateSourceRow(source);
+            stage = ScalematesImportErrorKind.Storage;
+            var existingLinkCounts = await LoadExistingLinkCountsAsync(cancellationToken);
+            var sourceLinkCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var lookupCaches = validateOnly ? null : await LoadLookupCachesAsync(cancellationToken);
 
-            if (!TryParsePrice(source.Price, out var originalCostAmount, out var originalCostCurrency, out var priceError))
+            while (true)
             {
-                rowErrors.Add(priceError);
-            }
+                rowNumber = totalRows + 2;
+                cancellationToken.ThrowIfCancellationRequested();
+                stage = ScalematesImportErrorKind.Parsing;
+                readingRow = true;
+                if (!await csv.ReadAsync())
+                {
+                    readingRow = false;
+                    break;
+                }
+                readingRow = false;
+                totalRows++;
+                rowNumber = csv.Context.Parser?.Row ?? totalRows + 1;
+                cancellationToken.ThrowIfCancellationRequested();
+                var source = ReadSourceRow(csv);
+                var rowErrors = ValidateSourceRow(source);
+                if (!TryParsePrice(source.Price, out var originalCostAmount, out var originalCostCurrency, out var priceError))
+                    rowErrors.Add(priceError);
+                if (!TryParseBoughtDate(source.BoughtOn, out var boughtDate, out var dateError))
+                    rowErrors.Add(dateError);
+                var notes = CreateNotes(source);
+                if (notes?.Length > MaxNotesLength)
+                    rowErrors.Add($"Generated notes must be {MaxNotesLength} characters or fewer.");
 
-            if (!TryParseBoughtDate(source.BoughtOn, out var boughtDate, out var dateError))
-            {
-                rowErrors.Add(dateError);
-            }
+                if (rowErrors.Count > 0)
+                {
+                    invalidRows++;
+                    errors.Add(new(rowNumber, string.Join(" ", rowErrors)));
+                    ReportProgress();
+                    continue;
+                }
 
-            var notes = CreateNotes(source);
-            if (notes?.Length > MaxNotesLength)
-            {
-                rowErrors.Add($"Generated notes must be {MaxNotesLength} characters or fewer.");
-            }
+                var externalUrl = ToNullIfWhiteSpace(source.Link);
+                if (externalUrl is null)
+                {
+                    missingLinkRows++;
+                    if (!options.IncludeRowsWithoutLinks)
+                    {
+                        skippedMissingLinkRows++;
+                        errors.Add(new(rowNumber,
+                            "Missing Link: skipped for retry safety. Supply a link or explicitly include rows without links.",
+                            ScalematesImportErrorKind.MissingLink));
+                        ReportProgress();
+                        continue;
+                    }
+                }
+                if (ShouldSkipExistingLink(externalUrl, existingLinkCounts, sourceLinkCounts))
+                {
+                    skippedExistingRows++;
+                    ReportProgress();
+                    continue;
+                }
 
-            if (rowErrors.Count > 0)
-            {
-                errors.Add(new ScalematesImportRowError(rowNumber, string.Join(" ", rowErrors)));
-                continue;
-            }
+                readyRows++;
+                if (validateOnly)
+                {
+                    ReportProgress();
+                    continue;
+                }
 
-            var externalUrl = ToNullIfWhiteSpace(source.Link);
-            if (ShouldSkipExistingLink(externalUrl, existingLinkCounts, sourceLinkCounts))
-            {
-                skippedExistingRows++;
-                continue;
-            }
-
-            var manufacturerId = await GetOrCreateLookupIdAsync(
-                LookupType.Manufacturer,
-                source.Brand,
-                lookupCaches,
-                cancellationToken);
-            var scaleId = await GetOrCreateLookupIdAsync(
-                LookupType.Scale,
-                NormalizeScale(source.Scale),
-                lookupCaches,
-                cancellationToken);
-            var kitKindId = await GetOrCreateLookupIdAsync(
-                LookupType.KitKind,
-                source.Type,
-                lookupCaches,
-                cancellationToken);
-            var sellerId = await GetOrCreateLookupIdAsync(
-                LookupType.Seller,
-                source.BoughtAt,
-                lookupCaches,
-                cancellationToken);
-
-            var result = await modelKits.CreateAsync(
-                new ModelKitSaveDto
+                stage = ScalematesImportErrorKind.Storage;
+                var manufacturerId = await ResolveLookupAsync(LookupType.Manufacturer, source.Brand);
+                var scaleId = await ResolveLookupAsync(LookupType.Scale, NormalizeScale(source.Scale));
+                var kitKindId = await ResolveLookupAsync(LookupType.KitKind, source.Type);
+                var sellerId = await ResolveLookupAsync(LookupType.Seller, source.BoughtAt);
+                cancellationToken.ThrowIfCancellationRequested();
+                var result = await modelKits.CreateAsync(new ModelKitSaveDto
                 {
                     Name = source.Title.Trim(),
                     ManufacturerId = manufacturerId,
@@ -163,27 +201,72 @@ internal sealed class ScalematesCsvImporter(
                     OriginalCostCurrency = originalCostCurrency,
                     CostUsd = IsCurrency(originalCostCurrency, "USD") ? originalCostAmount : null,
                     CostEur = IsCurrency(originalCostCurrency, "EUR") ? originalCostAmount : null,
-                    CostLocal = IsCurrency(originalCostCurrency, currencyOptions.LocalCurrency) ? originalCostAmount : null,
-                    LocalCurrencyCode = currencyOptions.LocalCurrency,
+                    CostLocal = IsCurrency(originalCostCurrency, localCurrency) ? originalCostAmount : null,
+                    LocalCurrencyCode = localCurrency,
                     ExternalUrl = externalUrl,
                     Notes = notes
-                },
-                cancellationToken);
+                }, cancellationToken);
 
-            if (!result.Succeeded)
-            {
-                var message = result.NotFound
-                    ? "The kit could not be saved."
-                    : string.Join(" ", result.Validation.Errors.Select(error => error.Message));
-
-                errors.Add(new ScalematesImportRowError(rowNumber, message));
-                continue;
+                // Count confirmed commits before checking cancellation again.
+                if (result.Succeeded)
+                    importedRows++;
+                else
+                {
+                    invalidRows++;
+                    errors.Add(new(rowNumber, result.NotFound ? "The kit could not be saved."
+                        : string.Join(" ", result.Validation.Errors.Select(error => error.Message))));
+                }
+                ReportProgress();
             }
 
-            importedRows++;
+            async Task<int?> ResolveLookupAsync(LookupType type, string? name)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return await GetOrCreateLookupIdAsync(type, name, lookupCaches!,
+                    () => createdLookupRows++, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            outcome = ScalematesImportOutcome.Canceled;
+            errors.Add(new(readingRow ? totalRows + 2 : rowNumber,
+                "Canceled. Previously committed kits and lookup values are kept. Later rows were not processed.",
+                ScalematesImportErrorKind.Cancellation));
+        }
+        catch (Exception ex)
+        {
+            outcome = ScalematesImportOutcome.Failed;
+            failure = ex;
+            if (headersRead && readingRow)
+            {
+                totalRows++;
+                rowNumber = csv.Context.Parser?.Row ?? totalRows + 1;
+            }
+            var message = stage == ScalematesImportErrorKind.Storage
+                ? "Storage operation failed. Import stopped; previously committed kits and lookup values are kept."
+                : !headersRead && ex is InvalidDataException
+                    ? ex.Message
+                    : "Malformed or unreadable CSV record. Processing stopped; later rows were not read.";
+            errors.Add(new(rowNumber, message, stage));
         }
 
-        return new ScalematesImportResult(totalRows, importedRows, skippedExistingRows, errors);
+        return new(totalRows, importedRows, skippedExistingRows, errors.ToArray())
+        {
+            Outcome = outcome,
+            ReadyRows = readyRows,
+            MissingLinkRows = missingLinkRows,
+            SkippedMissingLinkRows = skippedMissingLinkRows,
+            CreatedLookupRows = createdLookupRows,
+            Failure = failure
+        };
+
+        void ReportProgress()
+        {
+            // Bound UI queue growth on large files. The returned result is authoritative.
+            if (progress is null || progressClock.ElapsedMilliseconds - lastProgressMilliseconds < 100) return;
+            lastProgressMilliseconds = progressClock.ElapsedMilliseconds;
+            progress.Report(new(totalRows, importedRows, skippedExistingRows + skippedMissingLinkRows, invalidRows));
+        }
     }
 
     private async Task<Dictionary<LookupType, Dictionary<string, int>>> LoadLookupCachesAsync(
@@ -207,6 +290,7 @@ internal sealed class ScalematesCsvImporter(
         LookupType lookupType,
         string? name,
         IReadOnlyDictionary<LookupType, Dictionary<string, int>> lookupCaches,
+        Action onCreated,
         CancellationToken cancellationToken)
     {
         var trimmedName = ToNullIfWhiteSpace(name);
@@ -231,6 +315,7 @@ internal sealed class ScalematesCsvImporter(
                     : $"Could not create {GetLookupLabel(lookupType)} \"{trimmedName}\": {validationMessage}");
         }
 
+        onCreated();
         cache[result.Lookup.Name] = result.Lookup.Id;
 
         return result.Lookup.Id;
@@ -406,6 +491,8 @@ internal sealed class ScalematesCsvImporter(
         }
 
         var headerSet = headers.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (headerSet.Count != headers.Length)
+            throw new InvalidDataException("The CSV header contains duplicate column names.");
         var missingHeaders = RequiredHeaders.Where(header => !headerSet.Contains(header)).ToArray();
         if (missingHeaders.Length > 0)
         {
@@ -491,4 +578,10 @@ internal sealed class ScalematesCsvImporter(
         string Shelf,
         string Box,
         string Link);
+
+    private sealed class CancellableReader(TextReader inner, CancellationToken cancellationToken) : TextReader
+    {
+        public override Task<int> ReadAsync(char[] buffer, int index, int count) =>
+            inner.ReadAsync(buffer.AsMemory(index, count), cancellationToken).AsTask();
+    }
 }
