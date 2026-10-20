@@ -2,12 +2,14 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using ModelKitManager.Desktop.Services;
 
 namespace ModelKitManager.Desktop.Views;
 
 public sealed partial class MessageDialogWindow : Window
 {
     private readonly bool _cancelAvailable;
+    private readonly bool _showDiscard;
 
     public MessageDialogWindow()
     {
@@ -20,7 +22,8 @@ public sealed partial class MessageDialogWindow : Window
         string confirmText,
         string? cancelText,
         bool isDestructive,
-        bool isError)
+        bool isError,
+        bool showDiscard = false)
         : this()
     {
         Title = title;
@@ -30,6 +33,8 @@ public sealed partial class MessageDialogWindow : Window
         _cancelAvailable = cancelText is not null;
         CancelButton.Content = cancelText;
         CancelButton.IsVisible = _cancelAvailable;
+        _showDiscard = showDiscard;
+        DiscardButton.IsVisible = showDiscard;
 
         ConfirmButton.Classes.Add(isDestructive ? "danger" : "primary");
 
@@ -58,26 +63,37 @@ public sealed partial class MessageDialogWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            Close(!_cancelAvailable);
+            CloseChoice(confirm: !_cancelAvailable);
             e.Handled = true;
             return;
         }
 
         if (e.Key == Key.Enter)
         {
-            Close(true);
+            // The unsaved-changes dialog defaults to Stay; Enter respects focus.
+            if (_showDiscard) return;
+            CloseChoice(confirm: true);
             e.Handled = true;
         }
     }
 
     private void ConfirmButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        Close(true);
+        CloseChoice(confirm: true);
     }
 
     private void CancelButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        Close(false);
+        CloseChoice(confirm: false);
+    }
+
+    private void DiscardButton_OnClick(object? sender, RoutedEventArgs e) =>
+        Close(UnsavedChangesChoice.Discard);
+
+    private void CloseChoice(bool confirm)
+    {
+        if (_showDiscard) Close(confirm ? UnsavedChangesChoice.Save : UnsavedChangesChoice.Stay);
+        else Close(confirm);
     }
 
     private IBrush? FindBrush(string key)

@@ -2,6 +2,9 @@ namespace ModelKitManager.Desktop.Services;
 
 public interface IUserDialogService
 {
+    Task<UnsavedChangesChoice> UnsavedChangesAsync(string action) =>
+        Task.FromResult(UnsavedChangesChoice.Stay);
+
     Task<bool> ConfirmAsync(
         string title,
         string message,

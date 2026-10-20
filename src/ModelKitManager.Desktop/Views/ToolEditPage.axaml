@@ -4,6 +4,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="IsEnabled" Value="{Binding IsEditingEnabled}" />
+    </Style>
+    <Style Selector="Button.save-editor">
+      <Setter Property="IsEnabled" Value="{Binding IsEditingEnabled}" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
     <Border Classes="command-bar">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -202,7 +211,7 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
               <Button Content="Reset" Command="{Binding ResetCommand}" />
               <Button Content="Cancel" Command="{Binding CancelCommand}" />
-              <Button Content="{Binding SaveButtonText}" Classes="primary" Command="{Binding SaveCommand}" />
+              <Button Content="{Binding SaveButtonText}" Classes="primary save-editor" Command="{Binding SaveCommand}" />
             </StackPanel>
           </Grid>
         </Border>

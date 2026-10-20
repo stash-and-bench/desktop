@@ -39,6 +39,7 @@ public sealed partial class App : Avalonia.Application
         {
             desktop.MainWindow = _serviceProvider.GetRequiredService<MainWindow>();
             desktop.ShutdownRequested += OnShutdownRequested;
+            desktop.Exit += (_, _) => _serviceProvider?.Dispose();
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -46,6 +47,11 @@ public sealed partial class App : Avalonia.Application
 
     private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     {
-        _serviceProvider?.Dispose();
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow window }
+            && !window.IsCloseApproved)
+        {
+            e.Cancel = true;
+            window.Close();
+        }
     }
 }

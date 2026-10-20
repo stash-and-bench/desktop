@@ -82,6 +82,26 @@ Navigation between the kit list and editor is event-driven. `KitsListViewModel`
 raises new/edit requests, `KitEditViewModel` raises save/cancel events, and
 `NavigationViewModel` changes pages and reloads the list.
 
+Kit, tool, consumable, maintenance, and relationship editors derive from
+`EditorViewModelBase`. Compare explicit draft snapshots by saved values (lookup
+IDs, normalized amounts/text, and dates), including pending photo replacement
+or removal; search text, validation, and status messages are not draft fields.
+Accept a clean baseline only after a successful load, new draft, or save.
+Navigation waits for a successful editor load before publishing the page, and
+invalidates pending loads when another destination or application close wins.
+Every asynchronous editor operation owns a cancellable session scope; check
+its token/identity after awaits before changing fields, photos, or collections.
+Keep persistence, conversion, lookup reload, and photo work mutually exclusive.
+Use `CanLeaveAsync` for Save/Discard/Stay on navigation, Cancel, Reset, and close;
+a failed save must retain the draft and prevent departure. Guarded saves suppress
+the normal saved-event navigation so the requested destination or reset wins.
+Save waits for pending photo processing; Discard cancels and invalidates it;
+Stay preserves it. Form sections bind to `IsEditingEnabled` while Cancel and
+Reset remain available to resolve pending work. Window and lifetime shutdown
+use the same guard, and dispose services only after actual application exit.
+`EditorLifecycleTests` verifies these paths with isolated SQLite databases and
+delayed services that can ignore cancellation. Do not use the active catalog.
+
 ## Data model and persistence
 
 The active database is:

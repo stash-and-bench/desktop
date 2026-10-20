@@ -107,7 +107,7 @@ public sealed class ConsumableEditViewModelTests
 
         var canceled = false;
         viewModel.CancelRequested += (_, _) => canceled = true;
-        viewModel.CancelCommand.Execute(null);
+        await viewModel.CancelCommand.ExecuteAsync(null);
 
         Assert.True(canceled);
         Assert.False(viewModel.HasPhotoPreview);

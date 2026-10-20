@@ -18,7 +18,7 @@ using ModelKitManager.Domain.ValueObjects;
 namespace ModelKitManager.Desktop.ViewModels;
 
 public sealed partial class ConsumableEditViewModel
-    : PageViewModelBase,
+    : EditorViewModelBase,
       IDisposable
 {
     private const int MaxNameLength = 200;
@@ -126,9 +126,6 @@ public sealed partial class ConsumableEditViewModel
 
     [ObservableProperty]
     private string? notes;
-
-    [ObservableProperty]
-    private bool isBusy;
 
     [ObservableProperty]
     private string statusText = "Ready";
@@ -239,6 +236,7 @@ public sealed partial class ConsumableEditViewModel
         }
 
         RefreshCurrencyOptions();
+        AcceptDraft();
     }
 
     public event EventHandler<int>? Saved;
@@ -310,23 +308,44 @@ public sealed partial class ConsumableEditViewModel
             "Stock status and low-stock calculations are unavailable. Existing stock values are preserved."
     };
 
-    public async Task StartNewAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> StartNewAsync(CancellationToken cancellationToken = default)
     {
-        await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
-        ResetFields();
-        StatusText = "Ready";
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+        try
+        {
+            await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
+            cancellationToken.ThrowIfCancellationRequested();
+            ResetFields();
+            StatusText = "Ready";
+            AcceptDraft();
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
+        {
+            if (!operation.IsCurrent) return false;
+            await _dialogs.ShowErrorAsync("Could not open consumable editor",
+                "The editor could not be prepared. Try again.", ex);
+            return false;
+        }
     }
 
     public async Task<bool> LoadForEditAsync(
         int id,
         CancellationToken cancellationToken = default)
     {
-        IsBusy = true;
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+
         StatusText = "Loading consumable";
         try
         {
             await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
             var consumable = await _workshop.GetConsumableAsync(id, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (consumable is null)
             {
                 await _dialogs.ShowErrorAsync(
@@ -337,11 +356,15 @@ public sealed partial class ConsumableEditViewModel
 
             ApplyConsumable(consumable);
             await LoadStoredPhotoAsync(id, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            AcceptDraft();
             StatusText = "Ready";
             return true;
         }
+        catch (OperationCanceledException) { return false; }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return false;
             StatusText = "Could not load consumable";
             await _dialogs.ShowErrorAsync(
                 "Could not load consumable",
@@ -351,20 +374,22 @@ public sealed partial class ConsumableEditViewModel
         }
         finally
         {
-            IsBusy = false;
+            if (operation.OwnsSession && !IsSessionReady) ResetFields();
         }
     }
 
     [RelayCommand]
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Save", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         if (!TryCreateConsumable(out var consumable))
         {
             StatusText = "Fix validation errors";
             return;
         }
 
-        IsBusy = true;
         StatusText = IsEditMode ? "Saving consumable" : "Adding consumable";
         try
         {
@@ -379,12 +404,14 @@ public sealed partial class ConsumableEditViewModel
                     _pendingPhoto,
                     cancellationToken);
 
+            if (!operation.IsCurrent) return;
             if (result.IsMissing)
             {
                 FormValidationMessage = "The consumable no longer exists.";
                 return;
             }
 
+            if (!operation.IsCurrent) return;
             if (!result.IsSuccess || result.Value is null)
             {
                 ApplyValidationErrors(result.Validation.Errors);
@@ -397,11 +424,16 @@ public sealed partial class ConsumableEditViewModel
 
             StatusText = "Consumable saved";
             var savedId = result.Value.Id;
-            ClearPhotoState();
-            Saved?.Invoke(this, savedId);
+            ConsumableId = savedId;
+            _photoChangeKind = ConsumablePhotoChangeKind.Unchanged;
+            _pendingPhoto = null;
+            _hadStoredPhoto = _photoContentForPreview is not null;
+            CompleteSave(() => Saved?.Invoke(this, savedId));
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return;
             FormValidationMessage =
                 "The consumable could not be saved. Review the form and try again.";
             StatusText = "Could not save consumable";
@@ -410,35 +442,39 @@ public sealed partial class ConsumableEditViewModel
                 FormValidationMessage,
                 ex);
         }
-        finally
-        {
-            IsBusy = false;
-        }
+
     }
 
     [RelayCommand]
     private async Task ResetAsync(CancellationToken cancellationToken)
     {
-        if (ConsumableId.HasValue)
+        if (!await CanLeaveAsync(_dialogs, "reset this form")) return;
+        var id = ConsumableId;
+        EndSession();
+        if (id.HasValue)
         {
-            await LoadForEditAsync(ConsumableId.Value, cancellationToken);
+            await LoadForEditAsync(id.Value, cancellationToken);
         }
         else
         {
-            ResetFields();
+            await StartNewAsync(cancellationToken);
         }
     }
 
     [RelayCommand]
-    private void Cancel()
+    private async Task CancelAsync()
     {
-        ClearPhotoState();
+        if (!await CanLeaveAsync(_dialogs, "leave this editor")) return;
+        EndSession();
         CancelRequested?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]
     private async Task SelectPhotoAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Photo", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         if (_photoFiles is null
             || _photoProcessor is null
             || _photoBitmaps is null)
@@ -457,13 +493,14 @@ public sealed partial class ConsumableEditViewModel
         {
             await using var selection =
                 await _photoFiles.SelectAsync(processingCancellation.Token);
+            if (!operation.IsCurrent) return;
             if (selection is null)
             {
                 return;
             }
 
             IsProcessingPhoto = true;
-            IsBusy = true;
+
             StatusText = "Processing photo";
             PhotoValidationMessage = null;
 
@@ -472,6 +509,7 @@ public sealed partial class ConsumableEditViewModel
                     selection.Content,
                     processingCancellation.Token),
                 processingCancellation.Token);
+            if (!operation.IsCurrent) return;
             if (!_photoBitmaps.TryCreate(processed.Content, out var preview)
                 || preview is null)
             {
@@ -492,10 +530,11 @@ public sealed partial class ConsumableEditViewModel
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Photo selection canceled";
+            if (operation.OwnsSession) StatusText = "Photo selection canceled";
         }
         catch (ConsumablePhotoProcessingException ex)
         {
+            if (!operation.IsCurrent) return;
             _logger.LogWarning(
                 ex,
                 "Consumable photo processing failed with {ProcessingError}.",
@@ -505,6 +544,7 @@ public sealed partial class ConsumableEditViewModel
         }
         catch (Exception ex)
         {
+            if (!operation.IsCurrent) return;
             _logger.LogWarning(ex, "Could not read the selected consumable photo.");
             PhotoValidationMessage =
                 "The selected photo could not be read. It may have become unavailable.";
@@ -520,14 +560,15 @@ public sealed partial class ConsumableEditViewModel
             }
 
             processingCancellation.Dispose();
-            IsProcessingPhoto = false;
-            IsBusy = false;
+            if (operation.OwnsSession) IsProcessingPhoto = false;
+
         }
     }
 
     [RelayCommand]
     private void RemovePhoto()
     {
+        if (!CanStartOperation) return;
         ReplacePhotoPreview(null);
         _pendingPhoto = null;
         _photoContentForPreview = null;
@@ -577,6 +618,9 @@ public sealed partial class ConsumableEditViewModel
     private async Task RecalculateCurrenciesAsync(
         CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Convert", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         OriginalCostValidationMessage = null;
         ConvertedCostValidationMessage = null;
         if (!TryReadNonNegativeAmount(
@@ -599,7 +643,6 @@ public sealed partial class ConsumableEditViewModel
             return;
         }
 
-        IsBusy = true;
         StatusText = "Recalculating currencies";
         try
         {
@@ -607,6 +650,7 @@ public sealed partial class ConsumableEditViewModel
                 amount.Value,
                 SelectedOriginalCostCurrency.Currency.Value,
                 cancellationToken);
+            if (!operation.IsCurrent) return;
             if (!result.Success)
             {
                 ConvertedCostValidationMessage =
@@ -623,14 +667,13 @@ public sealed partial class ConsumableEditViewModel
             OnPropertyChanged(nameof(LocalCurrencyCostLabel));
             StatusText = "Currencies recalculated";
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ConvertedCostValidationMessage = ex.Message;
+            if (!operation.IsCurrent) return;
+            ConvertedCostValidationMessage = "Currency conversion failed. Try again.";
         }
-        finally
-        {
-            IsBusy = false;
-        }
+
     }
 
     private bool TryCreateConsumable(out Consumable consumable)
@@ -876,22 +919,22 @@ public sealed partial class ConsumableEditViewModel
         await ReplaceAsync(
             Manufacturers,
             _kitLookups.ListManufacturersAsync(
-                cancellationToken: cancellationToken));
+                cancellationToken: cancellationToken), cancellationToken);
         await ReplaceAsync(
             Categories,
             _workshopLookups.ListAsync(
                 WorkshopLookupType.ConsumableCategory,
                 activeOnly: true,
-                cancellationToken));
+                cancellationToken), cancellationToken);
         await ReplaceAsync(
             StorageLocations,
             _workshopLookups.ListAsync(
                 WorkshopLookupType.StorageLocation,
                 activeOnly: true,
-                cancellationToken));
+                cancellationToken), cancellationToken);
         await ReplaceAsync(
             Sellers,
-            _kitLookups.ListSellersAsync(cancellationToken: cancellationToken));
+            _kitLookups.ListSellersAsync(cancellationToken: cancellationToken), cancellationToken);
         _lookupsLoaded = true;
     }
 
@@ -957,6 +1000,7 @@ public sealed partial class ConsumableEditViewModel
         }
 
         var photo = await _photoService.GetAsync(consumableId, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (photo is null)
         {
             return;
@@ -997,6 +1041,7 @@ public sealed partial class ConsumableEditViewModel
     private void ClearPhotoState()
     {
         _photoProcessingCancellation?.Cancel();
+        IsProcessingPhoto = false;
         ReplacePhotoPreview(null);
         _hadStoredPhoto = false;
         _pendingPhoto = null;
@@ -1204,7 +1249,7 @@ public sealed partial class ConsumableEditViewModel
     public void Dispose()
     {
         _localCurrencySettings.LocalCurrencyChanged -= OnLocalCurrencyChanged;
-        ClearPhotoState();
+        EndSession();
     }
 
     private CurrencyOption? FindCurrency(string? code) =>
@@ -1314,9 +1359,10 @@ public sealed partial class ConsumableEditViewModel
 
     private static async Task ReplaceAsync<T>(
         ObservableCollection<T> target,
-        Task<IReadOnlyList<T>> sourceTask)
+        Task<IReadOnlyList<T>> sourceTask, CancellationToken cancellationToken)
     {
         var source = await sourceTask;
+        cancellationToken.ThrowIfCancellationRequested();
         target.Clear();
         foreach (var item in source)
         {
@@ -1415,4 +1461,21 @@ public sealed partial class ConsumableEditViewModel
 
     private static string? ToNullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    protected override object?[] CaptureDraft() =>
+    [
+        Text(Name), SelectedManufacturer?.Id, Text(ProductCode), SelectedCategory?.Id,
+        Text(Description), SelectedTrackingMode?.TrackingMode, Number(CurrentQuantityText),
+        SelectedQuantityUnit?.QuantityUnit, SelectedApproximateLevel?.ApproximateLevel,
+        Number(MinimumQuantityText), Number(TargetQuantityText), Number(PackageSizeText),
+        SelectedStorageLocation?.Id, SelectedSeller?.Id, Number(OriginalCostAmountText),
+        SelectedOriginalCostCurrency?.Currency, Number(CostUsdText), Number(CostEurText),
+        Number(CostLocalText), Text(CostLocalText) is null ? null : _currentLocalCurrencyCode,
+        ExchangeRateUpdatedAt, Text(ProductUrl), Date(PurchaseDate), Date(OpenedDate),
+        Date(ExpirationDate), Text(Notes), _photoChangeKind, _pendingPhoto
+    ];
+
+    protected override Task SaveDraftAsync(CancellationToken cancellationToken) => SaveAsync(cancellationToken);
+
+    protected override void OnSessionEnded() => ResetFields();
 }

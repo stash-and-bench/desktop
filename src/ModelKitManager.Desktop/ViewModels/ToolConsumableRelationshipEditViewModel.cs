@@ -10,7 +10,7 @@ using ModelKitManager.Domain.Enums;
 namespace ModelKitManager.Desktop.ViewModels;
 
 public sealed partial class ToolConsumableRelationshipEditViewModel
-    : PageViewModelBase
+    : EditorViewModelBase
 {
     private const int MaxNotesLength = 4000;
     private readonly IWorkshopService _workshop;
@@ -22,9 +22,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     private int _toolId;
     private int _consumableId;
     private ToolConsumableRelationshipType _originalRelationshipType;
-
-    [ObservableProperty]
-    private bool isBusy;
+    private string _endpointName = string.Empty;
 
     [ObservableProperty]
     private string? searchText;
@@ -73,6 +71,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         AddRelationshipType(ToolConsumableRelationshipType.Recommended);
         AddRelationshipType(ToolConsumableRelationshipType.Compatible);
         SelectedRelationshipType = RelationshipTypes[0];
+        AcceptDraft();
     }
 
     public event EventHandler<ToolConsumableRelationshipSavedEventArgs>? Saved;
@@ -118,37 +117,120 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         ? "Name, manufacturer, or product code"
         : "Tool name, manufacturer, or product code";
 
-    public async Task StartAddForToolAsync(
+    public async Task<bool> StartAddForToolAsync(
         int toolId,
         string toolName,
         CancellationToken cancellationToken = default)
     {
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+        ToolDetailsDto? tool;
+        try { tool = await _workshop.GetToolDetailsAsync(toolId, cancellationToken); }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
+        {
+            if (!operation.IsCurrent) return false;
+            await _dialogs.ShowErrorAsync("Could not load tool", "The selected tool could not be loaded. Try again.", ex);
+            return false;
+        }
+        if (!operation.IsCurrent) return false;
+        if (tool is null)
+        {
+            await _dialogs.ShowErrorAsync("Tool not found", "The selected tool no longer exists.");
+            return false;
+        }
         _origin = RelationshipEditorOrigin.Tool;
         _isEditMode = false;
         _toolId = toolId;
         _consumableId = 0;
+        _endpointName = tool.Name;
         ResetForm();
-        EndpointSummary = $"Tool: {toolName}";
+        EndpointSummary = $"Tool: {tool.Name}";
         UpdatePageText();
-        await RefreshCandidatesAsync(cancellationToken);
+        if (!await RefreshCandidatesCoreAsync(cancellationToken, loading: true)) return false;
+        if (!operation.IsCurrent) return false;
+        AcceptDraft();
+        return true;
     }
 
-    public async Task StartAddForConsumableAsync(
+    public async Task<bool> StartAddForConsumableAsync(
         int consumableId,
         string consumableName,
         CancellationToken cancellationToken = default)
     {
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+        ConsumableDetailsDto? consumable;
+        try { consumable = await _workshop.GetConsumableDetailsAsync(consumableId, cancellationToken); }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
+        {
+            if (!operation.IsCurrent) return false;
+            await _dialogs.ShowErrorAsync("Could not load consumable", "The selected consumable could not be loaded. Try again.", ex);
+            return false;
+        }
+        if (!operation.IsCurrent) return false;
+        if (consumable is null)
+        {
+            await _dialogs.ShowErrorAsync("Consumable not found", "The selected consumable no longer exists.");
+            return false;
+        }
         _origin = RelationshipEditorOrigin.Consumable;
         _isEditMode = false;
         _toolId = 0;
         _consumableId = consumableId;
+        _endpointName = consumable.Name;
         ResetForm();
-        EndpointSummary = $"Consumable: {consumableName}";
+        EndpointSummary = $"Consumable: {consumable.Name}";
         UpdatePageText();
-        await RefreshCandidatesAsync(cancellationToken);
+        if (!await RefreshCandidatesCoreAsync(cancellationToken, loading: true)) return false;
+        if (!operation.IsCurrent) return false;
+        AcceptDraft();
+        return true;
     }
 
-    public void StartEdit(
+    public Task<bool> StartEditAsync(
+        ToolConsumableRelationshipDto relationship,
+        RelationshipEditorOrigin origin,
+        CancellationToken cancellationToken = default) =>
+        LoadRelationshipAsync(relationship.ToolId, relationship.ConsumableId,
+            relationship.RelationshipType, origin, cancellationToken);
+
+    private async Task<bool> LoadRelationshipAsync(int toolId, int consumableId,
+        ToolConsumableRelationshipType type, RelationshipEditorOrigin origin,
+        CancellationToken cancellationToken)
+    {
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        try
+        {
+            var relationships = await _workshop.ListToolConsumableRelationshipsForToolAsync(
+                toolId, operation.Token);
+            if (!operation.IsCurrent) return false;
+            var current = relationships.FirstOrDefault(x => x.ConsumableId == consumableId
+                && x.RelationshipType == type);
+            if (current is null)
+            {
+                await _dialogs.ShowErrorAsync("Relationship not found", "The selected relationship no longer exists.");
+                return false;
+            }
+            ApplyRelationship(current, origin);
+            AcceptDraft();
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
+        {
+            if (!operation.IsCurrent) return false;
+            await _dialogs.ShowErrorAsync("Could not load relationship",
+                "The selected relationship could not be loaded. Try again.", ex);
+            return false;
+        }
+    }
+
+    private void ApplyRelationship(
         ToolConsumableRelationshipDto relationship,
         RelationshipEditorOrigin origin)
     {
@@ -191,6 +273,9 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     [RelayCommand]
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Save", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         ClearValidation();
 
         if (SelectedRelationshipType is null)
@@ -238,7 +323,6 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
             Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim()
         };
 
-        IsBusy = true;
         StatusText = "Saving relationship";
         try
         {
@@ -253,6 +337,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
                     relationship,
                     cancellationToken);
 
+            if (!operation.IsCurrent) return;
             if (result.IsMissing)
             {
                 FormValidationMessage =
@@ -272,15 +357,21 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
             }
 
             StatusText = "Relationship saved";
-            Saved?.Invoke(
+            _toolId = toolId;
+            _consumableId = consumableId;
+            _isEditMode = true;
+            _originalRelationshipType = relationship.RelationshipType;
+            CompleteSave(() => Saved?.Invoke(
                 this,
                 new ToolConsumableRelationshipSavedEventArgs(
                     toolId,
                     consumableId,
-                    _origin));
+                    _origin)));
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return;
             FormValidationMessage =
                 "The relationship could not be saved. Review the selection and try again.";
             StatusText = "Could not save relationship";
@@ -289,32 +380,43 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
                 FormValidationMessage,
                 ex);
         }
-        finally
-        {
-            IsBusy = false;
-        }
     }
 
     [RelayCommand]
-    private void Cancel()
+    private async Task ResetAsync(CancellationToken cancellationToken)
     {
-        CancelRequested?.Invoke(
-            this,
-            new ToolConsumableRelationshipCanceledEventArgs(
-                _toolId,
-                _consumableId,
-                _origin));
+        if (!await CanLeaveAsync(_dialogs, "reset this form")) return;
+        if (_isEditMode)
+            await LoadRelationshipAsync(_toolId, _consumableId, _originalRelationshipType,
+                _origin, cancellationToken);
+        else if (_origin == RelationshipEditorOrigin.Tool)
+            await StartAddForToolAsync(_toolId, _endpointName, cancellationToken);
+        else
+            await StartAddForConsumableAsync(_consumableId, _endpointName, cancellationToken);
     }
 
-    private async Task RefreshCandidatesCoreAsync(
-        CancellationToken cancellationToken)
+    [RelayCommand]
+    private async Task CancelAsync()
     {
+        if (!await CanLeaveAsync(_dialogs, "leave this editor")) return;
+        var args = new ToolConsumableRelationshipCanceledEventArgs(_toolId, _consumableId, _origin);
+        EndSession();
+        CancelRequested?.Invoke(
+            this,
+            args);
+    }
+
+    private async Task<bool> RefreshCandidatesCoreAsync(
+        CancellationToken cancellationToken, bool loading = false)
+    {
+        using var operation = loading ? null : BeginSearch(cancellationToken);
+        if (!loading && operation is null) return false;
+        cancellationToken = operation?.Token ?? cancellationToken;
         if (_isEditMode || SelectedRelationshipType is null)
         {
-            return;
+            return false;
         }
 
-        IsBusy = true;
         StatusText = "Searching";
         CandidateValidationMessage = null;
         try
@@ -327,6 +429,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
                         SelectedRelationshipType.RelationshipType,
                         SearchText,
                         cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 ConsumableCandidates.Clear();
                 foreach (var candidate in candidates)
                 {
@@ -344,6 +447,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
                         SelectedRelationshipType.RelationshipType,
                         SearchText,
                         cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 ToolCandidates.Clear();
                 foreach (var candidate in candidates)
                 {
@@ -355,9 +459,12 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
             }
 
             StatusText = "Showing up to 50 matching items";
+            return true;
         }
+        catch (OperationCanceledException) { return false; }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (cancellationToken.IsCancellationRequested) return false;
             FormValidationMessage =
                 "Relationship candidates could not be searched.";
             StatusText = "Could not search";
@@ -365,10 +472,10 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
                 "Could not search relationships",
                 FormValidationMessage,
                 ex);
+            return false;
         }
         finally
         {
-            IsBusy = false;
             NotifyCandidateStateChanged();
         }
     }
@@ -381,6 +488,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         }
 
         _searchDebounce?.Cancel();
+        _searchDebounce?.Dispose();
         _searchDebounce = new CancellationTokenSource();
         _ = RefreshAfterDelayAsync(_searchDebounce.Token);
     }
@@ -492,8 +600,26 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         ToolConsumableRelationshipTypeOption? value) =>
         RequestCandidateRefresh();
 
-    partial void OnIsBusyChanged(bool value) =>
-        NotifyCandidateStateChanged();
+    protected override object?[] CaptureDraft() =>
+    [
+        SelectedRelationshipType?.RelationshipType, Text(Notes),
+        SelectedConsumableCandidate?.Id, SelectedToolCandidate?.Id
+    ];
+
+    protected override Task SaveDraftAsync(CancellationToken cancellationToken) => SaveAsync(cancellationToken);
+
+    protected override void OnSessionEnded()
+    {
+        _searchDebounce?.Cancel();
+        _searchDebounce?.Dispose();
+        _searchDebounce = null;
+        ResetForm();
+        _toolId = 0;
+        _consumableId = 0;
+        _isEditMode = false;
+        EndpointSummary = string.Empty;
+        UpdatePageText();
+    }
 }
 
 public enum RelationshipEditorOrigin
