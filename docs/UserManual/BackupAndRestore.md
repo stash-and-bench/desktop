@@ -56,30 +56,30 @@ Keep more than one recent backup. A synchronized OneDrive folder can provide ano
 
 1. Open **Backup**.
 2. Select **Refresh backups**.
-3. Select the `.db` file to restore.
+3. Select the `.db` file to restore, or select **Restore from file…** to browse outside the backup folder.
 4. Verify the full path under **Selected backup file**.
 5. Select **Restore selected backup**.
 6. Read the replacement warning, selected path, safety-backup promise, and restart note.
 7. Select **Restore selected backup** in the confirmation dialog.
 8. Wait for **Last restore result**.
-9. After a successful restore, close and restart Model Kit Manager so every page reloads the restored database.
+9. After a successful restore, select **Close application** and reopen Model Kit Manager. Normal work stays blocked until restart, and unsaved editor changes are discarded.
 
 <!-- SCREENSHOT: SS-024 | Restore selected backup confirmation showing the selected path, active-database replacement warning, safety-backup promise, restart note, Cancel, and Restore selected backup -->
 
-Before replacement, the application validates the selected file and creates a safety snapshot of the current database. Its name begins `model-kits-before-restore-`. The success message reports both the restored source and safety-backup path.
+During restore, the application pauses normal work and waits for existing database operations to finish. It validates and upgrades a staged copy of the selected file, leaving the source intact. Before replacement, it creates a safety snapshot of the current database. Its name begins `model-kits-before-restore-`. The result and **Safety backup location** report its full, selectable path. Keep this backup if you need to undo the restore.
 
-If restore fails or is cancelled, the page reports that the current database was left unchanged. Read whether a safety backup was created before retrying.
+You can select **Cancel restore** before replacement. Cancellation and failures before replacement leave the current catalog unchanged and retain any completed safety backup. If a replacement failure has an uncertain outcome, the app blocks database work and asks you to close it before recovery. Read the result and preserve the displayed safety backup before restarting or retrying. Cancellation arriving after completed replacement still reports success and requires restart.
 
 ## Which files can be restored
 
-The list shows only top-level `.db` files in the displayed backup folder. There is no restore-file picker.
+The list shows top-level `.db` files in the displayed backup folder. **Restore from file…** opens a picker for a backup in any local folder and uses the same replacement confirmation.
 
 If a valid backup is somewhere else:
 
 1. Close any application that is using the file.
-2. Copy the `.db` file into the displayed **Backup folder location** using File Explorer.
-3. Return to Model Kit Manager and select **Refresh backups**.
-4. Select and restore the copied file.
+2. Select **Restore from file…** on **Backup**.
+3. Choose the `.db` file and verify its full path in the confirmation dialog.
+4. Confirm restore when the path is correct.
 
 The restore source must:
 
@@ -88,7 +88,7 @@ The restore source must:
 - be an intact SQLite database;
 - contain a compatible Model Kit Manager catalog.
 
-Compatible older catalogs can be accepted. Normal startup upgrades them when required, including catalogs created before Workshop or consumable photos were added.
+Compatible older catalogs can be accepted, including catalogs created before Workshop or consumable photos were added. Their upgrade is tested and applied on the staged copy before replacing the active catalog. Catalogs from unsupported newer schemas, incomplete schemas, and catalogs with invalid relationships are rejected.
 
 ## Protect theme and currency preferences
 

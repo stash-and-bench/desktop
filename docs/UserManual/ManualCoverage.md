@@ -218,11 +218,11 @@ The future manual should introduce the shell, local-storage model, and backup re
 ### 3.15 Backup and restore
 
 - **Location:** Backup.
-- **Capabilities:** create a complete SQLite snapshot, list database files in the configured backup destination, create a safety backup, validate and restore a selected database, and recommend restart.
+- **Capabilities:** create a complete SQLite snapshot, list database files in the configured backup destination, browse for an external backup, create a safety backup, validate and restore a selected database, and enforce restart before further database work.
 - **Destination behavior:** OneDrive\ModelKitManager\Backups is preferred only when the OneDrive environment/folder is available; otherwise the fallback is normally %LOCALAPPDATA%\ModelKitManager\Backups.
 - **Backup content:** all database content, including kit/Workshop data and consumable images. The separate desktop-settings.json file is not included.
-- **Restore boundaries:** only top-level .db files in the displayed backup folder are listed; there is no arbitrary restore-file picker. Restore rejects the active database itself, non-database files, corrupt SQLite data, and databases without expected Model Kit Manager tables. Compatible older databases are accepted and migrated during normal startup.
-- **Safety behavior:** restore checkpoints the current database, makes a pre-restore safety backup, replaces the active file, removes SQLite sidecar files, and recommends an application restart.
+- **Restore boundaries:** top-level .db files in the displayed backup folder are listed; Restore from file… also selects backups elsewhere. Restore rejects the active database itself, non-database files, corrupt or incompatible schemas, unsupported migration histories, and invalid relationships. Compatible older databases are upgraded and validated on a staged copy before replacement.
+- **Safety behavior:** restore blocks new database work, drains existing contexts, validates the staged copy, retains a safety backup, verifies a complete checkpoint, removes sidecars, and atomically replaces the active file. The shell and persistence layer require restart after replacement; cached editors cannot write. Cancellation before replacement retains the current catalog and any completed safety backup. Uncertain replacement failures require recovery and restart.
 - **Related features:** settings must be re-created separately if lost; restoring affects the local catalog, including photos.
 
 ### 3.16 Appearance and currency settings
@@ -767,7 +767,7 @@ Exports include trashed kits and inactive lookup-style Workshop rows. They are s
 - File names begin model-kits-backup- followed by a timestamp; collisions gain a suffix.
 - Restore first validates the backup, then creates a model-kits-before-restore safety snapshot.
 - Restore replaces all catalog data as one database; it is not selective and does not merge records.
-- The application may need restart after restore so all singleton view models and database connections reflect the replacement.
+- The application requires restart after database replacement so all singleton view models reload the restored catalog. Normal database work remains blocked until restart.
 - Compatible pre-Workshop or pre-photo databases are upgraded at startup.
 - Desktop settings remain independent and unchanged by database restore.
 
@@ -786,7 +786,7 @@ Exports include trashed kits and inactive lookup-style Workshop rows. They are s
 - Do not instruct users to edit the SQLite database directly.
 - Do not describe export as a backup substitute when consumable photos or exact restoration are required.
 - If restoration reports a lock, close other application/database activity and retry; restart after a successful replacement.
-- If a restore candidate is not listed, place a compatible top-level .db file in the displayed backup folder and refresh. The current UI cannot browse elsewhere.
+- If a restore candidate is not listed, use Restore from file… to select a compatible .db file from another folder.
 
 ## 10. Screenshot plan
 
@@ -988,7 +988,7 @@ The source audit establishes reachability and command behavior, but the followin
 | Non-backup DataGrid header sorting | List pages expose explicit Sort by controls; only the Backup grid explicitly enables user column sorting in AXAML | Click representative list headers. Unless verified and intentional, the manual should teach Sort by controls only |
 | Exact first-run and migration feedback | App startup and ModelKitManagerDatabaseInitializer synchronously initialize/migrate/seed before MainWindow; no dedicated progress page was found | Start with isolated empty and compatible older databases; observe startup delay, failures, and first visible state; never use the active user database |
 | Current OneDrive/fallback wording and paths | BackupViewModel and DatabaseBackupService resolve destination from environment/configuration | Test isolated sessions with and without a valid OneDrive folder; confirm button label, explanatory text, list folder, and collision filenames |
-| Restore lock/cancellation wording and post-restore state | DatabaseRestoreService; BackupViewModel; MessageDialogWindow | Restore disposable compatible databases under normal, locked, invalid, and cancelled conditions; confirm safety backup, unchanged-on-failure guarantee, status message, restart recommendation, and list refresh |
+| Restore lock/cancellation wording and post-restore state | DatabaseRestoreService; BackupViewModel; MessageDialogWindow | Automated temporary-database tests cover current, older, incompatible, locked, canceled, and replacement-denied restores, context draining, stale editor saves, and safety-backup retention. Manually verify the native picker and blocking restart surface, including selectable paths and Close application. Uncertain replacement failures must not claim the database is unchanged. |
 | Markdown output for unsupported constructs and nested emphasis | MarkdownMemoViewer; MarkdownMemoEditor; focused Markdown tests verify run-level bold/italic behavior | Verify no-selection placeholders, exact selected-text wrapping, bold, italic, bold-italic, lists, links, inline code, raw HTML, images, tables, task-list text, long memo scrolling, and theme changes |
 | Consumable photo rendering/format outcomes | SkiaConsumablePhotoProcessor; ConsumableEditViewModel; ConsumablesListViewModel thumbnail cache; preview window | Exercise JPEG/PNG/WebP, EXIF orientation, transparency, near-limit images, corrupt and animated inputs; confirm preview, thumbnail virtualization, replace/remove pending state, and exact messages |
 | Focus, wheel, and type-search behavior | WheelComboBox; LookupTypeSearchComboBox; MarkdownMemoEditor code-behind | Test keyboard-only traversal, dropdown wheel scrolling, closed-combo selection, prefix cycling/timing, and memo selection retention |
@@ -1036,7 +1036,6 @@ The following should not appear as available end-user workflows in the final man
 - permanent deletion of kits;
 - importing Workshop tools, maintenance, consumables, categories, locations, relationships, or photos;
 - importing the application's own CSV/Excel exports;
-- arbitrary browsing to a restore database outside the displayed backup folder;
 - cloud sync, multi-device merge, accounts, permissions, or remote database;
 - shopping lists, purchase planning, automatic ordering, or stock reservation;
 - automatic stock changes from Required/Replacement/Recommended/Compatible relationships;

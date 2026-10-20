@@ -157,8 +157,10 @@ public sealed class WorkshopReleaseIntegrationTests
             CancellationToken.None);
 
         Assert.True(restore.Success, restore.ErrorMessage);
-
-        await using var restored = await factory.CreateDbContextAsync();
+        Assert.True(restore.RestartRequired);
+        Assert.Throws<InvalidOperationException>(() => factory.CreateDbContext());
+        await using var restarted = CreateServices(environment);
+        await using var restored = await restarted.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContextAsync();
         Assert.Equal(1, await restored.ModelKits.CountAsync());
         Assert.Equal(3, await restored.Tools.CountAsync());
         Assert.Equal(1, await restored.ToolMaintenanceRecords.CountAsync());
@@ -213,12 +215,13 @@ public sealed class WorkshopReleaseIntegrationTests
 
         Assert.True(restore.Success, restore.ErrorMessage);
 
-        services
+        await using var restarted = CreateServices(environment);
+        restarted
             .GetRequiredService<ModelKitManagerDatabaseInitializer>()
             .Initialize();
 
         var factory =
-            services.GetRequiredService<
+            restarted.GetRequiredService<
                 IDbContextFactory<ModelKitManagerDbContext>>();
         await using var migrated = await factory.CreateDbContextAsync();
 

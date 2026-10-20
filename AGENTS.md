@@ -407,11 +407,30 @@ the saved currency, and all detail labels use the record's code.
   the configured fallback folder. Isolated tests set
   `DatabaseBackupOptions.UseOneDriveWhenAvailable` to `false`; never let backup
   tests write into a user's OneDrive or active application-data folder.
-- Restore validates the SQLite header, integrity, and expected tables, creates a
-  safety backup, checkpoints the active database, replaces it, removes SQLite
-  sidecar files, and recommends an application restart. The restored database
-  is migrated by the normal startup initializer, including valid pre-Workshop
-  and pre-photo databases. Photos and thumbnails are database BLOBs, so the
+- Restore is an exclusive application operation. Runtime contexts must come
+  from the registered `IDbContextFactory<ModelKitManagerDbContext>`;
+  `CoordinatedDbContextFactory` holds a `DatabaseOperationCoordinator` lease
+  until context disposal. Restore rejects new contexts and drains existing
+  contexts before touching the active database. Do not bypass this gate with
+  direct runtime contexts or SQLite connections outside the restore service.
+- Restore snapshots the selected source into a temporary database beside the
+  active database, validates migration history, runs the normal startup
+  initializer on that copy, and checks the upgraded schema, integrity, and
+  foreign keys. This accepts compatible pre-Workshop and pre-photo catalogs
+  without modifying the selected source. A safety backup is retained in the
+  configured backup folder before checkpointing or replacing the active file.
+  Checkpoint result rows must report complete success before deleting sidecars.
+  Replacement is atomic; failures report whether the active database is known
+  unchanged. Uncertain replacement outcomes require recovery and restart.
+- Successful replacement permanently blocks database access in that process,
+  including saves from cached singleton editors. The shell displays a blocking
+  restart-required surface with the selectable safety-backup path and a Close
+  application action. There is no in-process reset of this state. Cancellation
+  is honored before replacement; committed replacement returns success even if
+  cancellation arrives afterward. Restore tests use temporary databases and
+  disable OneDrive backup resolution. The Backup page also supports selecting
+  an external `.db` file through `IDatabaseRestoreFileOpenService`.
+  Photos and thumbnails are database BLOBs, so the
   same backup/restore operation includes them automatically. Photo replacement
   or deletion may leave free SQLite pages until a later compaction; never run
   `VACUUM` after each photo change.

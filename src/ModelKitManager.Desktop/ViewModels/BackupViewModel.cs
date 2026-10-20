@@ -13,6 +13,8 @@ public sealed partial class BackupViewModel : PageViewModelBase
     private readonly IDatabaseBackupLocationProvider _locationProvider;
     private readonly IDatabaseRestoreService _restoreService;
     private readonly IUserDialogService _dialogService;
+    private readonly IDatabaseRestoreFileOpenService _fileOpenService;
+    private readonly IDatabaseOperationState _databaseState;
 
     [ObservableProperty]
     private string databaseLocation = string.Empty;
@@ -39,6 +41,9 @@ public sealed partial class BackupViewModel : PageViewModelBase
     private string lastRestoreResultMessage = "No restore has been run yet.";
 
     [ObservableProperty]
+    private string safetyBackupLocation = "No safety backup has been created.";
+
+    [ObservableProperty]
     private bool isBusy;
 
     [ObservableProperty]
@@ -48,13 +53,17 @@ public sealed partial class BackupViewModel : PageViewModelBase
         IDatabaseBackupService backupService,
         IDatabaseBackupLocationProvider locationProvider,
         IDatabaseRestoreService restoreService,
-        IUserDialogService dialogService)
+        IUserDialogService dialogService,
+        IDatabaseRestoreFileOpenService fileOpenService,
+        IDatabaseOperationState databaseState)
         : base("Backup", "Local data protection")
     {
         _backupService = backupService;
         _locationProvider = locationProvider;
         _restoreService = restoreService;
         _dialogService = dialogService;
+        _fileOpenService = fileOpenService;
+        _databaseState = databaseState;
 
         AvailableBackups = new ObservableCollection<BackupFileViewModel>();
 
@@ -140,31 +149,58 @@ public sealed partial class BackupViewModel : PageViewModelBase
             return;
         }
 
-        var selectedBackupPath = SelectedBackup.FilePath;
-        var confirmed = await _dialogService.ConfirmAsync(
-            "Restore selected backup",
-            "The current database will be replaced.\n\n"
-            + $"Selected backup:\n{selectedBackupPath}\n\n"
-            + "A safety backup of the current database will be created before restore.\n\n"
-            + "The app may need to restart after restore.",
-            "Restore selected backup");
+        await RestoreBackupAsync(SelectedBackup.FilePath, cancellationToken);
+    }
 
-        if (!confirmed)
-        {
-            return;
-        }
-
+    [RelayCommand(CanExecute = nameof(CanRunBackupOperation))]
+    private async Task BrowseForBackupAsync(CancellationToken cancellationToken)
+    {
         IsBusy = true;
-        LastRestoreResultMessage = "Restoring selected backup";
+        try
+        {
+            var file = await _fileOpenService.SelectBackupAsync(cancellationToken);
+            if (file is not null)
+            {
+                var selected = AvailableBackups.FirstOrDefault(backup =>
+                    StringComparer.OrdinalIgnoreCase.Equals(backup.FilePath, file.FilePath));
+                if (selected is null)
+                {
+                    selected = new BackupFileViewModel(file);
+                    AvailableBackups.Add(selected);
+                }
+                SelectedBackup = selected;
+                await RestoreBackupAsync(file.FilePath, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            await _dialogService.ShowErrorAsync("Could not open backup", "The backup file could not be selected.", ex);
+        }
+        finally { IsBusy = false; }
+    }
 
+    private async Task RestoreBackupAsync(string selectedBackupPath, CancellationToken cancellationToken)
+    {
+        IsBusy = true;
         try
         {
             RefreshLocations();
+            var confirmed = await _dialogService.ConfirmAsync(
+                "Restore selected backup",
+                "The current database will be replaced.\n\n"
+                + $"Selected backup:\n{selectedBackupPath}\n\n"
+                + "A safety backup of the current database will be created before restore.\n\n"
+                + $"Safety backup folder:\n{BackupDestinationLocation}\n\n"
+                + "Database work will be blocked during restore. After replacement you must close and reopen the app before continuing. Unsaved edits will be discarded.",
+                "Restore selected backup");
+            if (!confirmed) return;
+            cancellationToken.ThrowIfCancellationRequested();
+            LastRestoreResultMessage = "Restoring selected backup";
 
             var result = await _restoreService.RestoreAsync(selectedBackupPath, cancellationToken);
             LastRestoreResultMessage = FormatRestoreResultMessage(result);
-
-            await LoadAvailableBackupsAsync(cancellationToken);
+            SafetyBackupLocation = result.SafetyBackupPath ?? "No safety backup was created.";
 
             if (!result.Success)
             {
@@ -174,6 +210,15 @@ public sealed partial class BackupViewModel : PageViewModelBase
         catch (OperationCanceledException)
         {
             LastRestoreResultMessage = "Restore canceled. Current database was left unchanged.";
+            SafetyBackupLocation = _databaseState.SafetyBackupPath ?? "No safety backup was created.";
+        }
+        catch (Exception ex)
+        {
+            LastRestoreResultMessage = _databaseState.RestartRequired
+                ? "Restore needs recovery. Close the application before using the database again."
+                : "Restore could not complete before replacement.";
+            SafetyBackupLocation = _databaseState.SafetyBackupPath ?? "No safety backup was created.";
+            await _dialogService.ShowErrorAsync("Restore failed", LastRestoreResultMessage, ex);
         }
         finally
         {
@@ -181,19 +226,26 @@ public sealed partial class BackupViewModel : PageViewModelBase
         }
     }
 
+    [RelayCommand]
+    private void CancelRestore()
+    {
+        RestoreSelectedBackupCommand.Cancel();
+        BrowseForBackupCommand.Cancel();
+    }
+
     private bool CanBackUpToOneDrive()
     {
-        return !IsBusy;
+        return CanRunBackupOperation();
     }
 
     private bool CanRunBackupOperation()
     {
-        return !IsBusy;
+        return !IsBusy && !_databaseState.IsRestoring && !_databaseState.RestartRequired;
     }
 
     private bool CanRestoreSelectedBackup()
     {
-        return !IsBusy && SelectedBackup is not null;
+        return CanRunBackupOperation() && SelectedBackup is not null;
     }
 
     private void RefreshLocations()
@@ -235,20 +287,19 @@ public sealed partial class BackupViewModel : PageViewModelBase
     {
         if (result.Success)
         {
-            var restartText = result.RestartRecommended
-                ? "Restart recommended: Yes."
-                : "Restart recommended: No.";
-
             return $"Restored from {result.RestoredFromPath}. "
                 + $"Safety backup created at {result.SafetyBackupPath}. "
-                + restartText;
+                + "Restart required. Close and reopen Model Kit Manager before continuing.";
         }
 
         var safetyBackupText = string.IsNullOrWhiteSpace(result.SafetyBackupPath)
             ? "No safety backup was created."
             : $"Safety backup created at {result.SafetyBackupPath}.";
 
-        return $"Restore failed: {result.ErrorMessage} Current database was left unchanged. {safetyBackupText}";
+        var databaseText = result.CurrentDatabaseUnchanged
+            ? "Current database was left unchanged."
+            : "Database replacement could not be verified. Close the app before recovery.";
+        return $"Restore failed: {result.ErrorMessage} {databaseText} {safetyBackupText}";
     }
 
     partial void OnSelectedBackupChanged(BackupFileViewModel? value)
@@ -262,6 +313,7 @@ public sealed partial class BackupViewModel : PageViewModelBase
         BackUpToOneDriveCommand.NotifyCanExecuteChanged();
         RefreshBackupsCommand.NotifyCanExecuteChanged();
         RestoreSelectedBackupCommand.NotifyCanExecuteChanged();
+        BrowseForBackupCommand.NotifyCanExecuteChanged();
     }
 }
 

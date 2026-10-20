@@ -162,7 +162,7 @@ Cancellation is a no-change result. On failure, the application reports that no 
 2. Ensure the file is a `.db` file directly inside that folder, not in a subfolder.
 3. Select **Refresh backups**.
 
-There is no picker for restoring a file from another directory. Copy a compatible database into the displayed folder first.
+Use **Restore from file…** to select a compatible `.db` backup from another directory.
 
 ### Backup cannot be created
 
@@ -170,15 +170,15 @@ Check that the displayed destination exists or can be created, is writable, and 
 
 ### Restore reports that the database is in use
 
-Close other Model Kit Manager windows and any other program using the active database, then retry. Do not restore while another catalog operation is running.
+Close other Model Kit Manager windows and any other program using the active database, then retry. Restore waits for this app's open database operations and blocks new work. A busy checkpoint or a locked replacement is a failure; the app preserves the current catalog and any completed safety backup. Read the reported failure stage and safety-backup path.
 
 ### Restore rejects a database
 
 The source may be the active database itself, have the wrong extension, be corrupt, fail integrity checks, or not be a compatible Model Kit Manager catalog. Select a known database backup from the displayed folder. Do not rename an unrelated file to `.db`.
 
-### Restore succeeds but pages show old values
+### Restore requires restart or recovery
 
-Close and restart Model Kit Manager. Restore replaces the database file, but open pages can still retain pre-restore screen state until restart.
+After successful replacement, the app blocks navigation and database work, including saves from cached editors. Select **Close application** and reopen it to load the restored catalog. If the result says replacement could not be verified, preserve the displayed safety backup and close the app before recovery. The safety backup can be selected for restore after restart if needed.
 
 ## Settings are not remembered
 
@@ -200,4 +200,4 @@ Theme and currency changes normally save immediately. If they revert after resta
 
 ## Features that are intentionally absent
 
-The current application does not provide cloud sync, accounts, a global search, permanent kit deletion, storage-location management, stock history, shopping lists, automatic stock changes from relationships, recurring reminders, multiple photos, tool or maintenance photos, arbitrary restore browsing, or import of its own exports.
+The current application does not provide cloud sync, accounts, a global search, permanent kit deletion, storage-location management, stock history, shopping lists, automatic stock changes from relationships, recurring reminders, multiple photos, tool or maintenance photos, or import of its own exports.

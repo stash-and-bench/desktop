@@ -11,8 +11,10 @@
     UseLayoutRounding="True"
     WindowStartupLocation="CenterScreen">
 
+  <Grid Background="{DynamicResource AppBackgroundBrush}">
   <SplitView
       x:Name="NavigationSplitView"
+      IsEnabled="{Binding IsNormalWorkEnabled}"
       Background="{DynamicResource AppBackgroundBrush}"
       CompactPaneLength="{StaticResource NavigationCompactWidth}"
       OpenPaneLength="{StaticResource NavigationOpenWidth}"
@@ -221,4 +223,23 @@
       </Border>
     </Grid>
   </SplitView>
+    <Border IsVisible="{Binding ShowDatabaseOperation}"
+            Background="{DynamicResource AppBackgroundBrush}"
+            Padding="32">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
+      <Border Classes="card" Padding="24" MaxWidth="680" VerticalAlignment="Center">
+        <StackPanel Spacing="16">
+          <TextBlock Text="{Binding DatabaseOperationTitle}" Classes="page-title" />
+          <TextBlock Text="{Binding DatabaseOperationMessage}" TextWrapping="Wrap" />
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsRestoring}" Classes="page-progress" />
+          <TextBlock Text="{Binding Backup.LastRestoreResultMessage}" TextWrapping="Wrap" />
+          <TextBlock Text="Safety backup location" Classes="field-label" />
+          <SelectableTextBlock Text="{Binding SafetyBackupLocation}" TextWrapping="Wrap" />
+          <Button Content="Cancel restore" Command="{Binding Backup.CancelRestoreCommand}" IsVisible="{Binding IsRestoring}" />
+          <Button Content="Close application" Click="CloseApplication_OnClick" IsVisible="{Binding RestartRequired}" Classes="primary" />
+        </StackPanel>
+      </Border>
+      </ScrollViewer>
+    </Border>
+  </Grid>
 </Window>
