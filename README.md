@@ -25,6 +25,8 @@ replacement-part, recommended, or compatible.
   within 30 days, with status, category, and maintenance-type filters.
 - Browse, search, filter, sort, add, edit, and delete Workshop consumables using
   exact-quantity, approximate-level, or not-tracked stock modes.
+- Add, preview, replace, remove, and view one normalized primary photo for each
+  consumable, including efficient list thumbnails.
 - Review low/out-of-stock items, track expiration dates, use quick stock
   actions, and manage consumable categories without creating stock history or
   shopping lists.
@@ -48,6 +50,8 @@ replacement-part, recommended, or compatible.
 - EF Core 10 with SQLite persistence
 - CsvHelper for CSV import/export
 - ClosedXML for Excel export
+- SkiaSharp for cross-platform consumable-photo decoding, orientation,
+  resizing, and encoding
 - Central package management via `Directory.Packages.props`
 
 ## Project Layout
@@ -102,11 +106,15 @@ Backups default to:
 
 The Backup page can create database backups and restore from existing backup
 files. A backup is a complete SQLite database and includes model kits, tools,
-maintenance history, consumables, relationships, categories, and storage
-locations. Restore validates the selected database and creates a safety backup
-before replacing the active file. Pending migrations are applied at the next
-startup, so valid databases created before the Workshop module remain
-supported.
+maintenance history, consumables, consumable photos and thumbnails,
+relationships, categories, and storage locations. Restore validates the
+selected database and creates a safety backup before replacing the active
+file. Pending migrations are applied at the next startup, so valid databases
+created before the Workshop module or consumable-photo support remain
+supported. Photo data can make database and backup files materially larger.
+Replacing or deleting a large photo does not necessarily shrink the physical
+SQLite file until it is compacted; the app deliberately does not run `VACUUM`
+after each photo change.
 
 ## Workshop
 
@@ -144,6 +152,22 @@ An expiration date before today is Expired. Today through 30 days ahead,
 inclusive, is Expiring soon; later dates are Valid. A missing date is shown as
 No expiration date.
 
+Each consumable can have one primary photo. JPEG, PNG, and WebP source files
+are identified by decoded content rather than extension. Animated and
+unsupported images are rejected. The app applies metadata orientation,
+preserves aspect ratio, does not upscale, strips source metadata through
+re-encoding, and stores only a normalized main image plus a separate thumbnail
+in the `ConsumablePhotos` SQLite table. Opaque images are normally encoded as
+JPEG at a quality/size-balanced setting; transparent PNG input stays PNG when
+it fits and otherwise falls back to WebP with transparency.
+
+The default photo limits are a 20 MB source file, 40 megapixels, a 1920-pixel
+longest stored edge, a 5 MB stored image, a 256-pixel thumbnail edge, and a
+256 KB thumbnail. List rows query only whether a photo exists; thumbnail BLOBs
+are loaded asynchronously for visible rows and kept in a small bounded cache.
+The full image is loaded only for the editor, details pane, or enlarged
+in-application preview.
+
 Tools and consumables can be linked as **Required**, **Replacement part**,
 **Recommended**, or **Compatible**. The same pair may have multiple types, but
 an exact tool/consumable/type duplicate is rejected. Removing a link preserves
@@ -166,6 +190,10 @@ include:
 - `Currency:LocalCurrency` for the local converted cost column.
 - `Currency:DefaultOriginalCurrency` for new kit entries.
 - `Currency:ExchangeRateApiBaseUrl` for a future live exchange-rate provider.
+- `ConsumablePhotos:MaximumSourceFileSizeBytes`,
+  `MaximumSourcePixelCount`, `MaximumStoredImageDimension`,
+  `MaximumStoredImageSizeBytes`, `ThumbnailMaximumDimension`, and
+  `MaximumThumbnailSizeBytes` for validated photo-processing limits.
 
 The current application service registration uses `MockExchangeRateProvider`,
 which provides fixed local conversion rates until a real provider is wired in.
@@ -188,7 +216,9 @@ CSV retains the existing model-kit-only schema. Excel contains separate
 `Consumable Categories`, and `Storage Locations` sheets. Workshop sheets
 include stable IDs where they are needed to understand tool, maintenance, and
 consumable relationships. Consumable rows include their calculated stock and
-expiration statuses.
+expiration statuses plus `Has Photo`, content type, dimensions, and stored
+main-image size. Normal export does not contain BLOBs, Base64 image data, or
+separate photo files.
 
 Workshop import is not implemented.
 
@@ -200,7 +230,11 @@ The initial Workshop release deliberately defers:
 - Stock-adjustment history
 - Automatic ordering
 - Notifications
+- Multiple consumable photos and photo galleries
+- Tool photos
 - Maintenance photos and attachments
+- Original unprocessed photo retention, photo-file export, cropping, and
+  camera capture
 - Consumable usage prediction
 - Model-kit build integration
 - Specialized paint inventory

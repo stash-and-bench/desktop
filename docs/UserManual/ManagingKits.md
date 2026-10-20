@@ -1,0 +1,163 @@
+# Build and manage the kit collection
+
+[Back to the manual](README.md)
+
+## Add a kit
+
+1. Open **Add Kit** under **COLLECTION**, or open **Kits** and select **Add kit**.
+2. Enter the required basic information: **Name**, **Status**, **Manufacturer**, **Scale**, and **Kit type / kind**.
+3. Enter **Original cost amount** and choose **Original cost currency**. These fields are required in the kit editor even though the amount label does not currently show an asterisk.
+4. Complete any optional purchase information, external link, and memo.
+5. To fill the converted cost fields, select **Recalculate currencies**.
+6. Select **Create Kit**.
+
+After a successful save, the application returns to **Kits** and reloads the list. A new kit's status defaults to **Stash**. After you create a kit successfully, the next new entry may remember the last manufacturer, scale, and seller you used.
+
+<!-- SCREENSHOT: SS-005 | Add Kit form showing Basic information, Purchase information, required labels, original cost, and Recalculate currencies -->
+
+### Kit fields
+
+| Field | Description |
+| ----- | ----------- |
+| **Name** | Required. The main display and name-search value; up to 200 characters. |
+| **Status** | Required. New kits start as **Stash**. See status behavior below. |
+| **Manufacturer** | Required. Managed on **Lookups**. An assigned inactive manufacturer remains visible while editing. |
+| **Manufacturer Code** | Optional maker or catalog code; up to 100 characters. The Kits grid calls this **Code**. |
+| **Scale** | Required. The text of the selected scale is preserved exactly. |
+| **Kit type / kind** | Required. The grid and details sometimes shorten this to **Kind**. |
+| **External link** | Optional absolute HTTP or HTTPS address; up to 2,048 characters. Other address types are rejected. |
+| **Bought date** | Optional purchase date. |
+| **Seller** | Optional shared seller value managed on **Lookups**. |
+| **Original cost amount** | Required nonnegative number. |
+| **Original cost currency** | Required. The normal choices are USD, EUR, and the current local currency. |
+| **Cost USD**, **Cost EUR**, **Cost [local currency]** | Saved nonnegative values. They may be entered directly or filled by recalculation. |
+| **Exchange rate updated at** | Time recorded when converted values were recalculated. |
+| **Memo** | Optional formatted text; up to 4,000 characters. |
+
+If a required value is unavailable, add or reactivate it on **Lookups**, return to the editor, and select **Reload lookups**. See [Use Summary and manage kit reference data](SummaryAndLookups.md).
+
+## Understand kit statuses
+
+Available statuses are **Wishlist**, **Preordered**, **In Transit**, **Backlog**, **Stash**, **Started**, **On Hold**, **Completed**, **For Sale**, **Sold**, **Reserved for Kitbash**, and **Trashed**.
+
+The application uses some statuses in specific calculations:
+
+- **Trashed** kits are excluded from the normal Kits list and from Summary's active-kit figures.
+- **Stash** supplies the **Stash status** count on Summary.
+- **Started** and **On Hold** are combined in the **In progress** count.
+- **Completed** supplies the completed count.
+
+Other statuses are available for organizing and filtering the collection; the application does not attach additional automatic workflow to them.
+
+## Use saved currency conversions
+
+Cost conversions are saved with each record. They do not update continuously.
+
+To calculate the saved values:
+
+1. Enter **Original cost amount**.
+2. Choose **Original cost currency**.
+3. Select **Recalculate currencies**.
+4. Check the USD, EUR, local-currency, and update-time fields.
+5. Save the kit.
+
+The application currently uses fixed rates relative to USD:
+
+| Currency | Fixed rate |
+| -------- | ---------- |
+| USD | 1.00 |
+| EUR | 0.92 |
+| UAH | 41.00 |
+| PLN | 3.95 |
+| DKK | 6.86 |
+| GBP | 0.78 |
+| CAD | 1.37 |
+| JPY | 157.00 |
+
+These are application values, not live financial quotes. Changing the local currency in **Settings** changes labels and future recalculations; it does not rewrite saved costs. Open and recalculate an affected record when you want a new saved local-currency value.
+
+## Write and preview a memo
+
+The **Memo** editor keeps editable Markdown source on the left and a native preview on the right.
+
+1. Enter text under **Write**.
+2. To format existing text, select it and choose **Bold**, **Italic**, **Inline code**, or another toolbar action.
+3. With no selection, **Bold**, **Italic**, and **Inline code** insert and select placeholder text for you to replace.
+4. **Heading**, **Bulleted list**, and **Numbered list** apply to the selected or current lines. Select the same action again to remove that line formatting.
+5. **Link** inserts editable link text and an `https://` target. Only HTTP and HTTPS links are active in the saved preview.
+6. Check the result under **Preview**, then save the kit.
+
+<!-- SCREENSHOT: SS-006 | Kit Memo editor showing the Write and Preview columns, all formatting buttons, Markdown source, and formatted preview -->
+
+Supported preview content includes paragraphs, line breaks, headings, bold, italic, lists, safe links, and inline code. Raw HTML, images, tables, and task lists do not become active rich content. If a toolbar insertion would exceed the 4,000-character limit, the action makes no change.
+
+Existing plain notes are still valid memo text. Export writes the Markdown source rather than the formatted appearance.
+
+## Find, filter, and sort kits
+
+1. Open **Kits**.
+2. Enter part of a name in **Search by name**, if needed.
+3. Choose any combination of **Manufacturer**, **Status**, **Scale**, **Kit type / kind**, **Seller**, and **External link**.
+4. Choose **Sort by**: **Name**, **Manufacturer**, **Status**, **Bought date**, **Seller**, or **Cost**.
+5. Select **Descending** to reverse the selected sort.
+6. Select a row to load its full details.
+
+The **External link** filter offers any link state, only records with a link, or only records without a link.
+
+Select **Clear all** to remove search and filters, clear **Descending**, exclude trashed kits, and return to the normal name sort.
+
+<!-- SCREENSHOT: SS-003 | Kits page showing the toolbar, Search by name, all filters, Trashed and Descending options, sort control, representative grid, and row actions -->
+
+### Find trashed kits
+
+The **Trashed** checkbox means include trashed kits in addition to normal kits; it is not a “show only trashed” filter.
+
+To show only trashed kits:
+
+1. Select **Trashed** under **Options**.
+2. Choose **Trashed** under **Status**.
+
+## View kit details
+
+Select a Kits row to see details at the right side of a wide window. On a smaller window, select **View details** in the row first.
+
+Details include the original and converted costs, rate timestamp, update time, external address, and rendered memo. To open the address in the system browser, use the link action in the row's **External** column.
+
+<!-- SCREENSHOT: SS-004 | Selected kit details showing metadata, original and converted costs, rate timestamp, External Link, and a rendered Memo -->
+
+If an address is not a valid HTTP or HTTPS link, the application does not open it.
+
+## Edit, reset, or cancel
+
+To edit a kit:
+
+1. Double-tap its row, select the row's **Edit kit** action, or select **Edit** from its details.
+2. Change the required or optional fields.
+3. Select **Save Changes**.
+
+While editing:
+
+- **Reset** reloads the values currently saved in the catalog, including the memo.
+- **Cancel** returns without saving your pending changes.
+- In a new-kit form, **Reset** clears the form and restores new-entry defaults.
+
+## Move a kit to trash
+
+Moving a kit to trash changes its status; it does not permanently delete the kit.
+
+1. Open **Kits**.
+2. Select the row's **Move to trash** action.
+3. Read the confirmation, then select **Move to trash**.
+
+The kit disappears from the normal list because its status is now **Trashed**.
+
+## Recover a trashed kit
+
+1. Open **Kits**.
+2. Select the **Trashed** option.
+3. Optionally choose status **Trashed** to isolate trashed records.
+4. Edit the kit.
+5. Choose any non-Trashed status.
+6. Select **Save Changes**.
+
+There is no permanent kit-delete action in the application.

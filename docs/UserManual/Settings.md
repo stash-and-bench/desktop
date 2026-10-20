@@ -1,0 +1,61 @@
+# Change appearance and local currency
+
+[Back to the manual](README.md)
+
+Open **Settings** under **UTILITIES**. Theme and local-currency changes apply and are saved immediately; there is no **Save** or **Apply** button.
+
+<!-- SCREENSHOT: SS-025 | Settings showing the Theme list and description plus the Local currency choices with one selection in each -->
+
+## Change the theme
+
+1. Open **Settings**.
+2. Select **Theme**.
+3. Choose one of the available palettes.
+
+| Theme | Description shown by the application |
+| ----- | ------------------------------------ |
+| **Light** | Light surfaces with the current green accent. |
+| **Dark** | Dark surfaces with a softened green accent. |
+| **Standard Windows colors** | Windows-style neutral surfaces and blue accent. |
+| **Bootstrap-like colors** | Bootstrap-inspired blue accent with clean light surfaces. |
+| **Bootstrap Dark** | Compact dark surfaces inspired by Bootstrap 5.3 dark color mode. |
+
+The choice affects the shell, forms, grids, dialogs, focus and validation colors, and rendered Markdown. It is restored at the next startup when settings can be saved successfully.
+
+## Change the local currency
+
+1. Open **Settings**.
+2. Select **Local currency**.
+3. Choose the required currency.
+
+Built-in choices are:
+
+| Code | Currency |
+| ---- | -------- |
+| UAH | Ukrainian hryvnia |
+| PLN | Polish zloty |
+| DKK | Danish krone |
+| GBP | British pound |
+| CAD | Canadian dollar |
+| JPY | Japanese yen |
+| USD | US dollar |
+| EUR | Euro |
+
+If the installation was configured with a different current currency, that code can appear with the description **Configured currency**.
+
+The change immediately updates local-currency labels throughout the application and makes the selected code the local target of future cost recalculations.
+
+> **Existing saved costs are not recalculated.** To store a new local-currency amount on an existing kit, tool, maintenance record, or consumable, edit that record, select its recalculation button, and save it.
+
+## Where preferences are stored
+
+Theme and local currency are saved separately from the catalog at:
+
+```text
+%LOCALAPPDATA%\ModelKitManager\desktop-settings.json
+```
+
+Database backup and restore do not include or replace this file. Settings-file read or write failures do not always produce a dedicated dialog. If a preference is not remembered after restart, select it again and confirm that your Windows account can write to the local application-data folder.
+
+For conversion behavior and current fixed rates, see [Build and manage the kit collection](ManagingKits.md).
+
