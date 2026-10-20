@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddSingleton<IExternalLinkService, ExternalLinkService>();
         services.AddSingleton<IExportFileSaveService, ExportFileSaveService>();
         services.AddSingleton<IImportFileOpenService, ImportFileOpenService>();
+        services.AddSingleton<IDatabaseRestoreFileOpenService, DatabaseRestoreFileOpenService>();
         services.AddSingleton<
             IConsumablePhotoFileOpenService,
             ConsumablePhotoFileOpenService>();

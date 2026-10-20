@@ -27,6 +27,8 @@ public sealed partial class MainWindow : Window
         NavigationSplitView.IsPaneOpen = !NavigationSplitView.IsPaneOpen;
     }
 
+    private void CloseApplication_OnClick(object? sender, RoutedEventArgs e) => Close();
+
     private void NavigationList_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_isCompactWidth && e.AddedItems.Count > 0)

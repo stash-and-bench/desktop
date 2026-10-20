@@ -25,6 +25,10 @@ public static class DependencyInjection
             var databaseOptions = serviceProvider.GetRequiredService<ModelKitDatabaseOptions>();
             options.UseSqlite(ModelKitManagerDatabase.CreateConnectionString(databaseOptions.DatabasePath));
         });
+        services.AddSingleton<DatabaseOperationCoordinator>();
+        services.AddSingleton<IDatabaseOperationState>(provider =>
+            provider.GetRequiredService<DatabaseOperationCoordinator>());
+        services.Replace(ServiceDescriptor.Singleton<IDbContextFactory<ModelKitManagerDbContext>, CoordinatedDbContextFactory>());
         services.AddSingleton<ModelKitManagerDatabaseInitializer>();
         services.AddSingleton<SqliteDatabaseBackupService>();
         services.AddSingleton<IDatabaseBackupService>(serviceProvider =>

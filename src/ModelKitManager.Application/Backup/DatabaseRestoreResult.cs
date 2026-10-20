@@ -8,14 +8,15 @@ public sealed class DatabaseRestoreResult
 
     public string? SafetyBackupPath { get; init; }
 
-    public bool RestartRecommended { get; init; }
+    public bool RestartRequired { get; init; }
+
+    public bool CurrentDatabaseUnchanged { get; init; }
 
     public string? ErrorMessage { get; init; }
 
     public static DatabaseRestoreResult Succeeded(
         string restoredFromPath,
-        string safetyBackupPath,
-        bool restartRecommended)
+        string safetyBackupPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(restoredFromPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(safetyBackupPath);
@@ -25,13 +26,15 @@ public sealed class DatabaseRestoreResult
             Success = true,
             RestoredFromPath = restoredFromPath,
             SafetyBackupPath = safetyBackupPath,
-            RestartRecommended = restartRecommended
+            RestartRequired = true
         };
     }
 
     public static DatabaseRestoreResult Failed(
         string errorMessage,
-        string? safetyBackupPath = null)
+        string? safetyBackupPath = null,
+        bool currentDatabaseUnchanged = true,
+        bool restartRequired = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(errorMessage);
 
@@ -39,6 +42,8 @@ public sealed class DatabaseRestoreResult
         {
             Success = false,
             SafetyBackupPath = safetyBackupPath,
+            CurrentDatabaseUnchanged = currentDatabaseUnchanged,
+            RestartRequired = restartRequired,
             ErrorMessage = errorMessage
         };
     }

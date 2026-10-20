@@ -128,6 +128,18 @@ public sealed class ModelKitManagerDatabaseInitializer
         }
     }
 
+    public async Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        BootstrapMigrationHistoryForExistingDatabase(dbContext);
+        await dbContext.Database.MigrateAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        NormalizeStoredDateColumns(dbContext, _timeProvider.GetUtcNow());
+        SeedLookups(dbContext);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     private static void BootstrapMigrationHistoryForExistingDatabase(ModelKitManagerDbContext dbContext)
     {
         var connection = dbContext.Database.GetDbConnection();

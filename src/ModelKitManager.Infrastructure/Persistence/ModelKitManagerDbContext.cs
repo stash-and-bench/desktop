@@ -12,6 +12,19 @@ namespace ModelKitManager.Infrastructure.Persistence;
 public sealed class ModelKitManagerDbContext : DbContext
 {
     private readonly TimeProvider _timeProvider;
+    internal IDisposable? OperationLease { get; init; }
+
+    public override void Dispose()
+    {
+        try { base.Dispose(); }
+        finally { OperationLease?.Dispose(); }
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        try { await base.DisposeAsync(); }
+        finally { OperationLease?.Dispose(); }
+    }
 
     private static readonly ValueConverter<DateOnly?, string?> NullableDateOnlyToStringConverter = new(
         date => date.HasValue ? date.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null,

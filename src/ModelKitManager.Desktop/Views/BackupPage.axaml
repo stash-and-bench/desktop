@@ -41,6 +41,7 @@
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
               <Button Content="Refresh backups" Command="{Binding RefreshBackupsCommand}" />
+              <Button Content="Restore from file…" Command="{Binding BrowseForBackupCommand}" />
               <Button
                   Content="Restore selected backup"
                   Classes="danger"
@@ -80,6 +81,8 @@
             <StackPanel Grid.Row="6" Spacing="5">
               <TextBlock Text="Last restore result" Classes="field-label" />
               <TextBlock Text="{Binding LastRestoreResultMessage}" TextWrapping="Wrap" Classes="muted" />
+              <TextBlock Text="Safety backup location" Classes="field-label" />
+              <SelectableTextBlock Text="{Binding SafetyBackupLocation}" TextWrapping="Wrap" />
             </StackPanel>
           </Grid>
         </Border>
