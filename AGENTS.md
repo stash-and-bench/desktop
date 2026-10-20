@@ -422,6 +422,19 @@ the saved currency, and all detail labels use the record's code.
   stable Workshop IDs needed to understand maintenance and relationships.
   Consumable export adds only photo presence, content type, dimensions, and
   main-image byte length; it never loads or exports BLOB content.
+- `ExportFileSaveService` stages local exports in a uniquely named file beside
+  the destination, flushes it to disk, closes it, then commits with a same-volume
+  rename. Never truncate/delete the destination or fall back to copying over it.
+  Honor cancellation before the commit; a committed save remains successful if
+  cancellation arrives afterward. The fallback export directory uses no-overwrite
+  renames and numbered names on collisions, including concurrent saves. Storage
+  providers without a local path are explicitly unsupported: never open their
+  write streams, since they do not guarantee atomic replacement. Only a known
+  pre-commit local save failure may claim the destination was left unchanged;
+  unexpected failures must not make a blanket preservation claim. Export progress
+  callbacks must ignore reports queued after completion or cancellation.
+  Export tests use temporary directories and isolated databases, never the active
+  catalog or the user's Documents export folder.
 - Backups use SQLite `VACUUM INTO`, preferring
   `%OneDrive%\ModelKitManager\Backups` when OneDrive exists and otherwise using
   the configured fallback folder. Isolated tests set

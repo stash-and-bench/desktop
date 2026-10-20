@@ -84,11 +84,15 @@ Import is an add operation, not a two-way synchronization or record merge. It do
 2. Choose **Export to Excel** or **Export to CSV**.
 3. In **Save model kit export**, choose a folder and file name.
 4. Confirm an overwrite if Windows asks.
-5. Check the status text for the saved path.
+5. Check the completion message for the saved size and selectable file path.
 
 <!-- SCREENSHOT: SS-022 | Export showing Excel and CSV choices, their coverage descriptions, progress/status, and a completed saved path -->
 
-The suggested name includes a timestamp, for example `model-kits-20260819-143000.xlsx`. If a save picker is unavailable, the file is written to **Model Kit Manager Exports** under Documents, or under the application folder when Documents is unavailable.
+The suggested name includes a timestamp, for example `model-kits-20260819-143000.xlsx`. If a save picker is unavailable, the file is written to **Model Kit Manager Exports** under Documents, or under the application folder when Documents is unavailable. Existing names are preserved: another export uses a numbered name such as `model-kits-20260819-143000 (1).xlsx`. The completion path shows the actual name used.
+
+The page reports creation, saving progress, waiting for disk writes, and finalizing the save. Use **Cancel export** to cancel before the final save commits. A save that has already committed is reported as saved even if Cancel was just pressed. Workbook creation and the system file picker may need to finish their current operation before cancellation takes effect.
+
+Local exports are written and flushed to a temporary file in the selected folder before atomically replacing the destination. Cancellation or a write, disk-space, or replacement failure leaves an existing export intact. Storage providers that cannot supply a local file path are rejected before writing; choose a local folder when prompted.
 
 ## Choose CSV or Excel
 
@@ -133,4 +137,4 @@ Exports are one-way snapshots. The application cannot import its own CSV or Exce
 
 ## If export fails
 
-The page remains open and reports the format-specific failure. The error dialog states that the export could not be completed and no file was changed. Choose a writable destination and try again; see [Troubleshooting](Troubleshooting.md) for focused guidance.
+The page remains open and reports the format-specific outcome. A local save failure identifies the destination and confirms that it was left unchanged. Check free disk space, folder permissions, and whether Excel or another application has the destination open, then try again. Unexpected failures ask you to check the destination rather than assuming its state. See [Troubleshooting](Troubleshooting.md) for focused guidance.

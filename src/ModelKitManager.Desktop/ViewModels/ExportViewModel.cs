@@ -21,6 +21,23 @@ public sealed partial class ExportViewModel : PageViewModelBase
     [ObservableProperty]
     private string statusText = "Ready to export";
 
+    [ObservableProperty]
+    private bool isCanceling;
+
+    [ObservableProperty]
+    private bool isProgressIndeterminate = true;
+
+    [ObservableProperty]
+    private double progressValue;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSavedLocation))]
+    private string savedLocation = string.Empty;
+
+    private object? _activeExport;
+
+    public bool HasSavedLocation => !string.IsNullOrEmpty(SavedLocation);
+
     public ExportViewModel(
         IModelKitExcelExporter excelExporter,
         IModelKitCsvExporter csvExporter,
@@ -73,37 +90,101 @@ public sealed partial class ExportViewModel : PageViewModelBase
         CancellationToken cancellationToken)
     {
         IsBusy = true;
+        IsCanceling = false;
+        SavedLocation = string.Empty;
+        IsProgressIndeterminate = true;
+        ProgressValue = 0;
         StatusText = $"Creating {formatLabel} export";
+        var operation = _activeExport = new object();
+        var progress = new Progress<ExportSaveProgress>(value =>
+        {
+            // Progress posts to the captured UI context. Ignore queued reports after completion/cancel.
+            if (!ReferenceEquals(_activeExport, operation) || IsCanceling) return;
+            IsProgressIndeterminate = value.Stage != ExportSaveStage.Writing || value.TotalBytes == 0;
+            ProgressValue = value.TotalBytes == 0 ? 0 : 100d * value.BytesWritten / value.TotalBytes;
+            StatusText = value.Stage switch
+            {
+                ExportSaveStage.SelectingDestination => $"Choose where to save the {formatLabel} export",
+                ExportSaveStage.Writing => $"Saving {formatLabel} export ({ProgressValue:0}%)",
+                ExportSaveStage.Flushing => $"Finishing {formatLabel} export; waiting for disk writes",
+                ExportSaveStage.Committing => $"Finalizing {formatLabel} export",
+                _ => StatusText
+            };
+        });
 
         try
         {
-            var contents = await exporter(cancellationToken);
+            // Workbook serialization is synchronous and can be lengthy. Keep the UI and Cancel responsive.
+            var contents = await Task.Run(() => exporter(cancellationToken), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             var suggestedFileName = CreateFileName(extension);
 
             StatusText = $"Choose where to save {suggestedFileName}";
-            var saveResult = await _fileSaveService.SaveAsync(contents, suggestedFileName, fileKind, cancellationToken);
+            var saveResult = await _fileSaveService.SaveAsync(contents, suggestedFileName, fileKind, progress, cancellationToken);
+            _activeExport = null;
 
-            StatusText = saveResult.Saved
-                ? $"{formatLabel} export saved to {saveResult.Location}"
-                : $"{formatLabel} export canceled";
+            switch (saveResult.Outcome)
+            {
+                case ExportFileSaveOutcome.Saved:
+                    SavedLocation = saveResult.Location!;
+                    ProgressValue = 100;
+                    StatusText = $"{formatLabel} export saved ({FormatSize(contents.LongLength)}).";
+                    break;
+                case ExportFileSaveOutcome.Canceled:
+                    StatusText = $"{formatLabel} export canceled. Existing files were left unchanged.";
+                    break;
+                case ExportFileSaveOutcome.UnsupportedDestination:
+                    StatusText = $"{formatLabel} export was not saved. Existing files were left unchanged.";
+                    await _dialogs.ShowErrorAsync("Choose a local export destination",
+                        $"{saveResult.Location} is provided by storage that does not support safe replacement. "
+                        + "Choose a local folder and export again. Existing files were left unchanged.");
+                    break;
+            }
         }
         catch (OperationCanceledException)
         {
-            StatusText = $"{formatLabel} export canceled";
+            _activeExport = null;
+            StatusText = $"{formatLabel} export canceled. Existing files were left unchanged.";
+        }
+        catch (ExportFileSaveException ex)
+        {
+            _activeExport = null;
+            StatusText = $"{formatLabel} export failed. The destination was left unchanged.";
+            await _dialogs.ShowErrorAsync($"{formatLabel} export failed",
+                $"{StatusText}\n\nDestination: {ex.Location}\n\n"
+                + "Check free disk space, write permissions, and whether the file is open in another application, then try again.", ex);
         }
         catch (Exception ex)
         {
+            _activeExport = null;
             StatusText = $"{formatLabel} export failed";
             await _dialogs.ShowErrorAsync(
                 $"{formatLabel} export failed",
-                "The export could not be completed. No file was changed.",
+                "The export could not be completed. Check the destination before trying again.",
                 ex);
         }
         finally
         {
+            _activeExport = null;
             IsBusy = false;
+            IsCanceling = false;
         }
     }
+
+    [RelayCommand(CanExecute = nameof(CanCancelExport))]
+    private void CancelExport()
+    {
+        IsCanceling = true;
+        StatusText = "Canceling export; waiting for the current operation to finish";
+        ExportExcelCommand.Cancel();
+        ExportCsvCommand.Cancel();
+    }
+
+    private bool CanCancelExport() => IsBusy && !IsCanceling;
+
+    private static string FormatSize(long bytes) => bytes < 1024
+        ? $"{bytes:N0} B"
+        : $"{bytes / 1024d:N1} KB";
 
     private bool CanExport()
     {
@@ -121,5 +202,8 @@ public sealed partial class ExportViewModel : PageViewModelBase
     {
         ExportExcelCommand.NotifyCanExecuteChanged();
         ExportCsvCommand.NotifyCanExecuteChanged();
+        CancelExportCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnIsCancelingChanged(bool value) => CancelExportCommand.NotifyCanExecuteChanged();
 }

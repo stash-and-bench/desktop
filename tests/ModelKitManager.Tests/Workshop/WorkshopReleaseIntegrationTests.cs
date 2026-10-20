@@ -13,11 +13,13 @@ using ModelKitManager.Domain.Enums;
 using ModelKitManager.Domain.ValueObjects;
 using ModelKitManager.Infrastructure;
 using ModelKitManager.Infrastructure.Persistence;
+using ModelKitManager.Desktop.Services;
 
 namespace ModelKitManager.Tests.Workshop;
 
 public sealed class WorkshopReleaseIntegrationTests
 {
+    private const string ExportMemo = "**Модель, 日本語**\nSecond line with \"quotes\"\n- raw Markdown";
     private static readonly DateTimeOffset FixedTimestamp =
         new(2026, 7, 29, 9, 0, 0, TimeSpan.Zero);
 
@@ -76,7 +78,23 @@ public sealed class WorkshopReleaseIntegrationTests
         var exporter = services.GetRequiredService<IModelKitExcelExporter>();
         var contents = await exporter.ExportAsync(CancellationToken.None);
 
-        using var stream = new MemoryStream(contents);
+        using var exportEnvironment = new ExportTestEnvironment();
+        var savedPath = Path.Combine(exportEnvironment.RootPath, "Моделі та майстерня.xlsx");
+        await File.WriteAllTextAsync(savedPath, "Previous export");
+        var saved = await exportEnvironment.CreateService(savedPath).SaveAsync(
+            contents, "snapshot.xlsx", ExportFileKind.Excel, null, default);
+        Assert.True(saved.Saved);
+        Assert.Equal(contents, await File.ReadAllBytesAsync(savedPath));
+
+        // A failed replacement must preserve a complete, readable workbook, including every sheet.
+        await Assert.ThrowsAsync<ExportFileSaveException>(() => exportEnvironment.CreateService(
+            savedPath, new ExportFileSaveServiceTests.FailingFiles("commit")).SaveAsync(
+            [1, 2, 3], "snapshot.xlsx", ExportFileKind.Excel, null, default));
+        Assert.Equal(contents, await File.ReadAllBytesAsync(savedPath));
+        using var package = System.IO.Compression.ZipFile.OpenRead(savedPath);
+        Assert.DoesNotContain(package.Entries, entry => entry.FullName.StartsWith("xl/media/", StringComparison.Ordinal));
+
+        using var stream = new MemoryStream(await File.ReadAllBytesAsync(savedPath));
         using var workbook = new XLWorkbook(stream);
 
         Assert.Equal(
@@ -94,15 +112,18 @@ public sealed class WorkshopReleaseIntegrationTests
 
         var modelKits = workbook.Worksheet("Model Kits");
         Assert.Equal("Workshop test kit", modelKits.Cell(2, 1).GetString());
+        Assert.Equal(ExportMemo, modelKits.Cell(2, 17).GetString());
 
         var tools = workbook.Worksheet("Tools");
         Assert.Equal("Id", tools.Cell(1, 1).GetString());
         Assert.Equal("Airbrush", tools.Cell(2, 2).GetString());
         Assert.Equal("Yes", tools.Cell(2, 17).GetString());
+        Assert.Equal(ExportMemo, tools.Cell(2, 20).GetString());
 
         var maintenance = workbook.Worksheet("Tool Maintenance");
         Assert.Equal("Airbrush", maintenance.Cell(2, 3).GetString());
         Assert.Equal("Cleaning", maintenance.Cell(2, 5).GetString());
+        Assert.Equal(ExportMemo, maintenance.Cell(2, 12).GetString());
 
         var consumables = workbook.Worksheet("Consumables");
         Assert.Equal("Airbrush Cleaner", consumables.Cell(2, 2).GetString());
@@ -113,15 +134,45 @@ public sealed class WorkshopReleaseIntegrationTests
         Assert.Equal(240, consumables.Cell(2, 24).GetValue<int>());
         Assert.Equal(4, consumables.Cell(2, 25).GetValue<int>());
         Assert.Equal("Expiring soon", consumables.Cell(2, 19).GetString());
+        Assert.Equal(ExportMemo, consumables.Cell(2, 20).GetString());
 
         var relationships =
             workbook.Worksheet("Tool Consumable Relationships");
         Assert.Equal("Airbrush", relationships.Cell(2, 2).GetString());
         Assert.Equal("Airbrush Cleaner", relationships.Cell(2, 4).GetString());
         Assert.Equal("Required", relationships.Cell(2, 5).GetString());
+        Assert.Equal(ExportMemo, relationships.Cell(2, 6).GetString());
 
         var storageLocations = workbook.Worksheet("Storage Locations");
         Assert.Equal("Workbench drawer", storageLocations.Cell(2, 2).GetString());
+
+        await using var db = await services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContextAsync();
+        var toolId = await db.Tools.Where(tool => tool.Name == "Airbrush").Select(tool => tool.Id).SingleAsync();
+        var consumableId = await db.Consumables.Where(item => item.Name == "Airbrush Cleaner").Select(item => item.Id).SingleAsync();
+        Assert.Equal(toolId, tools.Cell(2, 1).GetValue<int>());
+        Assert.Equal(toolId, maintenance.Cell(2, 2).GetValue<int>());
+        Assert.Equal(await db.ToolMaintenanceRecords.Select(record => record.Id).SingleAsync(), maintenance.Cell(2, 1).GetValue<int>());
+        Assert.Equal(consumableId, consumables.Cell(2, 1).GetValue<int>());
+        Assert.Equal(toolId, relationships.Cell(2, 1).GetValue<int>());
+        Assert.Equal(consumableId, relationships.Cell(2, 3).GetValue<int>());
+        Assert.Equal(await db.StorageLocations.Select(location => location.Id).SingleAsync(), storageLocations.Cell(2, 1).GetValue<int>());
+        Assert.Equal(await db.ToolCategories.OrderBy(category => category.Id).Select(category => category.Id).ToArrayAsync(),
+            workbook.Worksheet("Tool Categories").RowsUsed().Skip(1).Select(row => row.Cell(1).GetValue<int>()).Order().ToArray());
+        Assert.Equal(await db.ConsumableCategories.OrderBy(category => category.Id).Select(category => category.Id).ToArrayAsync(),
+            workbook.Worksheet("Consumable Categories").RowsUsed().Skip(1).Select(row => row.Cell(1).GetValue<int>()).Order().ToArray());
+
+        var csvContents = await services.GetRequiredService<IModelKitCsvExporter>().ExportAsync(default);
+        var csvPath = Path.Combine(exportEnvironment.RootPath, "Моделі.csv");
+        await exportEnvironment.CreateService(csvPath).SaveAsync(csvContents, "snapshot.csv", ExportFileKind.Csv, null, default);
+        Assert.Equal(new byte[] { 0xef, 0xbb, 0xbf }, csvContents[..3]);
+        using var csv = new CsvHelper.CsvReader(new StreamReader(csvPath), System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(csv.Read());
+        csv.ReadHeader();
+        Assert.Equal(modelKits.Row(1).CellsUsed().Select(cell => cell.GetString()).ToArray(), csv.HeaderRecord);
+        Assert.True(csv.Read());
+        Assert.Equal("Workshop test kit", csv.GetField("Name"));
+        Assert.Equal(ExportMemo, csv.GetField("Notes"));
+        Assert.False(csv.Read()); // A quoted multiline memo is still one kit record.
     }
 
     [Fact]
@@ -326,7 +377,7 @@ public sealed class WorkshopReleaseIntegrationTests
                 OriginalCostCurrency = CurrencyCode.Parse("USD"),
                 IsMaintenanceTrackingEnabled = true,
                 ProductUrl = "https://example.com/airbrush",
-                Notes = "Primary airbrush"
+                Notes = ExportMemo
             };
         var brokenTool =
             new Tool
@@ -356,7 +407,8 @@ public sealed class WorkshopReleaseIntegrationTests
                 OriginalCostAmount = 5m,
                 OriginalCostCurrency = CurrencyCode.Parse("USD"),
                 PerformedBy = "Owner",
-                NextMaintenanceDate = new DateOnly(2026, 8, 5)
+                NextMaintenanceDate = new DateOnly(2026, 8, 5),
+                Notes = ExportMemo
             });
 
         var lowStock =
@@ -371,7 +423,7 @@ public sealed class WorkshopReleaseIntegrationTests
                 QuantityUnit = ConsumableQuantityUnit.Bottles,
                 ExpirationDate = new DateOnly(2026, 8, 5),
                 StorageLocation = storageLocation,
-                Notes = "Keep sealed"
+                Notes = ExportMemo
             };
         lowStock.Photo = new ConsumablePhoto
         {
@@ -403,14 +455,15 @@ public sealed class WorkshopReleaseIntegrationTests
                 Consumable = lowStock,
                 RelationshipType =
                     ToolConsumableRelationshipType.Required,
-                Notes = "Required for cleaning"
+                Notes = ExportMemo
             });
 
         dbContext.ModelKits.Add(
             new ModelKit
             {
                 Name = "Workshop test kit",
-                Status = KitStatus.Owned
+                Status = KitStatus.Owned,
+                Notes = ExportMemo
             });
         dbContext.Tools.AddRange(airbrush, brokenTool, retiredTool);
         dbContext.Consumables.Add(outOfStock);

@@ -400,9 +400,9 @@ The future manual should introduce the shell, local-storage model, and backup re
 
 - **Entry point:** UTILITIES > Export.
 - **Steps:** choose **Export to Excel** or **Export to CSV**; select a destination in **Save model kit export**; confirm overwrite if Windows asks; review the completion status/path.
-- **Result:** Excel contains eight documented sheets; CSV contains Model Kits only.
-- **Failure behavior:** the stable error message says **The export could not be completed. No file was changed.**
-- **Special conditions:** the default filename includes a timestamp. Photo binary content is never exported.
+- **Result:** Excel contains eight documented sheets; CSV contains Model Kits only. Completion shows the saved size and selectable actual path.
+- **Failure behavior:** local writes are flushed to a temporary file and atomically committed; write, flush, or replacement failures preserve the previous export. Unexpected failures ask the user to check the destination. Providers without a local path are rejected before writing.
+- **Special conditions:** the default filename includes a timestamp; fallback-directory collisions use numbered names. Cancel is honored before commit; a completed commit reports success. Photo binary content is never exported.
 
 ### 4.22 Create a backup
 
@@ -692,7 +692,7 @@ The future manual should reproduce exact messages only when they help users make
 
 - Cancelling a picker is a normal no-change outcome.
 - Import file-level failures use an error dialog; row-level errors remain in the result grid.
-- Export failure uses **The export could not be completed. No file was changed.**
+- Export local-save failures identify the destination and confirm it was left unchanged. Unexpected failures ask the user to check the destination. Unsupported storage prompts the user to choose a local folder.
 - Photo processing errors state why the selected image cannot be used. A stored photo that fails to decode displays **The stored photo could not be displayed.** Attempting its larger preview reports **Photo unavailable**.
 - Backup/restore reports inaccessible folders, locked database state, corrupt/incompatible backup, safety-backup failure, cancellation, and replacement failure without presenting the operation as successful.
 
