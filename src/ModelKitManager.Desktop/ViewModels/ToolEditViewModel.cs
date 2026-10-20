@@ -13,7 +13,7 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
-public sealed partial class ToolEditViewModel : PageViewModelBase
+public sealed partial class ToolEditViewModel : EditorViewModelBase
 {
     private const int MaxNameLength = 200;
     private const int MaxProductCodeLength = 100;
@@ -106,9 +106,6 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
     private string? notes;
 
     [ObservableProperty]
-    private bool isBusy;
-
-    [ObservableProperty]
     private string statusText = "Ready";
 
     [ObservableProperty]
@@ -194,6 +191,7 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
         }
 
         RefreshCurrencyOptions();
+        AcceptDraft();
     }
 
     public event EventHandler<int>? Saved;
@@ -257,65 +255,103 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
 
     public string ConversionRateDescription => MockExchangeRateProvider.Description;
 
-    public async Task StartNewAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> StartNewAsync(CancellationToken cancellationToken = default)
     {
-        await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
-        ResetFields();
-        StatusText = "Ready";
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+        try
+        {
+            await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
+            cancellationToken.ThrowIfCancellationRequested();
+            ResetFields();
+            StatusText = "Ready";
+            AcceptDraft();
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
+        {
+            if (!operation.IsCurrent) return false;
+            await _dialogs.ShowErrorAsync("Could not open tool editor",
+                "The editor could not be prepared. Try again.", ex);
+            return false;
+        }
     }
 
-    public async Task LoadForEditAsync(
+    public async Task<bool> LoadForEditAsync(
         int toolId,
         CancellationToken cancellationToken = default)
     {
-        IsBusy = true;
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+
         StatusText = "Loading tool";
 
         try
         {
             await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
             var details = await _workshop.GetToolDetailsAsync(toolId, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (details is null)
             {
                 await _dialogs.ShowErrorAsync(
                     "Tool not found",
                     "The selected tool no longer exists.");
-                return;
+                return false;
             }
 
             ApplyDetails(details);
+            cancellationToken.ThrowIfCancellationRequested();
+            AcceptDraft();
             StatusText = "Ready";
+            return true;
         }
+        catch (OperationCanceledException) { return false; }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return false;
             StatusText = "Failed to load tool";
             await _dialogs.ShowErrorAsync(
                 "Could not load tool",
                 "The tool could not be loaded for editing.",
                 ex);
+            return false;
         }
         finally
         {
-            IsBusy = false;
+            if (operation.OwnsSession && !IsSessionReady) ResetFields();
         }
     }
 
     [RelayCommand]
-    private Task LoadLookupsAsync(CancellationToken cancellationToken)
+    private async Task LoadLookupsAsync(CancellationToken cancellationToken)
     {
-        return EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
+        using var operation = BeginOperation("Lookups", cancellationToken);
+        if (operation is null) return;
+        try { await EnsureLookupsLoadedAsync(operation.Token, forceReload: true); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (!operation.IsCurrent) return;
+            await _dialogs.ShowErrorAsync("Could not reload lookups",
+                "The editor lookups could not be refreshed. Try again.", ex);
+        }
     }
 
     [RelayCommand]
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Save", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         if (!TryCreateTool(out var tool))
         {
             StatusText = "Fix validation errors";
             return;
         }
 
-        IsBusy = true;
         StatusText = IsEditMode ? "Saving tool" : "Adding tool";
 
         try
@@ -324,6 +360,7 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
                 ? await _workshop.UpdateToolAsync(ToolId!.Value, tool, cancellationToken)
                 : await _workshop.CreateToolAsync(tool, cancellationToken);
 
+            if (!operation.IsCurrent) return;
             if (result.IsMissing)
             {
                 FormValidationMessage = "The tool no longer exists.";
@@ -331,6 +368,7 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
                 return;
             }
 
+            if (!operation.IsCurrent) return;
             if (!result.IsSuccess || result.Value is null)
             {
                 ApplyValidationErrors(result.Validation.Errors);
@@ -342,10 +380,13 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
             }
 
             StatusText = "Tool saved";
-            Saved?.Invoke(this, result.Value.Id);
+            ToolId = result.Value.Id;
+            CompleteSave(() => Saved?.Invoke(this, result.Value.Id));
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return;
             FormValidationMessage =
                 "The tool could not be saved. Review the form and try again.";
             StatusText = "Could not save tool";
@@ -354,28 +395,29 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
                 FormValidationMessage,
                 ex);
         }
-        finally
-        {
-            IsBusy = false;
-        }
+
     }
 
     [RelayCommand]
     private async Task ResetAsync(CancellationToken cancellationToken)
     {
-        if (ToolId.HasValue)
+        if (!await CanLeaveAsync(_dialogs, "reset this form")) return;
+        var id = ToolId;
+        EndSession();
+        if (id.HasValue)
         {
-            await LoadForEditAsync(ToolId.Value, cancellationToken);
+            await LoadForEditAsync(id.Value, cancellationToken);
             return;
         }
 
-        ResetFields();
-        StatusText = "Ready";
+        await StartNewAsync(cancellationToken);
     }
 
     [RelayCommand]
-    private void Cancel()
+    private async Task CancelAsync()
     {
+        if (!await CanLeaveAsync(_dialogs, "leave this editor")) return;
+        EndSession();
         CancelRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -394,6 +436,9 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
     [RelayCommand]
     private async Task RecalculateCurrenciesAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Convert", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         OriginalCostValidationMessage = null;
         ConvertedCostValidationMessage = null;
 
@@ -424,7 +469,6 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
         StatusText = "Recalculating currencies";
 
         try
@@ -433,6 +477,7 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
                 amount.Value,
                 SelectedOriginalCostCurrency.Currency.Value,
                 cancellationToken);
+            if (!operation.IsCurrent) return;
             if (!result.Success)
             {
                 ConvertedCostValidationMessage =
@@ -450,15 +495,14 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
             OnPropertyChanged(nameof(LocalCurrencyCostLabel));
             StatusText = "Currencies recalculated";
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ConvertedCostValidationMessage = ex.Message;
+            if (!operation.IsCurrent) return;
+            ConvertedCostValidationMessage = "Currency conversion failed. Try again.";
             StatusText = "Currency conversion failed";
         }
-        finally
-        {
-            IsBusy = false;
-        }
+
     }
 
     private async Task EnsureLookupsLoadedAsync(
@@ -477,22 +521,22 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
 
         await ReplaceAsync(
             Manufacturers,
-            _kitLookups.ListManufacturersAsync(cancellationToken: cancellationToken));
+            _kitLookups.ListManufacturersAsync(cancellationToken: cancellationToken), cancellationToken);
         await ReplaceAsync(
             Categories,
             _workshopLookups.ListAsync(
                 WorkshopLookupType.ToolCategory,
                 activeOnly: true,
-                cancellationToken));
+                cancellationToken), cancellationToken);
         await ReplaceAsync(
             StorageLocations,
             _workshopLookups.ListAsync(
                 WorkshopLookupType.StorageLocation,
                 activeOnly: true,
-                cancellationToken));
+                cancellationToken), cancellationToken);
         await ReplaceAsync(
             Sellers,
-            _kitLookups.ListSellersAsync(cancellationToken: cancellationToken));
+            _kitLookups.ListSellersAsync(cancellationToken: cancellationToken), cancellationToken);
 
         SelectedManufacturer = FindById(Manufacturers, manufacturerId);
         SelectedCategory = FindById(Categories, categoryId);
@@ -978,9 +1022,10 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
 
     private static async Task ReplaceAsync<T>(
         ObservableCollection<T> target,
-        Task<IReadOnlyList<T>> sourceTask)
+        Task<IReadOnlyList<T>> sourceTask, CancellationToken cancellationToken)
     {
         var source = await sourceTask;
+        cancellationToken.ThrowIfCancellationRequested();
         target.Clear();
 
         foreach (var item in source)
@@ -1137,4 +1182,20 @@ public sealed partial class ToolEditViewModel : PageViewModelBase
     {
         return !string.IsNullOrWhiteSpace(message);
     }
+
+    protected override object?[] CaptureDraft() =>
+    [
+        Text(Name), SelectedManufacturer?.Id, Text(ProductCode), SelectedCategory?.Id,
+        Text(Description), Integer(QuantityText), SelectedStatus?.Status, SelectedCondition?.Condition,
+        SelectedStorageLocation?.Id, Date(PurchaseDate), SelectedSeller?.Id,
+        Number(OriginalCostAmountText), SelectedOriginalCostCurrency?.Currency,
+        Number(CostUsdText), Number(CostEurText), Number(CostLocalText),
+        Text(CostLocalText) is null ? null : _currentLocalCurrencyCode, ExchangeRateUpdatedAt,
+        Text(ProductUrl), Text(SerialNumber), Date(WarrantyExpirationDate),
+        IsFavorite, IsMaintenanceTrackingEnabled, Text(Notes)
+    ];
+
+    protected override Task SaveDraftAsync(CancellationToken cancellationToken) => SaveAsync(cancellationToken);
+
+    protected override void OnSessionEnded() => ResetFields();
 }

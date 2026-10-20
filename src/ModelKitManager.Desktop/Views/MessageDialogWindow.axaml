@@ -50,6 +50,14 @@
           HorizontalAlignment="Right"
           Orientation="Horizontal">
         <Button
+            x:Name="DiscardButton"
+            Content="Discard"
+            IsVisible="False"
+            Classes="danger"
+            MinWidth="96"
+            Margin="0,0,8,0"
+            Click="DiscardButton_OnClick" />
+        <Button
             x:Name="CancelButton"
             MinWidth="96"
             Margin="0,0,8,0"

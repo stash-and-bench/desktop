@@ -12,7 +12,7 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
-public sealed partial class MaintenanceEditViewModel : PageViewModelBase
+public sealed partial class MaintenanceEditViewModel : EditorViewModelBase
 {
     private const int MaxDescriptionLength = 2000;
     private const int MaxPartsReplacedLength = 2000;
@@ -77,9 +77,6 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
     private string? notes;
 
     [ObservableProperty]
-    private bool isBusy;
-
-    [ObservableProperty]
     private string statusText = "Ready";
 
     [ObservableProperty]
@@ -140,6 +137,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
         }
 
         RefreshCurrencyOptions();
+        AcceptDraft();
     }
 
     public event EventHandler<int>? Saved;
@@ -187,7 +185,10 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
         int selectedToolId,
         CancellationToken cancellationToken = default)
     {
-        IsBusy = true;
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+
         StatusText = "Loading tool";
 
         try
@@ -195,6 +196,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             var tool = await _workshop.GetToolDetailsAsync(
                 selectedToolId,
                 cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (tool is null)
             {
                 await _dialogs.ShowErrorAsync(
@@ -207,11 +209,15 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             ToolId = tool.Id;
             ToolName = tool.Name;
             MaintenanceDate = ToDateTimeOffset(GetLocalToday());
+            cancellationToken.ThrowIfCancellationRequested();
+            AcceptDraft();
             StatusText = "Ready";
             return true;
         }
+        catch (OperationCanceledException) { return false; }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return false;
             StatusText = "Could not load tool";
             await _dialogs.ShowErrorAsync(
                 "Could not add maintenance",
@@ -221,7 +227,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
         }
         finally
         {
-            IsBusy = false;
+            if (operation.OwnsSession && !IsSessionReady) ResetFields();
         }
     }
 
@@ -229,7 +235,10 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
         int recordId,
         CancellationToken cancellationToken = default)
     {
-        IsBusy = true;
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+
         StatusText = "Loading maintenance record";
 
         try
@@ -237,6 +246,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             var record = await _workshop.GetMaintenanceRecordDetailsAsync(
                 recordId,
                 cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (record is null)
             {
                 await _dialogs.ShowErrorAsync(
@@ -246,11 +256,15 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             }
 
             ApplyRecord(record);
+            cancellationToken.ThrowIfCancellationRequested();
+            AcceptDraft();
             StatusText = "Ready";
             return true;
         }
+        catch (OperationCanceledException) { return false; }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return false;
             StatusText = "Could not load maintenance record";
             await _dialogs.ShowErrorAsync(
                 "Could not edit maintenance",
@@ -260,20 +274,22 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
         }
         finally
         {
-            IsBusy = false;
+            if (operation.OwnsSession && !IsSessionReady) ResetFields();
         }
     }
 
     [RelayCommand]
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Save", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         if (!TryCreateRecord(out var record))
         {
             StatusText = "Fix validation errors";
             return;
         }
 
-        IsBusy = true;
         StatusText = IsEditMode
             ? "Saving maintenance record"
             : "Adding maintenance record";
@@ -289,6 +305,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
                     record,
                     cancellationToken);
 
+            if (!operation.IsCurrent) return;
             if (result.IsMissing)
             {
                 FormValidationMessage = "The maintenance record no longer exists.";
@@ -296,6 +313,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
                 return;
             }
 
+            if (!operation.IsCurrent) return;
             if (!result.IsSuccess || result.Value is null)
             {
                 ApplyValidationErrors(result.Validation.Errors);
@@ -307,10 +325,13 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             }
 
             StatusText = "Maintenance record saved";
-            Saved?.Invoke(this, result.Value.ToolId);
+            MaintenanceRecordId = result.Value.Id;
+            CompleteSave(() => Saved?.Invoke(this, result.Value.ToolId));
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return;
             FormValidationMessage =
                 "The maintenance record could not be saved. Review the form and try again.";
             StatusText = "Could not save maintenance record";
@@ -319,34 +340,32 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
                 FormValidationMessage,
                 ex);
         }
-        finally
-        {
-            IsBusy = false;
-        }
+
     }
 
     [RelayCommand]
     private async Task ResetAsync(CancellationToken cancellationToken)
     {
-        if (MaintenanceRecordId.HasValue)
+        if (!await CanLeaveAsync(_dialogs, "reset this form")) return;
+        var recordId = MaintenanceRecordId;
+        var selectedToolId = ToolId;
+        EndSession();
+        if (recordId.HasValue)
         {
-            await LoadForEditAsync(MaintenanceRecordId.Value, cancellationToken);
+            await LoadForEditAsync(recordId.Value, cancellationToken);
             return;
         }
 
-        var selectedToolId = ToolId;
-        var selectedToolName = ToolName;
-        ResetFields();
-        ToolId = selectedToolId;
-        ToolName = selectedToolName;
-        MaintenanceDate = ToDateTimeOffset(GetLocalToday());
-        StatusText = "Ready";
+        await StartNewAsync(selectedToolId, cancellationToken);
     }
 
     [RelayCommand]
-    private void Cancel()
+    private async Task CancelAsync()
     {
-        CancelRequested?.Invoke(this, ToolId);
+        if (!await CanLeaveAsync(_dialogs, "leave this editor")) return;
+        var returnToolId = ToolId;
+        EndSession();
+        CancelRequested?.Invoke(this, returnToolId);
     }
 
     [RelayCommand]
@@ -358,6 +377,9 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
     [RelayCommand]
     private async Task RecalculateCurrenciesAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Convert", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         OriginalCostValidationMessage = null;
         ConvertedCostValidationMessage = null;
 
@@ -388,7 +410,6 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
         StatusText = "Recalculating currencies";
 
         try
@@ -397,6 +418,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
                 amount.Value,
                 SelectedOriginalCostCurrency.Currency.Value,
                 cancellationToken);
+            if (!operation.IsCurrent) return;
             if (!result.Success)
             {
                 ConvertedCostValidationMessage =
@@ -414,15 +436,14 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             OnPropertyChanged(nameof(LocalCurrencyCostLabel));
             StatusText = "Currencies recalculated";
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ConvertedCostValidationMessage = ex.Message;
+            if (!operation.IsCurrent) return;
+            ConvertedCostValidationMessage = "Currency conversion failed. Try again.";
             StatusText = "Currency conversion failed";
         }
-        finally
-        {
-            IsBusy = false;
-        }
+
     }
 
     private bool TryCreateRecord(out ToolMaintenanceRecord record)
@@ -882,4 +903,17 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
 
     private static bool HasMessage(string? message) =>
         !string.IsNullOrWhiteSpace(message);
+
+    protected override object?[] CaptureDraft() =>
+    [
+        Date(MaintenanceDate), SelectedMaintenanceType?.MaintenanceType, Text(Description),
+        Text(PartsReplaced), Number(OriginalCostAmountText), SelectedOriginalCostCurrency?.Currency,
+        Number(CostUsdText), Number(CostEurText), Number(CostLocalText),
+        Text(CostLocalText) is null ? null : _currentLocalCurrencyCode, ExchangeRateUpdatedAt,
+        Text(PerformedBy), Date(NextMaintenanceDate), Text(Notes)
+    ];
+
+    protected override Task SaveDraftAsync(CancellationToken cancellationToken) => SaveAsync(cancellationToken);
+
+    protected override void OnSessionEnded() => ResetFields();
 }

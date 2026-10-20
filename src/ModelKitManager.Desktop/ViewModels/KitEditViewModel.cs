@@ -12,7 +12,7 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
-public sealed partial class KitEditViewModel : PageViewModelBase
+public sealed partial class KitEditViewModel : EditorViewModelBase
 {
     private const int MaxNameLength = 200;
     private const int MaxManufacturerCodeLength = 100;
@@ -32,9 +32,6 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private int? _lastScaleId;
     private int? _lastSellerId;
     private string? _currentLocalCurrencyCode;
-
-    [ObservableProperty]
-    private bool isBusy;
 
     [ObservableProperty]
     private int? kitId;
@@ -151,6 +148,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
         SelectedStatus = Statuses.FirstOrDefault(status => status.Status == DefaultNewKitStatus);
         SelectedOriginalCostCurrency = FindCurrency(_currencyOptions.DefaultOriginalCurrency);
+        AcceptDraft();
     }
 
     public event EventHandler<int>? Saved;
@@ -201,19 +199,38 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
     public string LocalCurrencyCostLabel => $"Cost {(_currentLocalCurrencyCode is { Length: > 0 } ? _currentLocalCurrencyCode : "(currency unspecified)")}";
 
-    public async Task StartNewAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> StartNewAsync(CancellationToken cancellationToken = default)
     {
-        await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
-        ResetFields();
-
-        Title = "Add Kit";
-        Subtitle = "New kit entry";
-        StatusText = "Ready";
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+        try
+        {
+            await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
+            cancellationToken.ThrowIfCancellationRequested();
+            ResetFields();
+            Title = "Add Kit";
+            Subtitle = "New kit entry";
+            StatusText = "Ready";
+            AcceptDraft();
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
+        {
+            if (!operation.IsCurrent) return false;
+            await _dialogs.ShowErrorAsync("Could not open kit editor",
+                "The editor could not be prepared. Try again.", ex);
+            return false;
+        }
     }
 
-    public async Task LoadForEditAsync(int kitId, CancellationToken cancellationToken = default)
+    public async Task<bool> LoadForEditAsync(int kitId, CancellationToken cancellationToken = default)
     {
-        IsBusy = true;
+        using var operation = BeginLoad(cancellationToken);
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
+
         StatusText = "Loading kit";
 
         try
@@ -221,45 +238,63 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
 
             var details = await _modelKitService.GetDetailsAsync(kitId, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (details is null)
             {
                 StatusText = "Kit was not found";
                 await _dialogs.ShowErrorAsync("Kit not found", "The selected kit no longer exists.");
-                return;
+                return false;
             }
 
             ApplyDetails(details);
             Title = "Edit Kit";
             Subtitle = details.Name;
+            cancellationToken.ThrowIfCancellationRequested();
+            AcceptDraft();
             StatusText = "Ready";
+            return true;
         }
+        catch (OperationCanceledException) { return false; }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return false;
             StatusText = "Failed to load kit";
-            await _dialogs.ShowErrorAsync("Failed to load kit", ex.Message);
+            await _dialogs.ShowErrorAsync("Failed to load kit", "The kit could not be loaded for editing.", ex);
+            return false;
         }
         finally
         {
-            IsBusy = false;
+            if (operation.OwnsSession && !IsSessionReady) ResetFields();
         }
     }
 
     [RelayCommand]
-    private Task LoadLookupsAsync(CancellationToken cancellationToken)
+    private async Task LoadLookupsAsync(CancellationToken cancellationToken)
     {
-        return EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
+        using var operation = BeginOperation("Lookups", cancellationToken);
+        if (operation is null) return;
+        try { await EnsureLookupsLoadedAsync(operation.Token, forceReload: true); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (!operation.IsCurrent) return;
+            await _dialogs.ShowErrorAsync("Could not reload lookups",
+                "The editor lookups could not be refreshed. Try again.", ex);
+        }
     }
 
     [RelayCommand]
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Save", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         if (!TryCreateSaveDto(out var modelKit))
         {
             StatusText = "Fix validation errors";
             return;
         }
 
-        IsBusy = true;
         StatusText = IsEditMode ? "Saving changes" : "Creating kit";
 
         try
@@ -268,13 +303,14 @@ public sealed partial class KitEditViewModel : PageViewModelBase
                 ? await _modelKitService.UpdateAsync(KitId.Value, modelKit, cancellationToken)
                 : await _modelKitService.CreateAsync(modelKit, cancellationToken);
 
+            if (!operation.IsCurrent) return;
             if (result.Succeeded && result.ModelKit is not null)
             {
                 RememberLastUsedLookups(modelKit);
                 KitId = result.ModelKit.Id;
                 StatusText = "Saved";
                 OnModeChanged();
-                Saved?.Invoke(this, result.ModelKit.Id);
+                CompleteSave(() => Saved?.Invoke(this, result.ModelKit.Id));
                 return;
             }
 
@@ -288,23 +324,25 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             FormValidationMessage = string.Join(" ", result.Validation.Errors.Select(error => error.Message));
             StatusText = "Fix validation errors";
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (!operation.IsCurrent) return;
             StatusText = "Failed to save kit";
-            await _dialogs.ShowErrorAsync("Could not save kit", ex.Message);
+            await _dialogs.ShowErrorAsync("Could not save kit", "The kit could not be saved. Try again.", ex);
         }
-        finally
-        {
-            IsBusy = false;
-        }
+
     }
 
     [RelayCommand]
     private async Task ResetAsync(CancellationToken cancellationToken)
     {
-        if (IsEditMode && KitId.HasValue)
+        if (!await CanLeaveAsync(_dialogs, "reset this form")) return;
+        var id = KitId;
+        EndSession();
+        if (id.HasValue)
         {
-            await LoadForEditAsync(KitId.Value, cancellationToken);
+            await LoadForEditAsync(id.Value, cancellationToken);
             return;
         }
 
@@ -312,8 +350,10 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void Cancel()
+    private async Task CancelAsync()
     {
+        if (!await CanLeaveAsync(_dialogs, "leave this editor")) return;
+        EndSession();
         CancelRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -350,6 +390,9 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     [RelayCommand]
     private async Task RecalculateCurrenciesAsync(CancellationToken cancellationToken)
     {
+        using var operation = BeginOperation("Convert", cancellationToken);
+        if (operation is null) return;
+        cancellationToken = operation.Token;
         OriginalCostValidationMessage = null;
         ConvertedCostValidationMessage = null;
 
@@ -375,7 +418,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         }
 
         OriginalCostAmountText = FormatAmount(originalCostAmount);
-        IsBusy = true;
+
         StatusText = "Recalculating currencies";
 
         try
@@ -385,6 +428,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
                 SelectedOriginalCostCurrency.Currency.Value,
                 cancellationToken);
 
+            if (!operation.IsCurrent) return;
             if (!result.Success)
             {
                 ConvertedCostValidationMessage = result.ErrorMessage ?? "Currency conversion failed.";
@@ -400,15 +444,14 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             ExchangeRateUpdatedAt = result.ExchangeRateUpdatedAt;
             StatusText = "Currencies recalculated";
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ConvertedCostValidationMessage = ex.Message;
+            if (!operation.IsCurrent) return;
+            ConvertedCostValidationMessage = "Currency conversion failed. Try again.";
             StatusText = "Currency conversion failed";
         }
-        finally
-        {
-            IsBusy = false;
-        }
+
     }
 
     private async Task EnsureLookupsLoadedAsync(
@@ -420,34 +463,26 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
         StatusText = "Loading lookups";
 
-        try
-        {
-            var selectedManufacturerId = SelectedManufacturer?.Id;
-            var selectedScale = SelectedScale;
-            var selectedSellerId = SelectedSeller?.Id;
-            var selectedKitKindId = SelectedKitKind?.Id;
+        var selectedManufacturerId = SelectedManufacturer?.Id;
+        var selectedScale = SelectedScale;
+        var selectedSellerId = SelectedSeller?.Id;
+        var selectedKitKindId = SelectedKitKind?.Id;
 
-            await ReplaceAsync(Manufacturers, _lookups.ListManufacturersAsync(cancellationToken: cancellationToken));
-            await ReplaceAsync(Scales, _lookups.ListScalesAsync(cancellationToken: cancellationToken));
-            await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken));
-            await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken));
+        await ReplaceAsync(Manufacturers, _lookups.ListManufacturersAsync(cancellationToken: cancellationToken), cancellationToken);
+        await ReplaceAsync(Scales, _lookups.ListScalesAsync(cancellationToken: cancellationToken), cancellationToken);
+        await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken), cancellationToken);
+        await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken), cancellationToken);
 
-            SelectedManufacturer = FindById(Manufacturers, selectedManufacturerId);
-            SelectedScale = RestoreSelectedScale(Scales, selectedScale);
-            SelectedSeller = FindById(Sellers, selectedSellerId);
-            SelectedKitKind = FindById(KitKinds, selectedKitKindId);
+        SelectedManufacturer = FindById(Manufacturers, selectedManufacturerId);
+        SelectedScale = RestoreSelectedScale(Scales, selectedScale);
+        SelectedSeller = FindById(Sellers, selectedSellerId);
+        SelectedKitKind = FindById(KitKinds, selectedKitKindId);
 
-            _lookupsLoaded = true;
-            StatusText = "Ready";
-            OnPropertyChanged(nameof(LookupSummary));
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        _lookupsLoaded = true;
+        StatusText = "Ready";
+        OnPropertyChanged(nameof(LookupSummary));
     }
 
     private void ApplyDetails(ModelKitDetailsDto details)
@@ -905,9 +940,10 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
     private static async Task ReplaceAsync<T>(
         ObservableCollection<T> target,
-        Task<IReadOnlyList<T>> sourceTask)
+        Task<IReadOnlyList<T>> sourceTask, CancellationToken cancellationToken)
     {
         var source = await sourceTask;
+        cancellationToken.ThrowIfCancellationRequested();
 
         target.Clear();
 
@@ -1005,6 +1041,20 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     {
         return currency.DisplayName.EndsWith(" (saved)", StringComparison.Ordinal);
     }
+
+    protected override object?[] CaptureDraft() =>
+    [
+        Text(Name), Text(ManufacturerCode), SelectedManufacturer?.Id, SelectedScale?.Id,
+        SelectedKitKind?.Id, SelectedSeller?.Id, SelectedStatus?.Status, Date(BoughtDate),
+        Number(OriginalCostAmountText), SelectedOriginalCostCurrency?.Currency,
+        Number(CostUsdText), Number(CostEurText), Number(CostLocalText),
+        Text(CostLocalText) is null ? null : _currentLocalCurrencyCode,
+        ExchangeRateUpdatedAt, Text(ExternalUrl), Text(Notes)
+    ];
+
+    protected override Task SaveDraftAsync(CancellationToken cancellationToken) => SaveAsync(cancellationToken);
+
+    protected override void OnSessionEnded() => ResetFields();
 }
 
 public sealed record CurrencyOption(string DisplayName, CurrencyCode Currency);

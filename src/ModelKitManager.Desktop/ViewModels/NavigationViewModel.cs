@@ -23,7 +23,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly ConsumableEditViewModel _consumableEditor;
     private readonly ConsumableCategoriesViewModel _consumableCategories;
     private readonly ToolConsumableRelationshipEditViewModel _relationshipEditor;
-    private bool _keepEditorStateOnNextSelection;
+    private long _navigationVersion;
+    private EditorViewModelBase? _openingEditor;
+    private bool _confirmingDeparture;
     private bool _isUpdatingSelection;
 
     [ObservableProperty]
@@ -173,8 +175,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
     [RelayCommand]
     private void NavigateToAddKit()
     {
-        _keepEditorStateOnNextSelection = true;
-        RunNavigationTask(() => _addKit.StartNewAsync(), "Could not open kit editor");
         NavigateTo(NavigationPageKey.AddKit);
     }
 
@@ -236,11 +236,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         if (value is not null && !_isUpdatingSelection)
         {
-            SelectItem(
-                value,
-                clearPrimarySelection: false,
-                clearWorkshopSelection: true,
-                clearToolSelection: true);
+            SelectItem(value);
         }
     }
 
@@ -248,11 +244,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         if (value is not null && !_isUpdatingSelection)
         {
-            SelectItem(
-                value,
-                clearPrimarySelection: true,
-                clearWorkshopSelection: false,
-                clearToolSelection: true);
+            SelectItem(value);
         }
     }
 
@@ -260,95 +252,110 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         if (value is not null && !_isUpdatingSelection)
         {
-            SelectItem(
-                value,
-                clearPrimarySelection: true,
-                clearWorkshopSelection: true,
-                clearToolSelection: false);
+            SelectItem(value);
         }
     }
 
     private void NavigateTo(NavigationPageKey pageKey)
     {
-        var primaryItem = PrimaryItems.FirstOrDefault(navigationItem => navigationItem.PageKey == pageKey);
-        if (primaryItem is not null)
-        {
-            SelectItem(
-                primaryItem,
-                clearPrimarySelection: false,
-                clearWorkshopSelection: true,
-                clearToolSelection: true);
-            return;
-        }
-
-        var workshopItem = WorkshopItems.FirstOrDefault(
-            navigationItem => navigationItem.PageKey == pageKey);
-        if (workshopItem is not null)
-        {
-            SelectItem(
-                workshopItem,
-                clearPrimarySelection: true,
-                clearWorkshopSelection: false,
-                clearToolSelection: true);
-            return;
-        }
-
-        var toolItem = ToolItems.FirstOrDefault(navigationItem => navigationItem.PageKey == pageKey);
-        if (toolItem is not null)
-        {
-            SelectItem(
-                toolItem,
-                clearPrimarySelection: true,
-                clearWorkshopSelection: true,
-                clearToolSelection: false);
-        }
+        var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems)
+            .FirstOrDefault(x => x.PageKey == pageKey);
+        if (item is not null) SelectItem(item);
     }
 
-    private void SelectItem(
-        NavigationItemViewModel item,
-        bool clearPrimarySelection,
-        bool clearWorkshopSelection,
-        bool clearToolSelection)
+    private void SelectItem(NavigationItemViewModel item)
+    {
+        RestoreSelection();
+        RunNavigationTask(() => NavigateToPageAsync(item.PageKey), "Could not open page");
+    }
+
+    private void RestoreSelection()
     {
         _isUpdatingSelection = true;
         try
         {
-            if (clearPrimarySelection)
-            {
-                SelectedPrimaryItem = null;
-            }
-            else
-            {
-                SelectedPrimaryItem = item;
-            }
-
-            if (clearToolSelection)
-            {
-                SelectedToolItem = null;
-            }
-            else
-            {
-                SelectedToolItem = item;
-            }
-
-            if (clearWorkshopSelection)
-            {
-                SelectedWorkshopItem = null;
-            }
-            else
-            {
-                SelectedWorkshopItem = item;
-            }
-
-            SelectedItem = item;
+            SelectedPrimaryItem = PrimaryItems.Contains(SelectedItem!) ? SelectedItem : null;
+            SelectedWorkshopItem = WorkshopItems.Contains(SelectedItem!) ? SelectedItem : null;
+            SelectedToolItem = ToolItems.Contains(SelectedItem!) ? SelectedItem : null;
         }
         finally
         {
             _isUpdatingSelection = false;
         }
+    }
 
-        CurrentPage = item.Page;
-        OnPageSelected(item);
+    public Task<bool> NavigateToPageAsync(NavigationPageKey key)
+    {
+        var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).First(x => x.PageKey == key);
+        return TransitionAsync(item.Page, item,
+            key == NavigationPageKey.AddKit ? () => _addKit.StartNewAsync() : null);
+    }
+
+    public Task<bool> OpenKitAsync(int? kitId = null) => OpenEditorAsync(_addKit,
+        () => kitId.HasValue ? _addKit.LoadForEditAsync(kitId.Value) : _addKit.StartNewAsync(),
+        NavigationPageKey.AddKit);
+
+    private Task<bool> OpenWorkshopViewAsync(NavigationPageKey key, Func<Task> load)
+    {
+        var item = WorkshopItems.First(x => x.PageKey == key);
+        return TransitionAsync(item.Page, item, async () => { await load(); return true; });
+    }
+
+    private async Task<bool> TransitionAsync(PageViewModelBase page,
+        NavigationItemViewModel owner, Func<Task<bool>>? load = null)
+    {
+        if (_confirmingDeparture || CurrentPage is EditorViewModelBase { IsDecisionPending: true }) return false;
+        var version = ++_navigationVersion;
+        _openingEditor?.EndSession();
+        _openingEditor = null;
+        if (ReferenceEquals(CurrentPage, page) && load is null) return true;
+        if (CurrentPage is EditorViewModelBase current)
+        {
+            _confirmingDeparture = true;
+            bool leave;
+            try { leave = await current.CanLeaveAsync(_dialogs, "leave this editor"); }
+            finally { _confirmingDeparture = false; }
+            if (!leave || version != _navigationVersion) return false;
+            current.EndSession();
+            if (SelectedItem?.Page == current)
+                SelectedItem = PrimaryItems.First(x => x.PageKey == NavigationPageKey.Kits);
+            CurrentPage = SelectedItem?.Page;
+            RestoreSelection();
+        }
+        if (version != _navigationVersion) return false;
+        if (load is not null)
+        {
+            _openingEditor = page as EditorViewModelBase;
+            bool loaded;
+            try { loaded = await load(); }
+            catch (OperationCanceledException) { loaded = false; }
+            finally { if (version == _navigationVersion) _openingEditor = null; }
+            if (!loaded || version != _navigationVersion) return false;
+        }
+        SelectedItem = owner;
+        RestoreSelection();
+        CurrentPage = page;
+        if (load is null) OnPageSelected(owner);
+        return true;
+    }
+
+    private Task<bool> OpenEditorAsync(EditorViewModelBase editor, Func<Task<bool>> load,
+        NavigationPageKey ownerKey = NavigationPageKey.Tools)
+    {
+        var owner = PrimaryItems.Concat(WorkshopItems).First(x => x.PageKey == ownerKey);
+        return TransitionAsync(editor, owner, load);
+    }
+
+    public async Task<bool> CanCloseAsync()
+    {
+        if (_confirmingDeparture || CurrentPage is EditorViewModelBase { IsDecisionPending: true }) return false;
+        ++_navigationVersion;
+        _openingEditor?.EndSession();
+        _openingEditor = null;
+        if (CurrentPage is not EditorViewModelBase editor) return true;
+        if (!await editor.CanLeaveAsync(_dialogs, "close the application")) return false;
+        editor.EndSession();
+        return true;
     }
 
     private void OnPageSelected(NavigationItemViewModel item)
@@ -386,12 +393,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
             case BackupViewModel backup:
                 RunNavigationTask(backup.InitializeAsync, "Could not load backups");
                 break;
-            case KitEditViewModel when _keepEditorStateOnNextSelection:
-                _keepEditorStateOnNextSelection = false;
-                break;
-            case KitEditViewModel:
-                RunNavigationTask(() => _addKit.StartNewAsync(), "Could not open kit editor");
-                break;
         }
     }
 
@@ -404,33 +405,29 @@ public sealed partial class NavigationViewModel : ViewModelBase
             switch (target)
             {
                 case WorkshopSummaryNavigationTarget.ActiveTools:
-                    await _tools.ShowActiveToolsAsync();
-                    NavigateTo(NavigationPageKey.Tools);
+                    await OpenWorkshopViewAsync(NavigationPageKey.Tools, () => _tools.ShowActiveToolsAsync());
                     break;
                 case WorkshopSummaryNavigationTarget.MaintenanceDue:
                     NavigateTo(NavigationPageKey.MaintenanceDue);
                     break;
                 case WorkshopSummaryNavigationTarget.BrokenTools:
-                    await _tools.ShowStatusAsync(ToolStatus.Broken);
-                    NavigateTo(NavigationPageKey.Tools);
+                    await OpenWorkshopViewAsync(NavigationPageKey.Tools,
+                        () => _tools.ShowStatusAsync(ToolStatus.Broken));
                     break;
                 case WorkshopSummaryNavigationTarget.LowStockConsumables:
                     NavigateTo(NavigationPageKey.LowStock);
                     break;
                 case WorkshopSummaryNavigationTarget.OutOfStockConsumables:
-                    await _consumables.ShowStockStateAsync(
-                        ConsumableStockState.OutOfStock);
-                    NavigateTo(NavigationPageKey.Consumables);
+                    await OpenWorkshopViewAsync(NavigationPageKey.Consumables,
+                        () => _consumables.ShowStockStateAsync(ConsumableStockState.OutOfStock));
                     break;
                 case WorkshopSummaryNavigationTarget.ExpiredConsumables:
-                    await _consumables.ShowExpirationStateAsync(
-                        ConsumableExpirationState.Expired);
-                    NavigateTo(NavigationPageKey.Consumables);
+                    await OpenWorkshopViewAsync(NavigationPageKey.Consumables,
+                        () => _consumables.ShowExpirationStateAsync(ConsumableExpirationState.Expired));
                     break;
                 case WorkshopSummaryNavigationTarget.ExpiringSoonConsumables:
-                    await _consumables.ShowExpirationStateAsync(
-                        ConsumableExpirationState.ExpiringSoon);
-                    NavigateTo(NavigationPageKey.Consumables);
+                    await OpenWorkshopViewAsync(NavigationPageKey.Consumables,
+                        () => _consumables.ShowExpirationStateAsync(ConsumableExpirationState.ExpiringSoon));
                     break;
             }
         }
@@ -446,8 +443,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await _toolEditor.StartNewAsync();
-            ShowWorkshopSubPage(_toolEditor);
+            await OpenEditorAsync(_toolEditor, () => _toolEditor.StartNewAsync());
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -459,8 +455,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await _toolEditor.LoadForEditAsync(toolId);
-            ShowWorkshopSubPage(_toolEditor);
+            await OpenEditorAsync(_toolEditor, () => _toolEditor.LoadForEditAsync(toolId));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -472,8 +467,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await _toolCategories.InitializeAsync();
-            ShowWorkshopSubPage(_toolCategories);
+            await TransitionAsync(_toolCategories,
+                WorkshopItems.First(x => x.PageKey == NavigationPageKey.Tools),
+                async () => { await _toolCategories.InitializeAsync(); return true; });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -485,10 +481,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            if (await _maintenanceEditor.StartNewAsync(toolId))
-            {
-                ShowWorkshopSubPage(_maintenanceEditor);
-            }
+            await OpenEditorAsync(_maintenanceEditor, () => _maintenanceEditor.StartNewAsync(toolId));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -500,10 +493,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            if (await _maintenanceEditor.LoadForEditAsync(recordId))
-            {
-                ShowWorkshopSubPage(_maintenanceEditor);
-            }
+            await OpenEditorAsync(_maintenanceEditor, () => _maintenanceEditor.LoadForEditAsync(recordId));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -517,12 +507,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await _relationshipEditor.StartAddForToolAsync(
-                toolId,
-                _tools.SelectedToolDetails?.Name ?? "Selected tool");
-            ShowWorkshopSubPage(
-                _relationshipEditor,
-                NavigationPageKey.Tools);
+            await OpenEditorAsync(_relationshipEditor,
+                () => _relationshipEditor.StartAddForToolAsync(toolId,
+                    _tools.SelectedToolDetails?.Name ?? "Selected tool"));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -536,12 +523,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
         object? sender,
         ToolConsumableRelationshipDto relationship)
     {
-        _relationshipEditor.StartEdit(
-            relationship,
-            RelationshipEditorOrigin.Tool);
-        ShowWorkshopSubPage(
-            _relationshipEditor,
-            NavigationPageKey.Tools);
+        RunNavigationTask(() => OpenEditorAsync(_relationshipEditor,
+            () => _relationshipEditor.StartEditAsync(relationship, RelationshipEditorOrigin.Tool)),
+            "Could not open relationship editor");
     }
 
     private async void OnToolConsumableOpenRequested(
@@ -567,12 +551,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await _relationshipEditor.StartAddForConsumableAsync(
-                consumableId,
-                _consumables.SelectedConsumableDetails?.Name
-                    ?? "Selected consumable");
-            ShowWorkshopSubPage(
-                _relationshipEditor,
+            await OpenEditorAsync(_relationshipEditor,
+                () => _relationshipEditor.StartAddForConsumableAsync(consumableId,
+                    _consumables.SelectedConsumableDetails?.Name ?? "Selected consumable"),
                 NavigationPageKey.Consumables);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -587,12 +568,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
         object? sender,
         ToolConsumableRelationshipDto relationship)
     {
-        _relationshipEditor.StartEdit(
-            relationship,
-            RelationshipEditorOrigin.Consumable);
-        ShowWorkshopSubPage(
-            _relationshipEditor,
-            NavigationPageKey.Consumables);
+        RunNavigationTask(() => OpenEditorAsync(_relationshipEditor,
+            () => _relationshipEditor.StartEditAsync(relationship, RelationshipEditorOrigin.Consumable),
+            NavigationPageKey.Consumables), "Could not open relationship editor");
     }
 
     private async void OnConsumableToolOpenRequested(
@@ -732,9 +710,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await _consumableEditor.StartNewAsync();
-            ShowWorkshopSubPage(
-                _consumableEditor,
+            await OpenEditorAsync(_consumableEditor, () => _consumableEditor.StartNewAsync(),
                 NavigationPageKey.Consumables);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -747,12 +723,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            if (await _consumableEditor.LoadForEditAsync(consumableId))
-            {
-                ShowWorkshopSubPage(
-                    _consumableEditor,
-                    NavigationPageKey.Consumables);
-            }
+            await OpenEditorAsync(_consumableEditor, () => _consumableEditor.LoadForEditAsync(consumableId),
+                NavigationPageKey.Consumables);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -766,10 +738,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await _consumableCategories.InitializeAsync();
-            ShowWorkshopSubPage(
-                _consumableCategories,
-                NavigationPageKey.Consumables);
+            await TransitionAsync(_consumableCategories,
+                WorkshopItems.First(x => x.PageKey == NavigationPageKey.Consumables),
+                async () => { await _consumableCategories.InitializeAsync(); return true; });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -824,35 +795,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
-    private void ShowWorkshopSubPage(
-        PageViewModelBase page,
-        NavigationPageKey ownerPageKey = NavigationPageKey.Tools)
-    {
-        var owner = WorkshopItems.First(
-            item => item.PageKey == ownerPageKey);
-        _isUpdatingSelection = true;
-        try
-        {
-            SelectedPrimaryItem = null;
-            SelectedToolItem = null;
-            SelectedWorkshopItem = owner;
-            SelectedItem = owner;
-        }
-        finally
-        {
-            _isUpdatingSelection = false;
-        }
-
-        CurrentPage = page;
-    }
-
     private async void OnNewKitRequested(object? sender, EventArgs e)
     {
         try
         {
-            _keepEditorStateOnNextSelection = true;
-            await _addKit.StartNewAsync();
-            NavigateTo(NavigationPageKey.AddKit);
+            await OpenKitAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -864,9 +811,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            _keepEditorStateOnNextSelection = true;
-            await _addKit.LoadForEditAsync(kitId);
-            NavigateTo(NavigationPageKey.AddKit);
+            await OpenKitAsync(kitId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -220,6 +220,9 @@ internal sealed class StubWorkshopReportingService : IWorkshopReportingService
 
 internal sealed class StubDialogService : IUserDialogService
 {
+    public Task<UnsavedChangesChoice> UnsavedChangesAsync(string action) =>
+        Task.FromResult(UnsavedChangesChoice.Discard);
+
     public Task<bool> ConfirmAsync(
         string title,
         string message,

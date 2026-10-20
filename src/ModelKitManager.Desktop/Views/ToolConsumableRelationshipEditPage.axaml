@@ -4,6 +4,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="IsEnabled" Value="{Binding IsEditingEnabled}" />
+    </Style>
+    <Style Selector="Button.save-editor">
+      <Setter Property="IsEnabled" Value="{Binding IsEditingEnabled}" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid RowDefinitions="Auto,*" RowSpacing="14">
     <ProgressBar
         Classes="page-progress"
@@ -160,13 +169,13 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card" Padding="18">
+        <Border Classes="form-actions" Padding="18">
           <StackPanel Spacing="10">
             <TextBlock
                 Text="{Binding FormValidationMessage}"
                 Classes="validation"
                 TextWrapping="Wrap" />
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
               <TextBlock
                   Text="{Binding StatusText}"
                   Classes="caption"
@@ -177,9 +186,13 @@
                   Command="{Binding CancelCommand}" />
               <Button
                   Grid.Column="2"
+                  Content="Reset"
+                  Command="{Binding ResetCommand}" />
+              <Button
+                  Grid.Column="3"
                   Content="{Binding SaveButtonText}"
                   Command="{Binding SaveCommand}"
-                  Classes="primary" />
+                  Classes="primary save-editor" />
             </Grid>
           </StackPanel>
         </Border>

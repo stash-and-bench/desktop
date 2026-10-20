@@ -31,6 +31,16 @@ public sealed class UserDialogService : IUserDialogService
         return ShowDialogAsync(dialog, defaultResult: false);
     }
 
+    public Task<UnsavedChangesChoice> UnsavedChangesAsync(string action)
+    {
+        var owner = GetMainWindow();
+        if (owner is null) return Task.FromResult(UnsavedChangesChoice.Stay);
+        var dialog = new MessageDialogWindow("Unsaved changes",
+            $"Save your changes before you {action}?", "Save", "Stay",
+            isDestructive: false, isError: false, showDiscard: true);
+        return dialog.ShowDialog<UnsavedChangesChoice>(owner);
+    }
+
     public async Task ShowErrorAsync(string title, string message)
     {
         var dialog = new MessageDialogWindow(
