@@ -30,102 +30,119 @@
     </Border>
 
     <Border Grid.Row="1" Classes="card" Padding="16,16,4,4">
-      <UniformGrid x:Name="FilterGrid" Columns="4">
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Search by name" Classes="field-label" />
-          <TextBox Text="{Binding SearchText}" Classes="form-input" />
-        </StackPanel>
-
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Manufacturer" Classes="field-label" />
-          <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch">
-            <controls:LookupTypeSearchComboBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding DisplayName}" />
-              </DataTemplate>
-            </controls:LookupTypeSearchComboBox.ItemTemplate>
-          </controls:LookupTypeSearchComboBox>
-        </StackPanel>
-
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Status" Classes="field-label" />
-          <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatusFilter}" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding DisplayName}" />
-              </DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Scale" Classes="field-label" />
-          <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScaleFilter}" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding DisplayName}" />
-              </DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Kit type / kind" Classes="field-label" />
-          <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding KitKinds}" SelectedItem="{Binding SelectedKitKindFilter}" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding DisplayName}" />
-              </DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Seller" Classes="field-label" />
-          <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSellerFilter}" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding DisplayName}" />
-              </DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="External link" Classes="field-label" />
-          <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding ExternalLinkFilters}" SelectedItem="{Binding SelectedExternalLinkFilter}" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding DisplayName}" />
-              </DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Sort by" Classes="field-label" />
-          <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate>
-                <TextBlock Text="{Binding DisplayName}" />
-              </DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Options" Classes="field-label" />
-          <StackPanel Orientation="Horizontal" Spacing="12" MinHeight="34">
-            <CheckBox Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Center" />
-            <CheckBox Content="Trashed" IsChecked="{Binding IncludeTrashed}" VerticalAlignment="Center" />
+      <StackPanel>
+        <UniformGrid x:Name="FilterGrid" Columns="4">
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Search kits" Classes="field-label" />
+            <TextBox Text="{Binding SearchText}" Classes="form-input" PlaceholderText="Name, code, or manufacturer" />
           </StackPanel>
-        </StackPanel>
 
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Filters" Classes="field-label" />
-          <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
-        </StackPanel>
-      </UniformGrid>
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Manufacturer" Classes="field-label" />
+            <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch">
+              <controls:LookupTypeSearchComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </controls:LookupTypeSearchComboBox.ItemTemplate>
+            </controls:LookupTypeSearchComboBox>
+          </StackPanel>
+
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Status" Classes="field-label" />
+            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatusFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
+          </StackPanel>
+
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Scale" Classes="field-label" />
+            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScaleFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
+          </StackPanel>
+
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Kit type / kind" Classes="field-label" />
+            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding KitKinds}" SelectedItem="{Binding SelectedKitKindFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
+          </StackPanel>
+
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Seller" Classes="field-label" />
+            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSellerFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
+          </StackPanel>
+
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="External link" Classes="field-label" />
+            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding ExternalLinkFilters}" SelectedItem="{Binding SelectedExternalLinkFilter}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
+          </StackPanel>
+
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Sort by" Classes="field-label" />
+            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" HorizontalAlignment="Stretch">
+              <controls:WheelComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
+          </StackPanel>
+
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Options" Classes="field-label" />
+            <StackPanel Orientation="Horizontal" Spacing="12" MinHeight="34">
+              <CheckBox Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Center" />
+              <CheckBox Content="Include trash" IsChecked="{Binding IncludeTrashed}" VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Filters" Classes="field-label" />
+            <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+        </UniformGrid>
+        <ItemsControl ItemsSource="{Binding ActiveFilters}" IsVisible="{Binding HasActiveFilters}" Margin="0,4,12,12">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="compact" Command="{Binding RemoveCommand}" Margin="0,0,8,8" ToolTip.Tip="Remove this filter">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Label}" />
+                  <TextBlock Text="×" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
     </Border>
 
     <Grid
@@ -172,6 +189,7 @@
                 SelectedItem="{Binding SelectedKit}"
                 AutoGenerateColumns="False"
                 IsReadOnly="True"
+                Sorting="KitsGrid_OnSorting"
                 HeadersVisibility="Column"
                 BorderThickness="0"
                 Margin="1,0,1,1"
@@ -179,15 +197,15 @@
                 DoubleTapped="KitsGrid_OnDoubleTapped"
                 ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="220" />
-                <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="150" />
-                <DataGridTextColumn Header="Code" Binding="{Binding ManufacturerCode}" Width="110" />
-                <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" Width="90" />
-                <DataGridTextColumn Header="Kind" Binding="{Binding KitKind}" Width="130" />
-                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="120" />
-                <DataGridTextColumn Header="Bought" Binding="{Binding BoughtDateText}" Width="105" />
-                <DataGridTextColumn Header="Seller" Binding="{Binding Seller}" Width="130" />
-                <DataGridTemplateColumn Header="Original Cost" Width="120">
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" SortMemberPath="Name" Width="220" />
+                <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" SortMemberPath="Manufacturer" Width="150" />
+                <DataGridTextColumn Header="Code" Binding="{Binding ManufacturerCode}" CanUserSort="False" Width="110" />
+                <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" SortMemberPath="Scale" Width="90" />
+                <DataGridTextColumn Header="Kind" Binding="{Binding KitKind}" SortMemberPath="KitKind" Width="130" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" SortMemberPath="Status" Width="120" />
+                <DataGridTextColumn Header="Bought" Binding="{Binding BoughtDateText}" SortMemberPath="BoughtDate" Width="105" />
+                <DataGridTextColumn Header="Seller" Binding="{Binding Seller}" SortMemberPath="Seller" Width="130" />
+                <DataGridTemplateColumn Header="Original Cost" SortMemberPath="Cost" Width="120">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <TextBlock Text="{Binding OriginalCostText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
@@ -254,10 +272,20 @@
                         <Button
                             Classes="compact icon danger"
                             ToolTip.Tip="Move to trash"
+                            IsVisible="{Binding CanMoveToTrash}"
                             AutomationProperties.Name="Move kit to trash"
                             Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                             CommandParameter="{Binding}">
                           <PathIcon Data="{StaticResource IconDelete}" />
+                        </Button>
+                        <Button
+                            Classes="compact icon"
+                            ToolTip.Tip="Restore to Stash"
+                            AutomationProperties.Name="Restore kit to Stash"
+                            IsVisible="{Binding IsTrashed}"
+                            Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource IconRefresh}" />
                         </Button>
                       </StackPanel>
                     </DataTemplate>
@@ -266,11 +294,21 @@
               </DataGrid.Columns>
             </DataGrid>
 
-            <Border IsVisible="{Binding HasNoKits}" Margin="18" Classes="empty-state">
+            <Border IsVisible="{Binding IsEmptyCollection}" Margin="18" Classes="empty-state">
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                <PathIcon Width="28" Height="28" Data="{StaticResource IconAdd}" Foreground="{DynamicResource MutedTextBrush}" />
+                <TextBlock Text="Your collection is empty" Classes="section-title" HorizontalAlignment="Center" />
+                <TextBlock Text="Add your first kit to start your collection." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+                <Button Content="Add kit" Command="{Binding NewKitCommand}" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+            <Border IsVisible="{Binding HasNoMatches}" Margin="18" Classes="empty-state">
               <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
                 <PathIcon Width="28" Height="28" Data="{StaticResource IconSearch}" Foreground="{DynamicResource MutedTextBrush}" />
-                <TextBlock Text="No kits found" Classes="section-title" HorizontalAlignment="Center" />
-                <TextBlock Text="Create a kit or clear filters to show more results." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                <TextBlock Text="No matching kits" Classes="section-title" HorizontalAlignment="Center" />
+                <TextBlock Text="Change or clear filters. Include trash to find trashed kits." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                <Button Content="Clear filters" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Center" />
+                <CheckBox Content="Include trash" IsChecked="{Binding IncludeTrashed}" HorizontalAlignment="Center" />
               </StackPanel>
             </Border>
           </Grid>
@@ -299,6 +337,9 @@
               </Grid>
 
               <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+              <Button Content="Restore to Stash" Command="{Binding RestoreCommand}" CommandParameter="{Binding SelectedKit}"
+                      IsVisible="{Binding SelectedKit.IsTrashed}" HorizontalAlignment="Left" />
 
               <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="7">
                 <TextBlock Text="Manufacturer" Classes="field-label" />

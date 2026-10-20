@@ -22,11 +22,24 @@ public sealed class ModelKitService(
     {
         query ??= new ModelKitListQuery();
 
-        var kits = await modelKits.ListAsync(query, cancellationToken);
+        var kits = await modelKits.ListItemsAsync(query, cancellationToken);
         var sorted = ApplySort(kits, query);
 
-        return sorted.Select(MapListItem).ToArray();
+        // Sort raw lookup names first, retaining the comparer distinction between empty and missing.
+        return sorted.Select(kit => kit with
+        {
+            Manufacturer = kit.Manufacturer ?? string.Empty,
+            Scale = kit.Scale ?? string.Empty,
+            KitKind = kit.KitKind ?? string.Empty,
+            StatusDisplayName = kit.Status.ToDisplayName()
+        }).ToArray();
     }
+
+    public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) =>
+        modelKits.HasAnyAsync(cancellationToken);
+
+    public Task<bool> RestoreAsync(int id, CancellationToken cancellationToken = default) =>
+        modelKits.SetStatusAsync(id, KitStatus.Owned, KitStatus.Trashed, cancellationToken);
 
     public async Task<ModelKitDetailsDto?> GetDetailsAsync(
         int id,
@@ -92,46 +105,38 @@ public sealed class ModelKitService(
         int id,
         CancellationToken cancellationToken = default)
     {
-        var modelKit = await modelKits.GetByIdAsync(id, cancellationToken);
-        if (modelKit is null)
-        {
-            return DeleteModelKitResult.Missing();
-        }
-
-        modelKit.Status = KitStatus.Trashed;
-
-        var updated = await modelKits.UpdateAsync(modelKit, cancellationToken);
+        var updated = await modelKits.SetStatusAsync(id, KitStatus.Trashed, null, cancellationToken);
 
         return updated ? DeleteModelKitResult.Success() : DeleteModelKitResult.Missing();
     }
 
-    private static IEnumerable<ModelKit> ApplySort(
-        IEnumerable<ModelKit> kits,
+    private static IEnumerable<ModelKitListItemDto> ApplySort(
+        IEnumerable<ModelKitListItemDto> kits,
         ModelKitListQuery query)
     {
         var descending = query.SortDirection == SortDirection.Descending;
 
-        IOrderedEnumerable<ModelKit> ordered = query.SortBy switch
+        IOrderedEnumerable<ModelKitListItemDto> ordered = query.SortBy switch
         {
             ModelKitSortField.Manufacturer => descending
-                ? kits.OrderByDescending(modelKit => modelKit.Manufacturer == null ? null : modelKit.Manufacturer.Name)
-                : kits.OrderBy(modelKit => modelKit.Manufacturer == null ? null : modelKit.Manufacturer.Name),
+                ? kits.OrderByDescending(modelKit => modelKit.Manufacturer)
+                : kits.OrderBy(modelKit => modelKit.Manufacturer),
             ModelKitSortField.Scale => descending
                 ? kits.OrderByDescending(
-                    modelKit => modelKit.Scale == null ? null : modelKit.Scale.Name,
+                    modelKit => modelKit.Scale,
                     ModelScaleComparer.Instance)
                 : kits.OrderBy(
-                    modelKit => modelKit.Scale == null ? null : modelKit.Scale.Name,
+                    modelKit => modelKit.Scale,
                     ModelScaleComparer.Instance),
             ModelKitSortField.KitKind => descending
-                ? kits.OrderByDescending(modelKit => modelKit.KitKind == null ? null : modelKit.KitKind.Name)
-                : kits.OrderBy(modelKit => modelKit.KitKind == null ? null : modelKit.KitKind.Name),
+                ? kits.OrderByDescending(modelKit => modelKit.KitKind)
+                : kits.OrderBy(modelKit => modelKit.KitKind),
             ModelKitSortField.Status => descending
                 ? kits.OrderByDescending(modelKit => modelKit.Status.ToDisplayName())
                 : kits.OrderBy(modelKit => modelKit.Status.ToDisplayName()),
             ModelKitSortField.Seller => descending
-                ? kits.OrderByDescending(modelKit => modelKit.Seller?.Name)
-                : kits.OrderBy(modelKit => modelKit.Seller?.Name),
+                ? kits.OrderByDescending(modelKit => modelKit.Seller)
+                : kits.OrderBy(modelKit => modelKit.Seller),
             ModelKitSortField.BoughtDate => descending
                 ? kits.OrderByDescending(modelKit => modelKit.BoughtDate)
                 : kits.OrderBy(modelKit => modelKit.BoughtDate),
@@ -296,31 +301,6 @@ public sealed class ModelKitService(
     private static string? ToNullIfWhiteSpace(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    }
-
-    private static ModelKitListItemDto MapListItem(ModelKit modelKit)
-    {
-        return new ModelKitListItemDto
-        {
-            Id = modelKit.Id,
-            Name = modelKit.Name,
-            Manufacturer = modelKit.Manufacturer?.Name ?? string.Empty,
-            ManufacturerCode = modelKit.ManufacturerCode,
-            Scale = modelKit.Scale?.Name ?? string.Empty,
-            KitKind = modelKit.KitKind?.Name ?? string.Empty,
-            Status = modelKit.Status,
-            StatusDisplayName = modelKit.Status.ToDisplayName(),
-            Seller = modelKit.Seller?.Name,
-            BoughtDate = modelKit.BoughtDate,
-            OriginalCostAmount = modelKit.OriginalCostAmount,
-            OriginalCostCurrency = modelKit.OriginalCostCurrency,
-            CostUsd = modelKit.CostUsd,
-            CostEur = modelKit.CostEur,
-            CostLocal = modelKit.CostLocal,
-            LocalCurrencyCode = modelKit.LocalCurrencyCode,
-            ExternalUrl = modelKit.ExternalUrl,
-            UpdatedAt = modelKit.UpdatedAt
-        };
     }
 
     private static ModelKitDetailsDto MapDetails(ModelKit modelKit)

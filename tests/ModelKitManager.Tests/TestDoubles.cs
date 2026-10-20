@@ -72,6 +72,19 @@ internal sealed class FakeModelKitStore : IModelKitStore
 
     public List<ModelKit> Values { get; }
 
+    public Task<IReadOnlyList<ModelKitListItemDto>> ListItemsAsync(ModelKitListQuery query, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ModelKitListItemDto>>(Values.Select(kit => new ModelKitListItemDto
+        {
+            Id = kit.Id, Name = kit.Name, Manufacturer = kit.Manufacturer?.Name,
+            Scale = kit.Scale?.Name, KitKind = kit.KitKind?.Name,
+            Status = kit.Status, Seller = kit.Seller?.Name, BoughtDate = kit.BoughtDate,
+            OriginalCostAmount = kit.OriginalCostAmount, UpdatedAt = kit.UpdatedAt
+        }).ToArray());
+
+    public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) => Task.FromResult(Values.Count > 0);
+
+    public Task<bool> SetStatusAsync(int id, KitStatus status, KitStatus? requiredStatus, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task<IReadOnlyList<ModelKit>> ListAsync(CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<ModelKit>>(Values.ToArray());
@@ -158,6 +171,9 @@ internal sealed class MutableKitLookupService : IKitLookupService
 
 internal sealed class StubModelKitService : IModelKitService
 {
+    public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) => Task.FromResult(ListResult.Count > 0);
+
+    public Task<bool> RestoreAsync(int id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public ModelKitDetailsDto? Details { get; set; }
 
     public IReadOnlyList<ModelKitListItemDto> ListResult { get; set; } = [];

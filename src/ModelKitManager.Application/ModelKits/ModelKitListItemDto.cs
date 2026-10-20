@@ -9,13 +9,13 @@ public sealed record ModelKitListItemDto
 
     public string Name { get; init; } = string.Empty;
 
-    public string Manufacturer { get; init; } = string.Empty;
+    public string? Manufacturer { get; init; } = string.Empty;
 
     public string? ManufacturerCode { get; init; }
 
-    public string Scale { get; init; } = string.Empty;
+    public string? Scale { get; init; } = string.Empty;
 
-    public string KitKind { get; init; } = string.Empty;
+    public string? KitKind { get; init; } = string.Empty;
 
     public KitStatus Status { get; init; }
 

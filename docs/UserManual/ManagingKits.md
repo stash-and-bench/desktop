@@ -98,26 +98,28 @@ Existing plain notes are still valid memo text. Export writes the Markdown sourc
 ## Find, filter, and sort kits
 
 1. Open **Kits**.
-2. Enter part of a name in **Search by name**, if needed.
+2. Enter part of a name, manufacturer code, or manufacturer in **Search kits**, if needed.
 3. Choose any combination of **Manufacturer**, **Status**, **Scale**, **Kit type / kind**, **Seller**, and **External link**.
-4. Choose **Sort by**: **Name**, **Manufacturer**, **Status**, **Bought date**, **Seller**, or **Cost**.
+4. Choose **Sort by**: **Name**, **Manufacturer**, **Scale**, **Kit kind**, **Status**, **Bought date**, **Seller**, **Cost**, or **Updated**. You can also select the corresponding grid header; select it again to reverse direction.
 5. Select **Descending** to reverse the selected sort.
 6. Select a row to load its full details.
 
 The **External link** filter offers any link state, only records with a link, or only records without a link.
 
-Select **Clear all** to remove search and filters, clear **Descending**, exclude trashed kits, and return to the normal name sort.
+Active filters appear below the filter controls. Select an indicator to remove just that filter. Select **Clear all** to remove search and filters and exclude trashed kits while keeping your sort choice and direction.
+
+Refresh, sorting, and saved edits keep the selected kit and refresh its details while it remains in the results. If a filter or status change removes it from the results, both selection and details clear. An empty collection offers **Add kit**; a search or filter with no results offers filter controls instead.
 
 <!-- SCREENSHOT: SS-003 | Kits page showing the toolbar, Search by name, all filters, Trashed and Descending options, sort control, representative grid, and row actions -->
 
 ### Find trashed kits
 
-The **Trashed** checkbox means include trashed kits in addition to normal kits; it is not a “show only trashed” filter.
+The **Include trash** checkbox includes trashed kits alongside other kits. Choosing **Trashed** under **Status** shows only trashed kits and automatically enables **Include trash**. Turning **Include trash** off clears the Trashed status filter.
 
 To show only trashed kits:
 
-1. Select **Trashed** under **Options**.
-2. Choose **Trashed** under **Status**.
+1. Choose **Trashed** under **Status**.
+2. Remove other filters if needed.
 
 ## View kit details
 
@@ -156,10 +158,9 @@ The kit disappears from the normal list because its status is now **Trashed**.
 ## Recover a trashed kit
 
 1. Open **Kits**.
-2. Select the **Trashed** option.
-3. Optionally choose status **Trashed** to isolate trashed records.
-4. Edit the kit.
-5. Choose any non-Trashed status.
-6. Select **Save Changes**.
+2. Enable **Include trash**, or choose **Trashed** under **Status**.
+3. Select the row's **Restore to Stash** action, or select the kit and use **Restore to Stash** in its details.
+
+Restore sets the kit's status to **Stash** and keeps its other saved data, including its memo and costs. A restored kit disappears from a Trashed-only view. You can still edit a trashed kit to choose another status.
 
 There is no permanent kit-delete action in the application.

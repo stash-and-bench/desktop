@@ -287,6 +287,9 @@ public sealed class ScalematesImportTests
 
     internal sealed class FaultingKitStore(IModelKitStore inner) : IModelKitStore
     {
+        public Task<IReadOnlyList<ModelKitListItemDto>> ListItemsAsync(ModelKitListQuery query, CancellationToken cancellationToken = default) => inner.ListItemsAsync(query, cancellationToken);
+        public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) => inner.HasAnyAsync(cancellationToken);
+        public Task<bool> SetStatusAsync(int id, KitStatus status, KitStatus? requiredStatus, CancellationToken cancellationToken = default) => inner.SetStatusAsync(id, status, requiredStatus, cancellationToken);
         private int _adds;
         public Func<ModelKit, int, Task>? BeforeAdd { get; set; }
         public Action<ModelKit, int>? AfterAdd { get; set; }
