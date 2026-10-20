@@ -24,6 +24,8 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     private bool _suppressRefresh;
     private bool _suppressSelectedKitDetailsLoad;
     private int _detailsLoadVersion;
+    private long _lookupLoadVersion;
+    private long _refreshVersion;
 
     [ObservableProperty]
     private bool includeTrashed;
@@ -168,7 +170,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
 
         try
         {
-            await LoadLookupsAsync(cancellationToken);
+            if (!await LoadLookupsAsync(cancellationToken)) return;
             _isInitialized = true;
             await RefreshCoreAsync(cancellationToken);
         }
@@ -181,13 +183,15 @@ public sealed partial class KitsListViewModel : PageViewModelBase
 
     public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
+        ++_refreshVersion;
+        _refreshDebounce?.Cancel();
         if (!_isInitialized)
         {
             await InitializeAsync(cancellationToken);
             return;
         }
 
-        await LoadLookupsAsync(cancellationToken);
+        if (!await LoadLookupsAsync(cancellationToken)) return;
         await RefreshCoreAsync(cancellationToken);
     }
 
@@ -196,7 +200,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     {
         if (!_isInitialized)
         {
-            await LoadLookupsAsync(cancellationToken);
+            if (!await LoadLookupsAsync(cancellationToken)) return;
             _isInitialized = true;
         }
 
@@ -377,35 +381,35 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         RequestRefresh();
     }
 
-    private async Task LoadLookupsAsync(CancellationToken cancellationToken)
+    private async Task<bool> LoadLookupsAsync(CancellationToken cancellationToken)
     {
-        var selectedManufacturerId = SelectedManufacturerFilter?.Id;
-        var selectedScaleId = SelectedScaleFilter?.Id;
-        var selectedSellerId = SelectedSellerFilter?.Id;
-        var selectedKitKindId = SelectedKitKindFilter?.Id;
+        var version = ++_lookupLoadVersion;
+        var manufacturers = await _lookups.ListManufacturersAsync(false, cancellationToken);
+        var scales = await _lookups.ListScalesAsync(false, cancellationToken);
+        var sellers = await _lookups.ListSellersAsync(false, cancellationToken);
+        var kinds = await _lookups.ListKitKindsAsync(false, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (version != _lookupLoadVersion) return false;
 
         _suppressRefresh = true;
 
         try
         {
-            await ReplaceAsync(Manufacturers, _lookups.ListManufacturersAsync(cancellationToken: cancellationToken));
-            await ReplaceAsync(Scales, _lookups.ListScalesAsync(cancellationToken: cancellationToken));
-            await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken));
-            await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken));
-
-            SelectedManufacturerFilter = FindById(Manufacturers, selectedManufacturerId);
-            SelectedScaleFilter = FindById(Scales, selectedScaleId);
-            SelectedSellerFilter = FindById(Sellers, selectedSellerId);
-            SelectedKitKindFilter = FindById(KitKinds, selectedKitKindId);
+            SelectedManufacturerFilter = LookupChoices.Replace(Manufacturers, manufacturers, SelectedManufacturerFilter, false);
+            SelectedScaleFilter = LookupChoices.Replace(Scales, scales, SelectedScaleFilter, false, scales: true);
+            SelectedSellerFilter = LookupChoices.Replace(Sellers, sellers, SelectedSellerFilter, false);
+            SelectedKitKindFilter = LookupChoices.Replace(KitKinds, kinds, SelectedKitKindFilter, false);
         }
         finally
         {
             _suppressRefresh = false;
         }
+        return true;
     }
 
     private async Task RefreshCoreAsync(CancellationToken cancellationToken)
     {
+        var version = ++_refreshVersion;
         IsBusy = true;
         StatusText = "Loading kits";
 
@@ -427,6 +431,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
                 },
                 cancellationToken);
 
+            if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
             Kits.Clear();
 
             foreach (var kit in kits)
@@ -441,13 +446,17 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
             StatusText = "Failed to load kits";
             await _dialogs.ShowErrorAsync("Failed to load kits", ex.Message);
         }
         finally
         {
-            IsBusy = false;
-            OnSummaryChanged();
+            if (version == _refreshVersion)
+            {
+                IsBusy = false;
+                OnSummaryChanged();
+            }
         }
     }
 
@@ -574,20 +583,6 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         OnPropertyChanged(nameof(LocalCurrencyColumnHeader));
         OnPropertyChanged(nameof(LocalCurrencyDetailsLabel));
         SelectedKitDetails?.NotifyLocalCurrencyChanged();
-    }
-
-    private static async Task ReplaceAsync<T>(
-        ObservableCollection<T> target,
-        Task<IReadOnlyList<T>> sourceTask)
-    {
-        var source = await sourceTask;
-
-        target.Clear();
-
-        foreach (var item in source)
-        {
-            target.Add(item);
-        }
     }
 
     private static LookupItemDto? FindById(

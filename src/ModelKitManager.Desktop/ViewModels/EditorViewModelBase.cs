@@ -50,6 +50,20 @@ public abstract class EditorViewModelBase : PageViewModelBase
         return StartOperation(kind, cancellationToken);
     }
 
+    protected async Task RefreshSessionLookupsAsync(Func<CancellationToken, Task> refresh,
+        CancellationToken cancellationToken)
+    {
+        var session = _session;
+        while (_operation is { } pending && session == _session)
+            await pending.Completion.WaitAsync(cancellationToken);
+        if (session != _session || !IsSessionReady || _baseline is null || _deciding) return;
+        using var operation = BeginOperation("Lookups", cancellationToken);
+        if (operation is null) return;
+        try { await refresh(operation.Token); }
+        catch (OperationCanceledException) when (operation.Token.IsCancellationRequested) { }
+        catch (Exception) when (!operation.IsCurrent) { }
+    }
+
     protected EditorOperation? BeginLoad(CancellationToken cancellationToken)
     {
         if (_deciding || _operation is { Kind: not "Load" }) return null;

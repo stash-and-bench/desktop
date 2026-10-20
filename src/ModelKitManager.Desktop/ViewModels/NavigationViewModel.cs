@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.Workshop;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Desktop.UI;
@@ -14,6 +15,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly IUserDialogService _dialogs;
     private readonly KitsListViewModel _kits;
     private readonly SummaryViewModel _summary;
+    private readonly LookupsViewModel _lookups;
     private readonly ToolsListViewModel _tools;
     private readonly ToolEditViewModel _toolEditor;
     private readonly ToolCategoriesViewModel _toolCategories;
@@ -65,6 +67,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         _kits = kits;
         _summary = summary;
+        _lookups = lookups;
         _addKit = addKit;
         _tools = tools;
         _toolEditor = toolEditor;
@@ -76,6 +79,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _consumableCategories = consumableCategories;
         _relationshipEditor = relationshipEditor;
         _dialogs = dialogs;
+
+        _lookups.LookupChanged += RefreshLookupConsumersAsync;
 
         _kits.NewKitRequested += OnNewKitRequested;
         _kits.EditKitRequested += OnEditKitRequested;

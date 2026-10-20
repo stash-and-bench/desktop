@@ -91,7 +91,7 @@
         <StackPanel Classes="filter-cell">
           <TextBlock Text="Manufacturer" Classes="field-label" />
           <controls:WheelComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" Classes="form-input">
-            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
           </controls:WheelComboBox>
         </StackPanel>
         <StackPanel Classes="filter-cell">

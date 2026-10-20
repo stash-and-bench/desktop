@@ -12,448 +12,376 @@ public sealed partial class LookupsViewModel : PageViewModelBase
     private readonly IUserDialogService _dialogs;
     private readonly ILookupManagementService _lookups;
     private bool _isInitialized;
+    private bool _isLoading;
+    private bool _isMutating;
+    private TaskCompletionSource? _mutationCompletion;
+    private long _loadVersion;
+    private long _countVersion;
+    private readonly Dictionary<LookupType, long> _countVersions = new();
+    private CancellationTokenSource? _loadCancellation;
+    private IReadOnlyList<LookupValueDto> _loadedValues = [];
 
-    [ObservableProperty]
-    private bool isBusy;
+    [ObservableProperty] private bool isBusy;
+    [ObservableProperty] private bool showInactive = true;
+    [ObservableProperty] private string? searchText;
+    [ObservableProperty] private LookupTypeOptionViewModel? selectedLookupType;
+    [ObservableProperty] private LookupValueRowViewModel? selectedLookupValue;
+    [ObservableProperty] private string? newName;
+    [ObservableProperty] private string? editName;
+    [ObservableProperty] private string statusText = "Ready";
+    [ObservableProperty] private string? errorMessage;
 
-    [ObservableProperty]
-    private bool showInactive = true;
-
-    [ObservableProperty]
-    private LookupTypeOptionViewModel? selectedLookupType;
-
-    [ObservableProperty]
-    private LookupValueRowViewModel? selectedLookupValue;
-
-    [ObservableProperty]
-    private string? newName;
-
-    [ObservableProperty]
-    private string? editName;
-
-    [ObservableProperty]
-    private string statusText = "Ready";
-
-    [ObservableProperty]
-    private string? errorMessage;
-
-    public LookupsViewModel(
-        ILookupManagementService lookups,
-        IUserDialogService dialogs)
+    public LookupsViewModel(ILookupManagementService lookups, IUserDialogService dialogs)
         : base("Lookups", "Reference data")
     {
         _lookups = lookups;
         _dialogs = dialogs;
-
         LookupTypes = new ObservableCollection<LookupTypeOptionViewModel>
         {
-            new(LookupType.Manufacturer, "Manufacturers", "Manufacturer", "Brands and kit makers"),
+            new(LookupType.Manufacturer, "Manufacturers", "Manufacturer", "Brands shared by kits, tools, and consumables"),
             new(LookupType.Scale, "Scales", "Scale", "Common modeling scales"),
-            new(LookupType.Seller, "Sellers", "Seller", "Shops, marketplaces, and private sellers"),
+            new(LookupType.Seller, "Sellers", "Seller", "Sellers shared by kits, tools, and consumables"),
             new(LookupType.KitKind, "Kit Types / Kinds", "Kit type / kind", "Kit categories such as aircraft, armor, and figures")
         };
-
         SelectedLookupType = LookupTypes[0];
     }
 
+    // A completed mutation includes refreshes of its consumers, even if the user switches types.
+    public event Func<LookupType, Task>? LookupChanged;
+
     public ObservableCollection<LookupTypeOptionViewModel> LookupTypes { get; }
-
     public ObservableCollection<LookupValueRowViewModel> LookupValues { get; } = new();
-
     public bool HasLookupValues => LookupValues.Count > 0;
-
     public bool HasNoLookupValues => LookupValues.Count == 0 && !IsBusy;
-
-    public bool HasSelectedLookupValue => SelectedLookupValue is not null;
-
-    public bool CanDeactivateSelected => SelectedLookupValue?.IsActive == true;
-
-    public bool CanReactivateSelected => SelectedLookupValue?.IsActive == false;
-
+    public bool HasSelectedLookupValue => IsOwnedRow(SelectedLookupValue);
+    public bool CanAdd => !IsBusy && SelectedLookupType is not null;
+    public bool CanEditSelected => !IsBusy && HasSelectedLookupValue;
+    public bool CanDeactivateSelected => HasSelectedLookupValue && SelectedLookupValue!.IsActive;
+    public bool CanReactivateSelected => HasSelectedLookupValue && !SelectedLookupValue!.IsActive;
     public bool HasErrorMessage => !string.IsNullOrWhiteSpace(ErrorMessage);
-
-    public string AddButtonText => SelectedLookupType is null
-        ? "Add"
-        : $"Add {SelectedLookupType.SingularName}";
+    public string AddButtonText => SelectedLookupType is null ? "Add" : $"Add {SelectedLookupType.SingularName}";
+    public string SelectionStatusText => SelectedLookupValue is null ? "Select a value to edit."
+        : SelectedLookupValue.IsActive ? "Active — available for new selections."
+        : "Inactive — existing assignments are preserved; unavailable for new selections.";
+    public string ResultsText => $"{LookupValues.Count} shown / {_loadedValues.Count} total";
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        if (_isInitialized)
-        {
-            return;
-        }
-
+        if (_isInitialized) return;
         _isInitialized = true;
         await LoadSelectedLookupTypeAsync(cancellationToken);
     }
 
     [RelayCommand]
-    private Task RefreshAsync(CancellationToken cancellationToken)
-    {
-        return LoadSelectedLookupTypeAsync(cancellationToken);
-    }
+    private Task RefreshAsync(CancellationToken cancellationToken) => LoadSelectedLookupTypeAsync(cancellationToken);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdd))]
     private async Task AddAsync(CancellationToken cancellationToken)
     {
-        if (SelectedLookupType is null)
-        {
-            return;
-        }
-
-        ClearMessages();
-        IsBusy = true;
-        StatusText = $"Adding {SelectedLookupType.SingularName.ToLower(CultureInfo.CurrentCulture)}";
-
-        try
-        {
-            var result = await _lookups.CreateAsync(
-                SelectedLookupType.LookupType,
-                NewName ?? string.Empty,
-                cancellationToken);
-
-            if (!result.Succeeded)
-            {
-                HandleSaveFailure(result);
-                StatusText = "Could not add value";
-                return;
-            }
-
-            NewName = null;
-            await LoadSelectedLookupTypeAsync(cancellationToken, result.Lookup?.Id);
-            StatusText = $"Added {result.Lookup?.Name}";
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            ErrorMessage = "Could not add lookup value.";
-            StatusText = "Could not add value";
-            await _dialogs.ShowErrorAsync("Could not add value", ex.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        if (!CanAdd || SelectedLookupType is not { } type) return;
+        var name = NewName ?? string.Empty;
+        await SaveValueAsync(type, null, () => _lookups.CreateAsync(type.LookupType, name, cancellationToken),
+            "Added", cancellationToken);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditSelected))]
     private async Task SaveSelectedAsync(CancellationToken cancellationToken)
     {
-        if (SelectedLookupType is null || SelectedLookupValue is null)
-        {
-            return;
-        }
+        if (!CanEditSelected || SelectedLookupType is not { } type || SelectedLookupValue is not { } row) return;
+        var name = EditName ?? string.Empty;
+        await SaveValueAsync(type, row, () => _lookups.UpdateAsync(type.LookupType, row.Id, name, cancellationToken),
+            "Saved", cancellationToken);
+    }
 
-        var selectedId = SelectedLookupValue.Id;
-        ClearMessages();
-        IsBusy = true;
-        StatusText = $"Saving {SelectedLookupType.SingularName.ToLower(CultureInfo.CurrentCulture)}";
-
+    private async Task SaveValueAsync(LookupTypeOptionViewModel type, LookupValueRowViewModel? row,
+        Func<Task<SaveLookupResult>> save, string action, CancellationToken cancellationToken)
+    {
+        var version = _loadVersion;
+        SetMutating(true);
+        ErrorMessage = null;
+        StatusText = row is null ? "Adding value" : "Saving value";
         try
         {
-            var result = await _lookups.UpdateAsync(
-                SelectedLookupType.LookupType,
-                selectedId,
-                EditName ?? string.Empty,
-                cancellationToken);
-
+            var result = await save();
             if (!result.Succeeded)
             {
-                HandleSaveFailure(result);
+                if (!IsCurrent(version, type, cancellationToken)) return;
+                ErrorMessage = result.NotFound ? "The selected value no longer exists."
+                    : string.Join(" ", result.Validation.Errors.Select(error => error.Message));
                 StatusText = "Could not save value";
                 return;
             }
 
-            await LoadSelectedLookupTypeAsync(cancellationToken, selectedId);
-            StatusText = $"Saved {result.Lookup?.Name}";
+            await Task.WhenAll(NotifyLookupChangedAsync(type.LookupType), RefreshChangedCountAsync(type.LookupType));
+            if (!IsCurrent(version, type, cancellationToken) || (row is not null && !ReferenceEquals(row, SelectedLookupValue))) return;
+            if (row is null) NewName = null;
+            if (await LoadSelectedLookupTypeAsync(cancellationToken, result.Lookup?.Id, mutationReload: true))
+                StatusText = $"{action} {result.Lookup?.Name}";
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
         {
+            if (!IsCurrent(version, type, cancellationToken)) return;
             ErrorMessage = "Could not save lookup value.";
             StatusText = "Could not save value";
-            await _dialogs.ShowErrorAsync("Could not save value", ex.Message);
+            await _dialogs.ShowErrorAsync("Could not save value", "The lookup value could not be saved or refreshed. Try again.", ex);
         }
-        finally
-        {
-            IsBusy = false;
-        }
+        finally { SetMutating(false); }
     }
+
+    [RelayCommand(CanExecute = nameof(CanEditSelected))]
+    private Task DeactivateSelectedAsync(CancellationToken cancellationToken) => SetSelectedActiveAsync(false, cancellationToken);
+
+    [RelayCommand(CanExecute = nameof(CanEditSelected))]
+    private Task ReactivateSelectedAsync(CancellationToken cancellationToken) => SetSelectedActiveAsync(true, cancellationToken);
 
     [RelayCommand]
-    private Task DeactivateSelectedAsync(CancellationToken cancellationToken)
-    {
-        return SetSelectedActiveAsync(false, cancellationToken);
-    }
+    private void ClearSelection() => SelectedLookupValue = null;
 
-    [RelayCommand]
-    private Task ReactivateSelectedAsync(CancellationToken cancellationToken)
+    private async Task SetSelectedActiveAsync(bool isActive, CancellationToken cancellationToken)
     {
-        return SetSelectedActiveAsync(true, cancellationToken);
-    }
-
-    [RelayCommand]
-    private void ClearSelection()
-    {
-        SelectedLookupValue = null;
-    }
-
-    private async Task SetSelectedActiveAsync(
-        bool isActive,
-        CancellationToken cancellationToken)
-    {
-        if (SelectedLookupType is null || SelectedLookupValue is null)
-        {
-            return;
-        }
-
-        var selected = SelectedLookupValue;
+        if (!CanEditSelected || SelectedLookupType is not { } type || SelectedLookupValue is not { } row || row.IsActive == isActive) return;
+        var version = _loadVersion;
         var action = isActive ? "Reactivate" : "Deactivate";
-        var message = isActive
-            ? $"Reactivate \"{selected.Name}\"? It will appear in kit selections again."
-            : $"Deactivate \"{selected.Name}\"? Existing kits will keep this value, but it will not appear for new kit selections while inactive.";
-
-        var confirmed = await _dialogs.ConfirmAsync(
-            $"{action} {SelectedLookupType.SingularName}",
-            message,
-            action);
-
-        if (!confirmed)
-        {
-            return;
-        }
-
-        ClearMessages();
-        IsBusy = true;
-        StatusText = $"{action} {selected.Name}";
-
+        SetMutating(true);
         try
         {
-            var result = await _lookups.SetActiveAsync(
-                SelectedLookupType.LookupType,
-                selected.Id,
-                isActive,
-                cancellationToken);
+            var message = isActive
+                ? $"Reactivate \"{row.Name}\"? It will appear in new selections again."
+                : $"Deactivate \"{row.Name}\"? Existing assignments and filters will keep this value, but it will not be offered for new selections while inactive.";
+            var confirmed = await _dialogs.ConfirmAsync($"{action} {type.SingularName}", message, action);
+            if (!confirmed || !IsCurrent(version, type, cancellationToken) || !ReferenceEquals(row, SelectedLookupValue)) return;
 
+            ErrorMessage = null;
+            StatusText = $"{action} {row.Name}";
+            var result = await _lookups.SetActiveAsync(type.LookupType, row.Id, isActive, cancellationToken);
             if (!result.Succeeded)
             {
+                if (!IsCurrent(version, type, cancellationToken)) return;
                 ErrorMessage = "The selected value no longer exists.";
                 StatusText = "Could not update value";
                 return;
             }
 
-            await LoadSelectedLookupTypeAsync(cancellationToken, selected.Id);
-            StatusText = isActive
-                ? $"Reactivated {selected.Name}"
-                : $"Deactivated {selected.Name}";
+            await Task.WhenAll(NotifyLookupChangedAsync(type.LookupType), RefreshChangedCountAsync(type.LookupType));
+            if (!IsCurrent(version, type, cancellationToken) || !ReferenceEquals(row, SelectedLookupValue)) return;
+            if (await LoadSelectedLookupTypeAsync(cancellationToken, row.Id, mutationReload: true))
+                StatusText = $"{(isActive ? "Reactivated" : "Deactivated")} {row.Name}";
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
         {
+            if (!IsCurrent(version, type, cancellationToken)) return;
             ErrorMessage = "Could not update lookup value.";
             StatusText = "Could not update value";
-            await _dialogs.ShowErrorAsync("Could not update value", ex.Message);
+            await _dialogs.ShowErrorAsync("Could not update value", "The lookup value could not be updated or refreshed. Try again.", ex);
         }
-        finally
-        {
-            IsBusy = false;
-        }
+        finally { SetMutating(false); }
     }
 
-    private async Task LoadSelectedLookupTypeAsync(
-        CancellationToken cancellationToken,
-        int? selectedId = null)
+    private async Task NotifyLookupChangedAsync(LookupType type)
     {
-        if (SelectedLookupType is null)
-        {
-            return;
-        }
+        if (LookupChanged is { } handlers)
+            await Task.WhenAll(handlers.GetInvocationList().Cast<Func<LookupType, Task>>().Select(handler => handler(type)));
+    }
 
-        var lookupType = SelectedLookupType;
-        var idToSelect = selectedId ?? SelectedLookupValue?.Id;
+    private async Task RefreshChangedCountAsync(LookupType type)
+    {
+        var version = ++_countVersion;
+        _countVersions[type] = version;
+        var values = await _lookups.ListAsync(type);
+        if (_countVersions[type] != version) return;
+        var option = LookupTypes.Single(option => option.LookupType == type);
+        option.ActiveCount = values.Count(value => value.IsActive);
+        option.InactiveCount = values.Count(value => !value.IsActive);
+    }
 
-        IsBusy = true;
-        StatusText = $"Loading {lookupType.DisplayName.ToLower(CultureInfo.CurrentCulture)}";
+    private bool IsCurrent(long version, LookupTypeOptionViewModel type, CancellationToken token) =>
+        version == _loadVersion && ReferenceEquals(type, SelectedLookupType) && !token.IsCancellationRequested;
 
+    private bool IsOwnedRow(LookupValueRowViewModel? row) => row is not null
+        && row.LookupType == SelectedLookupType?.LookupType && LookupValues.Contains(row);
+
+    private async Task<bool> LoadSelectedLookupTypeAsync(CancellationToken cancellationToken, int? selectedId = null,
+        bool mutationReload = false)
+    {
+        _loadCancellation?.Cancel();
+        var version = ++_loadVersion;
+        if (SelectedLookupType is not { } type) return false;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _loadCancellation = cancellation;
+        var token = cancellation.Token;
+        var idToSelect = selectedId ?? (IsOwnedRow(SelectedLookupValue) ? SelectedLookupValue!.Id : (int?)null);
+        _isLoading = true;
+        UpdateBusy();
+        ErrorMessage = null;
+        StatusText = $"Loading {type.DisplayName.ToLower(CultureInfo.CurrentCulture)}";
         try
         {
-            ClearMessages();
-
-            var allValues = await _lookups.ListAsync(lookupType.LookupType, false, cancellationToken);
-
-            await RefreshCountsAsync(lookupType, allValues, cancellationToken);
-            ReplaceLookupValues(allValues, idToSelect);
-
+            if (!mutationReload && _mutationCompletion is { } mutation)
+                await mutation.Task.WaitAsync(token);
+            if (!IsCurrent(version, type, token)) return false;
+            var loaded = new Dictionary<LookupType, IReadOnlyList<LookupValueDto>>();
+            var countVersions = new Dictionary<LookupType, long>();
+            foreach (var option in LookupTypes.OrderByDescending(option => option == type))
+            {
+                countVersions[option.LookupType] = ++_countVersion;
+                _countVersions[option.LookupType] = _countVersion;
+                loaded[option.LookupType] = await _lookups.ListAsync(option.LookupType, false, token);
+                if (!IsCurrent(version, type, token)) return false;
+            }
+            foreach (var option in LookupTypes)
+            {
+                if (_countVersions[option.LookupType] != countVersions[option.LookupType]) continue;
+                option.ActiveCount = loaded[option.LookupType].Count(value => value.IsActive);
+                option.InactiveCount = loaded[option.LookupType].Count(value => !value.IsActive);
+            }
+            _loadedValues = loaded[type.LookupType];
+            ApplyFilter(idToSelect);
             StatusText = "Ready";
+            return true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
         {
+            if (!IsCurrent(version, type, token)) return false;
             ErrorMessage = "Could not load lookup values.";
             StatusText = "Could not load values";
-            await _dialogs.ShowErrorAsync("Could not load lookup values", ex.Message);
+            await _dialogs.ShowErrorAsync("Could not load lookup values", "Lookup values could not be loaded. Try again.", ex);
+            return false;
         }
         finally
         {
-            IsBusy = false;
-            OnLookupValuesChanged();
+            if (version == _loadVersion)
+            {
+                _loadCancellation = null;
+                _isLoading = false;
+                UpdateBusy();
+            }
         }
     }
 
-    private async Task RefreshCountsAsync(
-        LookupTypeOptionViewModel loadedType,
-        IReadOnlyList<LookupValueDto> loadedValues,
-        CancellationToken cancellationToken)
+    private void ApplyFilter(int? selectedId)
     {
-        foreach (var lookupType in LookupTypes)
-        {
-            var values = lookupType == loadedType
-                ? loadedValues
-                : await _lookups.ListAsync(lookupType.LookupType, false, cancellationToken);
-
-            lookupType.ActiveCount = values.Count(value => value.IsActive);
-            lookupType.InactiveCount = values.Count(value => !value.IsActive);
-        }
-    }
-
-    private void ReplaceLookupValues(
-        IReadOnlyList<LookupValueDto> values,
-        int? selectedId)
-    {
+        var search = SearchText?.Trim();
+        var previous = LookupValues.ToDictionary(value => value.Id);
+        var selection = SelectedLookupValue;
+        var draftName = EditName;
         LookupValues.Clear();
-
-        foreach (var value in values.Where(value => ShowInactive || value.IsActive))
-        {
-            LookupValues.Add(new LookupValueRowViewModel(value));
-        }
-
-        SelectedLookupValue = selectedId.HasValue
-            ? LookupValues.FirstOrDefault(value => value.Id == selectedId.Value)
-            : null;
-
+        if (SelectedLookupType is { } type)
+            foreach (var value in _loadedValues.Where(value => (ShowInactive || value.IsActive)
+                && (string.IsNullOrEmpty(search) || value.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase))))
+                LookupValues.Add(previous.TryGetValue(value.Id, out var row) && row.Value == value
+                    ? row : new LookupValueRowViewModel(type.LookupType, value));
+        SelectedLookupValue = LookupValues.FirstOrDefault(value => value.Id == selectedId);
+        if (selection is not null && ReferenceEquals(selection, SelectedLookupValue)) EditName = draftName;
         OnLookupValuesChanged();
     }
 
-    private void HandleSaveFailure(SaveLookupResult result)
+    private void SetMutating(bool value)
     {
-        ErrorMessage = result.NotFound
-            ? "The selected value no longer exists."
-            : string.Join(" ", result.Validation.Errors.Select(error => error.Message));
+        _isMutating = value;
+        if (value) _mutationCompletion = new TaskCompletionSource();
+        else
+        {
+            var completion = _mutationCompletion;
+            _mutationCompletion = null;
+            completion?.TrySetResult();
+        }
+        UpdateBusy();
     }
-
-    private void ClearMessages()
-    {
-        ErrorMessage = null;
-    }
+    private void UpdateBusy() => IsBusy = _isLoading || _isMutating;
 
     private void OnLookupValuesChanged()
     {
         OnPropertyChanged(nameof(HasLookupValues));
         OnPropertyChanged(nameof(HasNoLookupValues));
+        OnPropertyChanged(nameof(ResultsText));
     }
 
-    private void OnSelectedLookupStateChanged()
+    private void NotifyActions()
     {
         OnPropertyChanged(nameof(HasSelectedLookupValue));
+        OnPropertyChanged(nameof(CanAdd));
+        OnPropertyChanged(nameof(CanEditSelected));
         OnPropertyChanged(nameof(CanDeactivateSelected));
         OnPropertyChanged(nameof(CanReactivateSelected));
+        OnPropertyChanged(nameof(SelectionStatusText));
+        AddCommand.NotifyCanExecuteChanged();
+        SaveSelectedCommand.NotifyCanExecuteChanged();
+        DeactivateSelectedCommand.NotifyCanExecuteChanged();
+        ReactivateSelectedCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnSelectedLookupTypeChanged(LookupTypeOptionViewModel? value)
     {
+        ++_loadVersion;
+        _loadCancellation?.Cancel();
+        _loadCancellation = null;
+        _isLoading = false;
+        UpdateBusy();
+        _loadedValues = [];
+        LookupValues.Clear();
         SelectedLookupValue = null;
         NewName = null;
         ErrorMessage = null;
         OnPropertyChanged(nameof(AddButtonText));
-
-        if (_isInitialized)
-        {
-            _ = LoadSelectedLookupTypeAsync(CancellationToken.None);
-        }
+        OnLookupValuesChanged();
+        NotifyActions();
+        if (_isInitialized) _ = LoadSelectedLookupTypeAsync(CancellationToken.None);
     }
 
     partial void OnSelectedLookupValueChanged(LookupValueRowViewModel? value)
     {
+        if (value is not null && !IsOwnedRow(value)) { SelectedLookupValue = null; return; }
         EditName = value?.Name;
-        OnSelectedLookupStateChanged();
+        NotifyActions();
     }
 
-    partial void OnShowInactiveChanged(bool value)
-    {
-        if (_isInitialized)
-        {
-            _ = LoadSelectedLookupTypeAsync(CancellationToken.None);
-        }
-    }
-
-    partial void OnErrorMessageChanged(string? value)
-    {
-        OnPropertyChanged(nameof(HasErrorMessage));
-    }
-
-    partial void OnIsBusyChanged(bool value)
-    {
-        OnLookupValuesChanged();
-    }
+    partial void OnShowInactiveChanged(bool value) => ApplyFilter(SelectedLookupValue?.Id);
+    partial void OnSearchTextChanged(string? value) => ApplyFilter(SelectedLookupValue?.Id);
+    partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasErrorMessage));
+    partial void OnIsBusyChanged(bool value) { OnLookupValuesChanged(); NotifyActions(); }
 }
 
 public sealed partial class LookupTypeOptionViewModel : ViewModelBase
 {
-    [ObservableProperty]
-    private int activeCount;
-
-    [ObservableProperty]
-    private int inactiveCount;
-
-    public LookupTypeOptionViewModel(
-        LookupType lookupType,
-        string displayName,
-        string singularName,
-        string description)
+    [ObservableProperty] private int activeCount;
+    [ObservableProperty] private int inactiveCount;
+    public LookupTypeOptionViewModel(LookupType lookupType, string displayName, string singularName, string description)
     {
         LookupType = lookupType;
         DisplayName = displayName;
         SingularName = singularName;
         Description = description;
     }
-
     public LookupType LookupType { get; }
-
     public string DisplayName { get; }
-
     public string SingularName { get; }
-
     public string Description { get; }
-
     public string CountText => $"{ActiveCount} active / {InactiveCount} inactive";
-
-    partial void OnActiveCountChanged(int value)
-    {
-        OnPropertyChanged(nameof(CountText));
-    }
-
-    partial void OnInactiveCountChanged(int value)
-    {
-        OnPropertyChanged(nameof(CountText));
-    }
+    partial void OnActiveCountChanged(int value) => OnPropertyChanged(nameof(CountText));
+    partial void OnInactiveCountChanged(int value) => OnPropertyChanged(nameof(CountText));
 }
 
 public sealed class LookupValueRowViewModel
 {
-    public LookupValueRowViewModel(LookupValueDto lookup)
+    public LookupValueRowViewModel(LookupType lookupType, LookupValueDto lookup)
     {
+        Value = lookup;
+        LookupType = lookupType;
         Id = lookup.Id;
         Name = lookup.Name;
         IsActive = lookup.IsActive;
         CreatedAtText = lookup.CreatedAt.ToString("g", CultureInfo.CurrentCulture);
         UpdatedAtText = lookup.UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
     }
-
+    internal LookupValueDto Value { get; }
+    public LookupType LookupType { get; }
     public int Id { get; }
-
     public string Name { get; }
-
     public bool IsActive { get; }
-
     public string StatusText => IsActive ? "Active" : "Inactive";
-
     public string CreatedAtText { get; }
-
     public string UpdatedAtText { get; }
 }
