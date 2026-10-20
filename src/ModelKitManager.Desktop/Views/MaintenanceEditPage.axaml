@@ -99,7 +99,8 @@
               </Grid>
               <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="6">
                 <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
-                <Button Content="Recalculate converted costs" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
+                <Button Content="Recalculate using preferred currency" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
               </StackPanel>
             </Grid>
           </StackPanel>

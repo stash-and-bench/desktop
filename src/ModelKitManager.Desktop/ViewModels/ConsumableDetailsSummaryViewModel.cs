@@ -71,6 +71,8 @@ public sealed class ConsumableDetailsSummaryViewModel
         CostUsd = FormatAmount(consumable.CostUsd);
         CostEur = FormatAmount(consumable.CostEur);
         CostLocal = FormatAmount(consumable.CostLocal);
+        LocalCurrencyLabel = string.IsNullOrWhiteSpace(consumable.LocalCurrencyCode)
+            ? "Currency unspecified" : consumable.LocalCurrencyCode;
         ProductUrl = consumable.ProductUrl;
         HasProductUrl = !string.IsNullOrWhiteSpace(consumable.ProductUrl);
         OpenedDate = ConsumableListItemViewModel.FormatDate(consumable.OpenedDate);
@@ -136,7 +138,7 @@ public sealed class ConsumableDetailsSummaryViewModel
 
     public string CostLocal { get; }
 
-    public string LocalCurrencyLabel => _currencyOptions.LocalCurrency;
+    public string LocalCurrencyLabel { get; }
 
     public string? ProductUrl { get; }
 

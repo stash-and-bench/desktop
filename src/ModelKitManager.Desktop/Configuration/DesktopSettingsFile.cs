@@ -14,9 +14,9 @@ internal static class DesktopSettingsFile
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public static DesktopSettings Load()
+    public static DesktopSettings Load(string? settingsPath = null)
     {
-        var settingsPath = GetSettingsPath();
+        settingsPath ??= GetSettingsPath();
         if (!File.Exists(settingsPath))
         {
             return new DesktopSettings();
@@ -41,11 +41,11 @@ internal static class DesktopSettingsFile
         }
     }
 
-    public static void Save(DesktopSettings settings)
+    public static void Save(DesktopSettings settings, string? settingsPath = null)
     {
         try
         {
-            var settingsPath = GetSettingsPath();
+            settingsPath ??= GetSettingsPath();
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath) ?? AppContext.BaseDirectory);
 
             using var stream = File.Create(settingsPath);

@@ -77,8 +77,7 @@ public sealed class ScaleOrderingIntegrationTests
             emptyManufacturers,
             emptyScales,
             emptySellers,
-            emptyKinds,
-            new CurrencyOptions());
+            emptyKinds);
 
         var result = await service.ListAsync(
             new ModelKitListQuery

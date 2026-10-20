@@ -64,7 +64,7 @@
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
               <TextBlock Text="Cost summary" Classes="section-title" />
-              <TextBlock Text="Converted totals use the saved USD, EUR, and local cost fields." Classes="muted" Margin="0,3,0,0" />
+              <TextBlock Text="Saved USD and EUR totals; historical local totals grouped by their saved currency. No preference-based conversion." Classes="muted" Margin="0,3,0,0" TextWrapping="Wrap" />
             </StackPanel>
 
             <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="muted" VerticalAlignment="Center" />
@@ -97,17 +97,16 @@
                       TextAlignment="Right" />
                 </Grid>
 
-                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                  <TextBlock Text="{Binding LocalCurrencyLabel, StringFormat='Total {0}'}" Classes="muted" VerticalAlignment="Center" />
-                  <TextBlock
-                      Grid.Column="1"
-                      Text="{Binding TotalLocalText}"
-                      MinWidth="150"
-                      FontSize="20"
-                      FontWeight="SemiBold"
-                      Foreground="{DynamicResource TextBrush}"
-                      TextAlignment="Right" />
-                </Grid>
+                <ItemsControl Grid.Row="2" ItemsSource="{Binding LocalCostTotals}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,4">
+                        <TextBlock Text="{Binding CurrencyCode, StringFormat='Saved local {0}'}" Classes="muted" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding AmountText}" MinWidth="150" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextAlignment="Right" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </Grid>
             </Border>
 

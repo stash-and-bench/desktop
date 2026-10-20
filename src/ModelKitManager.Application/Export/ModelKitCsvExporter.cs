@@ -2,20 +2,16 @@ using System.Globalization;
 using System.Text;
 using CsvHelper;
 using CsvHelper.Configuration;
-using ModelKitManager.Application.Currencies;
 
 namespace ModelKitManager.Application.Export;
 
-internal sealed class ModelKitCsvExporter(
-    IModelKitExportRowProvider rows,
-    CurrencyOptions currencyOptions)
+internal sealed class ModelKitCsvExporter(IModelKitExportRowProvider rows)
     : IModelKitCsvExporter
 {
     private static readonly Encoding Utf8WithBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
 
     public async Task<byte[]> ExportAsync(CancellationToken cancellationToken)
     {
-        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
         var exportRows = await rows.ListAsync(cancellationToken);
 
         await using var stream = new MemoryStream();
@@ -26,7 +22,7 @@ internal sealed class ModelKitCsvExporter(
             HasHeaderRecord = true
         });
 
-        foreach (var header in ModelKitExportColumns.CreateHeaders(currencyOptions.LocalCurrency))
+        foreach (var header in ModelKitExportColumns.CreateHeaders())
         {
             csv.WriteField(header);
         }
@@ -50,6 +46,7 @@ internal sealed class ModelKitCsvExporter(
             csv.WriteField(FormatDecimal(row.CostUsd));
             csv.WriteField(FormatDecimal(row.CostEur));
             csv.WriteField(FormatDecimal(row.CostLocal));
+            csv.WriteField(row.LocalCurrencyCode);
             csv.WriteField(FormatDateTimeOffset(row.ExchangeRateUpdatedAt));
             csv.WriteField(row.ExternalUrl);
             csv.WriteField(row.Notes);

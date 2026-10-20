@@ -6,6 +6,7 @@ namespace ModelKitManager.Desktop.ViewModels;
 
 public sealed partial class SettingsViewModel : PageViewModelBase
 {
+    public string ConversionRateDescription => ModelKitManager.Application.Currencies.MockExchangeRateProvider.Description;
     private readonly IApplicationThemeService _themeService;
     private readonly ILocalCurrencySettingsService _localCurrencySettings;
 

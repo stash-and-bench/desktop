@@ -6,7 +6,7 @@ namespace ModelKitManager.Desktop.Configuration;
 
 internal static class DesktopCurrencyConfiguration
 {
-    public static CurrencyOptions Load()
+    public static CurrencyOptions Load(string? desktopSettingsPath = null)
     {
         var options = new CurrencyOptions();
         var settingsPath = Path.Combine(
@@ -18,13 +18,18 @@ internal static class DesktopCurrencyConfiguration
             ApplySettingsFile(options, settingsPath);
         }
 
-        var desktopSettings = DesktopSettingsFile.Load();
+        var desktopSettings = DesktopSettingsFile.Load(desktopSettingsPath);
         if (CurrencyCode.TryCreate(desktopSettings.LocalCurrency, out var localCurrency))
         {
             ApplyLocalCurrency(options, localCurrency.Value);
         }
 
         CurrencyOptionsValidator.ValidateAndNormalize(options);
+
+        if (!MockExchangeRateProvider.KnownRates.ContainsKey(options.LocalCurrency))
+        {
+            throw new InvalidOperationException("Local currency is unsupported by the fixed mock rates.");
+        }
 
         return options;
     }
@@ -39,9 +44,13 @@ internal static class DesktopCurrencyConfiguration
         CurrencyOptionsValidator.ValidateAndNormalize(options);
 
         var previousLocalCurrency = options.LocalCurrency;
+        if (!MockExchangeRateProvider.KnownRates.ContainsKey(parsedLocalCurrency.Value))
+        {
+            throw new ArgumentException("Local currency is unsupported by the fixed mock rates.", nameof(localCurrency));
+        }
         var defaultOriginalCurrency = options.DefaultOriginalCurrency;
         options.LocalCurrency = parsedLocalCurrency.Value;
-        var supportedOriginalCurrencies = new[] { "USD", "EUR", options.LocalCurrency };
+        var supportedOriginalCurrencies = CurrencyOptionsValidator.GetSupportedCurrencyCodes(options);
 
         if (!CurrencyCode.TryCreate(defaultOriginalCurrency, out var parsedDefaultOriginalCurrency)
             || string.Equals(parsedDefaultOriginalCurrency.Value, previousLocalCurrency, StringComparison.Ordinal)

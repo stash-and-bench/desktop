@@ -8,12 +8,12 @@
 2. Enter the required basic information: **Name**, **Status**, **Manufacturer**, **Scale**, and **Kit type / kind**.
 3. Enter **Original cost amount** and choose **Original cost currency**. These fields are required in the kit editor even though the amount label does not currently show an asterisk.
 4. Complete any optional purchase information, external link, and memo.
-5. To fill the converted cost fields, select **Recalculate currencies**.
+5. To fill the converted cost fields, select **Recalculate using preferred currency**.
 6. Select **Create Kit**.
 
 After a successful save, the application returns to **Kits** and reloads the list. A new kit's status defaults to **Stash**. After you create a kit successfully, the next new entry may remember the last manufacturer, scale, and seller you used.
 
-<!-- SCREENSHOT: SS-005 | Add Kit form showing Basic information, Purchase information, required labels, original cost, and Recalculate currencies -->
+<!-- SCREENSHOT: SS-005 | Add Kit form showing Basic information, Purchase information, required labels, original cost, and Recalculate using preferred currency -->
 
 ### Kit fields
 
@@ -57,7 +57,7 @@ To calculate the saved values:
 
 1. Enter **Original cost amount**.
 2. Choose **Original cost currency**.
-3. Select **Recalculate currencies**.
+3. Select **Recalculate using preferred currency**.
 4. Check the USD, EUR, local-currency, and update-time fields.
 5. Save the kit.
 
@@ -74,7 +74,9 @@ The application currently uses fixed rates relative to USD:
 | CAD | 1.37 |
 | JPY | 157.00 |
 
-These are application values, not live financial quotes. Changing the local currency in **Settings** changes labels and future recalculations; it does not rewrite saved costs. Open and recalculate an affected record when you want a new saved local-currency value.
+These fixed mock rates are not live financial quotes. Conversion divides the original amount by its USD-relative rate, multiplies by the target rate, then rounds to two decimal places away from zero. The timestamp records calculation time. Unsupported source or target currencies are rejected instead of receiving a 1:1 rate.
+
+Changing the local currency in **Settings** affects new empty entries and future explicit recalculations. Saved costs keep their currency labels, and unrelated edits preserve original purchase values and decimal precision. Open and explicitly recalculate a record when you want a new saved local-currency value. A historical amount without a currency is shown as **Currency unspecified**; recalculation can replace it with a known amount/currency pair before saving.
 
 ## Write and preview a memo
 

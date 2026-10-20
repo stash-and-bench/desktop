@@ -1,5 +1,4 @@
 using ClosedXML.Excel;
-using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Workshop;
 
 namespace ModelKitManager.Application.Export;
@@ -32,7 +31,12 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
         "Maintenance Tracking Enabled",
         "Last Maintenance Date",
         "Next Maintenance Date",
-        "Notes"
+        "Notes",
+        "Cost USD",
+        "Cost EUR",
+        "Cost Local",
+        "Local Currency Code",
+        "Exchange Rate Updated At"
     ];
 
     private static readonly string[] MaintenanceHeaders =
@@ -48,7 +52,12 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
         "Currency",
         "Performed By",
         "Next Maintenance Date",
-        "Notes"
+        "Notes",
+        "Cost USD",
+        "Cost EUR",
+        "Cost Local",
+        "Local Currency Code",
+        "Exchange Rate Updated At"
     ];
 
     private static readonly string[] ConsumableHeaders =
@@ -77,7 +86,14 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
         "Photo Content Type",
         "Photo Width",
         "Photo Height",
-        "Photo Size Bytes"
+        "Photo Size Bytes",
+        "Original Cost Amount",
+        "Original Cost Currency",
+        "Cost USD",
+        "Cost EUR",
+        "Cost Local",
+        "Local Currency Code",
+        "Exchange Rate Updated At"
     ];
 
     private static readonly string[] RelationshipHeaders =
@@ -101,22 +117,17 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
 
     private readonly IModelKitExportRowProvider _modelKitRows;
     private readonly IWorkshopReportingService _workshopReporting;
-    private readonly CurrencyOptions _currencyOptions;
 
     public ModelKitExcelExporter(
         IModelKitExportRowProvider modelKitRows,
-        IWorkshopReportingService workshopReporting,
-        CurrencyOptions currencyOptions)
+        IWorkshopReportingService workshopReporting)
     {
         _modelKitRows = modelKitRows;
         _workshopReporting = workshopReporting;
-        _currencyOptions = currencyOptions;
     }
 
     public async Task<byte[]> ExportAsync(CancellationToken cancellationToken)
     {
-        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
-
         var modelKitRowsTask = _modelKitRows.ListAsync(cancellationToken);
         var workshopDataTask =
             _workshopReporting.GetExportDataAsync(cancellationToken);
@@ -170,7 +181,7 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
         CancellationToken cancellationToken)
     {
         var headers =
-            ModelKitExportColumns.CreateHeaders(_currencyOptions.LocalCurrency);
+            ModelKitExportColumns.CreateHeaders();
         var worksheet = PrepareWorksheet(
             workbook,
             ModelKitsWorksheetName,
@@ -220,6 +231,8 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
             SetDecimal(
                 worksheet.Cell(rowNumber, ModelKitExportColumns.CostLocal),
                 row.CostLocal);
+            worksheet.Cell(rowNumber, ModelKitExportColumns.LocalCurrencyCode).Value =
+                row.LocalCurrencyCode;
             SetDateTimeOffset(
                 worksheet.Cell(
                     rowNumber,
@@ -275,6 +288,9 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
             SetDate(worksheet.Cell(rowNumber, 18), row.LastMaintenanceDate);
             SetDate(worksheet.Cell(rowNumber, 19), row.NextMaintenanceDate);
             worksheet.Cell(rowNumber, 20).Value = row.Notes;
+            WriteConvertedCosts(worksheet, rowNumber, 21,
+                row.CostUsd, row.CostEur, row.CostLocal,
+                row.LocalCurrencyCode, row.ExchangeRateUpdatedAt);
         }
 
         ApplyWorksheetFormatting(worksheet, ToolHeaders.Length);
@@ -324,6 +340,9 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
             worksheet.Cell(rowNumber, 10).Value = row.PerformedBy;
             SetDate(worksheet.Cell(rowNumber, 11), row.NextMaintenanceDate);
             worksheet.Cell(rowNumber, 12).Value = row.Notes;
+            WriteConvertedCosts(worksheet, rowNumber, 13,
+                row.CostUsd, row.CostEur, row.CostLocal,
+                row.LocalCurrencyCode, row.ExchangeRateUpdatedAt);
         }
 
         ApplyWorksheetFormatting(worksheet, MaintenanceHeaders.Length);
@@ -385,9 +404,26 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
             SetNullableInt(worksheet.Cell(rowNumber, 23), row.PhotoWidth);
             SetNullableInt(worksheet.Cell(rowNumber, 24), row.PhotoHeight);
             SetNullableInt(worksheet.Cell(rowNumber, 25), row.PhotoSizeBytes);
+            SetDecimal(worksheet.Cell(rowNumber, 26), row.OriginalCostAmount);
+            worksheet.Cell(rowNumber, 27).Value = row.OriginalCostCurrency?.Value;
+            WriteConvertedCosts(worksheet, rowNumber, 28,
+                row.CostUsd, row.CostEur, row.CostLocal,
+                row.LocalCurrencyCode, row.ExchangeRateUpdatedAt);
         }
 
         ApplyWorksheetFormatting(worksheet, ConsumableHeaders.Length);
+    }
+
+    private static void WriteConvertedCosts(
+        IXLWorksheet worksheet, int row, int column,
+        decimal? costUsd, decimal? costEur, decimal? costLocal,
+        string? localCurrencyCode, DateTimeOffset? updatedAt)
+    {
+        SetDecimal(worksheet.Cell(row, column), costUsd);
+        SetDecimal(worksheet.Cell(row, column + 1), costEur);
+        SetDecimal(worksheet.Cell(row, column + 2), costLocal);
+        worksheet.Cell(row, column + 3).Value = localCurrencyCode;
+        SetDateTimeOffset(worksheet.Cell(row, column + 4), updatedAt);
     }
 
     private static void WriteRelationshipsWorksheet(

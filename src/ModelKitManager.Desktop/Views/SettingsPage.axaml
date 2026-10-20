@@ -26,7 +26,7 @@
 
         <StackPanel Spacing="8">
           <TextBlock Text="Local currency" Classes="section-title" />
-          <TextBlock Text="Used for converted collection values and currency labels throughout the app." Classes="muted" TextWrapping="Wrap" />
+          <TextBlock Text="Default for new entries and explicit recalculation. Saved amounts keep their own currency when this preference changes." Classes="muted" TextWrapping="Wrap" />
           <controls:WheelComboBox
               Classes="form-input"
               ItemsSource="{Binding LocalCurrencies}"
@@ -38,6 +38,7 @@
               </DataTemplate>
             </controls:WheelComboBox.ItemTemplate>
           </controls:WheelComboBox>
+          <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
         </StackPanel>
       </StackPanel>
     </Border>

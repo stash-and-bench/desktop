@@ -28,6 +28,8 @@ public sealed class ModelKitExportRow
 
     public decimal? CostLocal { get; set; }
 
+    public string? LocalCurrencyCode { get; set; }
+
     public DateTimeOffset? ExchangeRateUpdatedAt { get; set; }
 
     public string? ExternalUrl { get; set; }

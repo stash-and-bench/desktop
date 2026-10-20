@@ -22,6 +22,16 @@ public sealed class WorkshopExportData
 
 public sealed class ToolExportRow
 {
+    public decimal? CostUsd { get; init; }
+
+    public decimal? CostEur { get; init; }
+
+    public decimal? CostLocal { get; init; }
+
+    public string? LocalCurrencyCode { get; init; }
+
+    public DateTimeOffset? ExchangeRateUpdatedAt { get; init; }
+
     public int Id { get; init; }
 
     public string Name { get; init; } = string.Empty;
@@ -66,6 +76,16 @@ public sealed class ToolExportRow
 
 public sealed class ToolMaintenanceExportRow
 {
+    public decimal? CostUsd { get; init; }
+
+    public decimal? CostEur { get; init; }
+
+    public decimal? CostLocal { get; init; }
+
+    public string? LocalCurrencyCode { get; init; }
+
+    public DateTimeOffset? ExchangeRateUpdatedAt { get; init; }
+
     public int Id { get; init; }
 
     public int ToolId { get; init; }
@@ -94,6 +114,20 @@ public sealed class ToolMaintenanceExportRow
 
 public sealed class ConsumableExportRow
 {
+    public decimal? CostUsd { get; init; }
+
+    public decimal? CostEur { get; init; }
+
+    public decimal? CostLocal { get; init; }
+
+    public string? LocalCurrencyCode { get; init; }
+
+    public DateTimeOffset? ExchangeRateUpdatedAt { get; init; }
+
+    public decimal? OriginalCostAmount { get; init; }
+
+    public CurrencyCode? OriginalCostCurrency { get; init; }
+
     public int Id { get; init; }
 
     public string Name { get; init; } = string.Empty;

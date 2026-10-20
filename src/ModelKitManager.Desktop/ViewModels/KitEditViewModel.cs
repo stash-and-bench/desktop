@@ -197,7 +197,9 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
     public bool HasFormValidationMessage => HasMessage(FormValidationMessage);
 
-    public string LocalCurrencyCostLabel => $"Cost {_currencyOptions.LocalCurrency}";
+    public string ConversionRateDescription => MockExchangeRateProvider.Description;
+
+    public string LocalCurrencyCostLabel => $"Cost {(_currentLocalCurrencyCode is { Length: > 0 } ? _currentLocalCurrencyCode : "(currency unspecified)")}";
 
     public async Task StartNewAsync(CancellationToken cancellationToken = default)
     {
@@ -394,6 +396,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             CostEurText = FormatAmount(result.CostEur);
             CostLocalText = FormatAmount(result.CostLocal);
             _currentLocalCurrencyCode = result.LocalCurrencyCode;
+            OnPropertyChanged(nameof(LocalCurrencyCostLabel));
             ExchangeRateUpdatedAt = result.ExchangeRateUpdatedAt;
             StatusText = "Currencies recalculated";
         }
@@ -466,6 +469,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         CostEurText = FormatAmount(details.CostEur);
         CostLocalText = FormatAmount(details.CostLocal);
         _currentLocalCurrencyCode = GetValidLocalCurrencyCode(details.LocalCurrencyCode);
+        OnPropertyChanged(nameof(LocalCurrencyCostLabel));
         ExchangeRateUpdatedAt = details.ExchangeRateUpdatedAt;
         ExternalUrl = details.ExternalUrl;
         Notes = details.Notes;
@@ -492,6 +496,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         CostLocalText = null;
         _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;
         ExchangeRateUpdatedAt = null;
+        OnPropertyChanged(nameof(LocalCurrencyCostLabel));
         ExternalUrl = null;
         Notes = null;
 
@@ -572,6 +577,11 @@ public sealed partial class KitEditViewModel : PageViewModelBase
         if (!hasValidCostUsd || !hasValidCostEur || !hasValidCostLocal)
         {
             ConvertedCostValidationMessage = costUsdMessage ?? costEurMessage ?? costLocalMessage;
+            isValid = false;
+        }
+        else if (costLocal.HasValue && !CurrencyCode.TryCreate(_currentLocalCurrencyCode, out _))
+        {
+            ConvertedCostValidationMessage = "Local currency code is required when local cost is entered. Recalculate to assign the preferred currency.";
             isValid = false;
         }
 
@@ -743,6 +753,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     private void OnLocalCurrencyChanged(object? sender, LocalCurrencyChangedEventArgs e)
     {
         var shouldMoveDefaultOriginalCurrency = !IsEditMode
+            && string.IsNullOrWhiteSpace(OriginalCostAmountText)
             && SelectedOriginalCostCurrency?.Currency.Value == e.PreviousCurrencyCode;
 
         RefreshCurrencyOptions();
@@ -753,7 +764,10 @@ public sealed partial class KitEditViewModel : PageViewModelBase
             RefreshCurrencyOptions();
         }
 
-        _currentLocalCurrencyCode = e.CurrentCurrencyCode;
+        if (!IsEditMode && string.IsNullOrWhiteSpace(CostLocalText))
+        {
+            _currentLocalCurrencyCode = e.CurrentCurrencyCode;
+        }
         OnPropertyChanged(nameof(LocalCurrencyCostLabel));
     }
 
@@ -886,7 +900,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
     {
         return CurrencyCode.TryCreate(localCurrencyCode, out var parsedLocalCurrencyCode)
             ? parsedLocalCurrencyCode.Value
-            : _currencyOptions.LocalCurrency;
+            : string.Empty;
     }
 
     private static async Task ReplaceAsync<T>(
@@ -936,7 +950,7 @@ public sealed partial class KitEditViewModel : PageViewModelBase
 
     private static string? FormatAmount(decimal? amount)
     {
-        return amount?.ToString("0.00", CultureInfo.CurrentCulture);
+        return amount?.ToString("0.00##########################", CultureInfo.CurrentCulture);
     }
 
     private void FormatAmountText(string? text, Action<string?> update)

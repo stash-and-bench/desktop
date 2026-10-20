@@ -208,7 +208,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="90">
+                <DataGridTemplateColumn Width="140">
                   <DataGridTemplateColumn.Header>
                     <TextBlock Text="{Binding DataContext.LocalCurrencyColumnHeader, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
                   </DataGridTemplateColumn.Header>

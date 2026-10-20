@@ -26,7 +26,7 @@ On a smaller window, use the row's **View details** action and then **Back to to
 3. Choose **Status** and **Condition**.
 4. Complete any optional overview, purchase, product, warranty, and notes fields.
 5. Select **Track maintenance** if the tool should participate in due-state calculations.
-6. If you entered an original cost, select **Recalculate converted costs** when you want saved USD, EUR, and local values.
+6. If you entered an original cost, select **Recalculate using preferred currency** when you want saved USD, EUR, and local values. The form identifies the fixed mock rates; original purchase values are preserved.
 7. Select **Add tool**.
 
 <!-- SCREENSHOT: SS-012 | Add or Edit Tool showing required overview fields, purchase cost controls, product and warranty fields, Favorite, and Track maintenance -->

@@ -170,7 +170,8 @@
               </Grid>
             </Grid>
             <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" />
-            <Button Content="Recalculate converted costs" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
+            <Button Content="Recalculate using preferred currency" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
 

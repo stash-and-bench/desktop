@@ -68,11 +68,11 @@ Only absolute HTTP and HTTPS addresses are supported. Edit the record, correct t
 
 Converted costs are saved values, not live calculations. Changing local currency or refreshing Summary does not rewrite them.
 
-Edit the record, enter the original amount and currency, select **Recalculate currencies** for a kit or **Recalculate converted costs** for a Workshop record, then save.
+Edit the record, enter the original amount and currency, select **Recalculate using preferred currency**, then save. The original purchase values remain intact, and the local amount and its currency code are replaced together using the fixed mock rates shown in the editor.
 
 ### Summary totals do not match original costs
 
-USD, EUR, and local totals add the corresponding converted fields already saved on active kits. **Original cost totals** separately group original amounts by currency. Trashed kits are excluded from both active-kit views.
+USD and EUR totals add the corresponding converted fields already saved on active kits. Saved local totals and original cost totals each group their amounts by saved currency; UAH and PLN are separate totals. Trashed kits are excluded from both active-kit views.
 
 ## Tools and maintenance
 

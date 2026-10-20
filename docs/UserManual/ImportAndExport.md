@@ -104,11 +104,11 @@ The CSV and Excel **Model Kits** sheet contain the same kit columns:
 ```text
 Name; Manufacturer; Manufacturer Code; Scale; Kit Type / Kind; Status;
 Bought Date; Seller; Original Cost Amount; Original Cost Currency;
-Cost USD; Cost EUR; Cost [local currency]; Exchange Rate Updated At;
+Cost USD; Cost EUR; Cost Local; Local Currency Code; Exchange Rate Updated At;
 External Link; Notes
 ```
 
-Notes contain the raw Markdown source.
+Each local amount is exported with its own saved currency code. Preferences do not relabel or convert exported values. Original purchase values are preserved. Notes contain the raw Markdown source.
 
 ### Excel sheets
 
@@ -123,7 +123,7 @@ The workbook contains eight sheets:
 7. **Consumable Categories**
 8. **Storage Locations**
 
-Workshop sheets include stable identifiers so maintenance rows and relationship endpoints can be understood alongside the main inventory sheets. Consumables include tracking inputs, computed stock, lifecycle and computed expiration, notes, and photo metadata.
+Workshop sheets include stable identifiers so maintenance rows and relationship endpoints can be understood alongside the main inventory sheets. Tools, maintenance, and consumables include original purchase amounts/currencies and saved USD, EUR, and local amounts with the local currency code and calculation timestamp. Consumables also include tracking inputs, computed stock, lifecycle and computed expiration, notes, and photo metadata.
 
 ### Photo and recovery limits of export
 

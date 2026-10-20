@@ -26,7 +26,7 @@
 
 ### Cost figures
 
-- **Total USD**, **Total EUR**, and **Total [local currency]** add the values already saved on active kits.
+- **Total USD** and **Total EUR** add the corresponding saved values on active kits. **Saved local [currency]** totals group local amounts by their saved currency code; for example, UAH and PLN appear separately. Changing preferences does not convert these historical totals.
 - **Original cost totals** group original amounts by their saved currency codes.
 - Refreshing Summary does not fetch exchange rates or recalculate records.
 - A missing converted value is not inferred from the original amount.
