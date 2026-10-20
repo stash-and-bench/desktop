@@ -1,0 +1,167 @@
+# Catalog tools and record maintenance
+
+[Back to the manual](README.md)
+
+## Find and inspect tools
+
+1. Open **Tools** under **WORKSHOP**.
+2. Enter text in **Search** to match a tool's name, manufacturer, product code, description, or notes.
+3. Filter by **Category**, **Manufacturer**, **Status**, **Condition**, or **Storage location**.
+4. Select **Favorites** if you want only favorite tools.
+5. Choose **Sort by** and optionally **Descending**.
+6. Select a row to load its details.
+
+Sort choices are **Name**, **Category**, **Manufacturer**, **Purchase date**, **Status**, **Condition**, and **Next maintenance**. Select **Clear all** to return to name order with no filters.
+
+<!-- SCREENSHOT: SS-009 | Tools showing Manage categories, Refresh, Add tool, all filters, Favorites and Descending, representative grid, and row actions -->
+
+Tool details include overview, formatted notes, purchase and warranty information, linked consumables, the active maintenance summary, and full maintenance history. Select **Open product URL** to open a valid HTTP or HTTPS address.
+
+On a smaller window, use the row's **View details** action and then **Back to tools**.
+
+## Add a tool
+
+1. Open **Tools** and select **Add tool**.
+2. Enter **Name**, select **Category**, and enter a **Quantity** of at least 1.
+3. Choose **Status** and **Condition**.
+4. Complete any optional overview, purchase, product, warranty, and notes fields.
+5. Select **Track maintenance** if the tool should participate in due-state calculations.
+6. If you entered an original cost, select **Recalculate converted costs** when you want saved USD, EUR, and local values.
+7. Select **Add tool**.
+
+<!-- SCREENSHOT: SS-012 | Add or Edit Tool showing required overview fields, purchase cost controls, product and warranty fields, Favorite, and Track maintenance -->
+
+### Tool fields
+
+| Field | Description |
+| ----- | ----------- |
+| **Name** | Required; up to 200 characters. |
+| **Category** | Required Workshop category. |
+| **Manufacturer** | Optional shared kit manufacturer value. |
+| **Product code** | Optional; up to 100 characters. |
+| **Description** | Optional; up to 2,000 characters. |
+| **Quantity** | Required whole number of at least 1. |
+| **Storage location** | Optional shared flat location. The current application cannot create locations. |
+| **Status** | Required: Available, In use, Loaned, Under maintenance, Broken, Retired, Sold, or Discarded. |
+| **Condition** | Required: New, Excellent, Good, Worn, or Damaged. |
+| **Purchase date** and **Seller** | Optional purchase information. |
+| **Original cost/currency** and converted costs | Optional nonnegative amounts. A currency is required when an original amount is present. |
+| **Product URL** | Optional absolute HTTP or HTTPS address; up to 2,048 characters. |
+| **Serial number** | Optional; up to 200 characters. |
+| **Warranty expiration date** | Optional; cannot be earlier than the purchase date. |
+| **Favorite** | Makes the tool available to the Favorites-only filter. |
+| **Track maintenance** | Enables maintenance-state calculations for the tool. It does not create a schedule by itself. |
+| **Notes** | Optional Markdown-formatted notes; up to 4,000 characters. |
+
+New tools default to quantity 1, status **Available**, condition **Good**, not favorite, and maintenance tracking off.
+
+The details pane reports warranty as **Active**, **Expired**, or **Unknown**. A missing warranty date produces Unknown.
+
+## Edit or reset a tool
+
+1. Double-tap the row or select its **Edit tool** action.
+2. Make changes.
+3. Select **Save changes**.
+
+Select **Reset** to reload saved values, or **Cancel** to return without saving.
+
+## Delete a tool permanently
+
+> **Warning:** deleting a tool cannot be undone.
+
+1. Select the row's **Delete tool** action.
+2. Read the confirmation. If the tool is linked to consumables, the message reports the number of linked consumables.
+3. Select **Delete**.
+
+The tool and all its maintenance records are removed. Relationship rows are removed, but the consumables themselves are kept.
+
+## Manage tool categories
+
+1. Open **Tools** and select **Manage categories**.
+2. Select **New** for a new category, or select an existing row to edit it.
+3. Complete **Name**, **Description**, **Sort order**, and **Active**.
+4. Select **Add category** or **Save category**.
+5. Select **Back to tools** when finished.
+
+<!-- SCREENSHOT: SS-013 | Tool Categories showing the category grid and the New or selected category fields for Name, Description, Sort order, and Active -->
+
+| Category field | Rule |
+| -------------- | ---- |
+| **Name** | Required, unique without regard to case, and up to 100 characters. |
+| **Description** | Optional and up to 1,000 characters. |
+| **Sort order** | Required whole number. Lower values appear first; ties are ordered by name. Negative values are accepted. |
+| **Active** | Active categories appear in normal selectors. An inactive assigned category remains on its existing records. |
+
+To delete an unused category, select it, select **Delete**, and confirm. Deletion is permanent. If a tool still uses the category, deletion is blocked; reassign the tool or leave the category inactive instead.
+
+## Add a maintenance record
+
+1. Select a tool on **Tools**.
+2. In its **Maintenance** section, select **Add record**.
+3. Choose **Maintenance date** and **Maintenance type**.
+4. Enter the required **Description**.
+5. Optionally enter parts, performer, next date, costs, and notes.
+6. Select **Add record**.
+
+<!-- SCREENSHOT: SS-015 | Add Maintenance showing date, type, description, next date, cost conversion, plain Notes, and Add record -->
+
+### Maintenance fields
+
+| Field | Description |
+| ----- | ----------- |
+| **Maintenance date** | Required; a new record defaults to the local current date. |
+| **Maintenance type** | Required: Cleaning, Inspection, Lubrication, Calibration, Part replacement, Repair, Filter replacement, or Other. |
+| **Description** | Required; up to 2,000 characters. |
+| **Parts replaced** | Optional; up to 2,000 characters. |
+| **Performed by** | Optional; up to 200 characters. |
+| **Next maintenance date** | Optional; cannot be earlier than the maintenance date. |
+| **Cost** | Optional nonnegative original and converted values. |
+| **Notes** | Optional plain multiline text; up to 4,000 characters. This field does not use the Markdown toolbar. |
+
+## Understand the active maintenance record
+
+Maintenance history is shown newest first. The record with the latest **Maintenance date** is active. Only that record's **Next maintenance date** supplies the tool's current schedule. If two records have the same maintenance date, the later-added record is treated as active.
+
+This means adding an older historical record does not replace a newer schedule.
+
+Tool details also summarize recorded maintenance costs by currency. The summary prefers saved USD, EUR, and local converted amounts; when a record has no converted amount, its original amount can be represented instead.
+
+Maintenance state is calculated as follows:
+
+| State | Meaning |
+| ----- | ------- |
+| **Not tracked** | **Track maintenance** is off. |
+| **No schedule** | Tracking is on, but the active record has no next date. |
+| **Overdue** | The active next date is before the local current date. |
+| **Due today** | The active next date is the local current date. |
+| **Upcoming** | The active next date is after today. |
+
+<!-- SCREENSHOT: SS-010 | Tool details showing overview, active maintenance summary, total maintenance costs, and newest-first history with edit and delete actions -->
+
+## Edit or delete maintenance history
+
+To edit a record:
+
+1. Select its **Edit maintenance record** action.
+2. Make changes.
+3. Select **Save changes**.
+
+To delete a record:
+
+1. Select its **Delete maintenance record** action.
+2. Confirm the dated record and tool shown in the message.
+
+Maintenance deletion is permanent. If you delete the active record, the next newest record becomes active and may change the tool's due state.
+
+## Work the Maintenance Due list
+
+**Maintenance Due** includes tracked tools whose active next date is overdue, due today, or within the next 30 local calendar days, including the thirtieth day. Tools that are not tracked or have no active schedule are absent.
+
+1. Open **Maintenance Due** under **WORKSHOP**.
+2. Optionally filter by **Due status**, **Tool category**, or **Maintenance type**.
+3. Select **Open** on a row to open that tool's details.
+4. Add or edit maintenance from the tool's details when work is completed or rescheduled.
+
+<!-- SCREENSHOT: SS-014 | Maintenance Due showing all filters and representative Overdue, Due today, and Upcoming rows with Timing and Open -->
+
+Select **Clear all** to remove all three due-list filters. Summary's **Maintenance due** card opens this same list.

@@ -1,0 +1,123 @@
+# Use Summary and manage kit reference data
+
+[Back to the manual](README.md)
+
+## Review the collection on Summary
+
+1. Open **Summary** under **COLLECTION**.
+2. Select **Refresh** when you want to reload the figures.
+3. Review kit counts, saved cost totals, and the status, kind, and scale breakdowns.
+4. Select a Workshop card to open the related filtered list.
+
+<!-- SCREENSHOT: SS-007 | Summary showing active-kit metrics, Cost summary, status/kind/scale breakdowns, original cost totals, and all Workshop overview cards -->
+
+### Kit figures
+
+| Figure | Meaning |
+| ------ | ------- |
+| **Active kits** | All kits except those with status **Trashed**. |
+| **Stash status** | Active kits with status **Stash**. |
+| **In progress** | Active kits with status **Started** or **On Hold**. |
+| **Completed** | Active kits with status **Completed**. |
+| **Kits with cost** | Active kits that have at least one recorded cost value. |
+| **Missing cost** | Active kits without a recorded cost value. |
+
+**By status**, **By kit kind**, and **By scale** show a count and share of active kits. The scale breakdown uses model-scale ordering rather than plain alphabetical ordering.
+
+### Cost figures
+
+- **Total USD**, **Total EUR**, and **Total [local currency]** add the values already saved on active kits.
+- **Original cost totals** group original amounts by their saved currency codes.
+- Refreshing Summary does not fetch exchange rates or recalculate records.
+- A missing converted value is not inferred from the original amount.
+
+See [Build and manage the kit collection](ManagingKits.md) for the fixed conversion rates and recalculation procedure.
+
+### Workshop shortcuts
+
+Select any Workshop figure to open focused work:
+
+| Card | Destination |
+| ---- | ----------- |
+| **Active tools** | **Tools**, excluding Retired, Sold, and Discarded tools. |
+| **Maintenance due** | **Maintenance Due** for tracked tools due through the next 30 days. |
+| **Broken tools** | **Tools** filtered to status Broken. |
+| **Low stock** | **Low Stock**, showing only the Low stock state. |
+| **Out of stock** | **Consumables** filtered to Out of stock. |
+| **Expired** | **Consumables** filtered to Expired. |
+| **Expiring soon** | **Consumables** filtered to Expiring soon. |
+
+These cards are shortcuts into existing lists. They do not change inventory records.
+
+## Understand kit reference data
+
+**Lookups** maintains the reusable values used by kit forms and filters:
+
+- **Manufacturers**
+- **Scales**
+- **Sellers**
+- **Kit Types / Kinds**
+
+Lookup values can be added, renamed, deactivated, and reactivated. They cannot be permanently deleted from this page.
+
+<!-- SCREENSHOT: SS-008 | Lookups showing the type list, Show inactive, active/inactive counts, values grid, New value field, and Selected value editor -->
+
+## Add a lookup value
+
+1. Open **Lookups** under **COLLECTION**.
+2. Select **Manufacturers**, **Scales**, **Sellers**, or **Kit Types / Kinds**.
+3. Enter a name in **New value**.
+4. Select the corresponding **Add** button.
+
+The name is trimmed, required, limited to 100 characters, and must be unique within that lookup type without regard to uppercase or lowercase.
+
+## Rename a lookup value
+
+1. Select the lookup type.
+2. Select the value in the grid.
+3. Edit **Selected value**.
+4. Select **Save**.
+
+Existing kits immediately refer to the renamed value because it is the same shared entry.
+
+## Deactivate or reactivate a value
+
+Deactivate a value when it should remain on existing records but should no longer be offered for new selections.
+
+1. Select the lookup type and value.
+2. Select **Deactivate**.
+3. Read the confirmation and select **Deactivate**.
+
+To restore it:
+
+1. Select **Show inactive** if the inactive row is not visible.
+2. Select the inactive value.
+3. Select **Reactivate** and confirm.
+
+The page normally includes inactive values and labels each row **Active** or **Inactive**. Assigned inactive values remain visible on existing kits and can remain selected while editing them.
+
+## Clear the selected editor
+
+Select **Clear** to clear the current row selection and the **Selected value** editor. This does not delete or deactivate anything.
+
+## Enter and understand scales
+
+Scale names are stored and displayed exactly as entered. For numeric model-scale ordering, use one of these exact forms:
+
+```text
+1/35
+1:72
+```
+
+The denominator must be a positive whole number without leading zeroes. Spaces, signs, other separators, overflow values, and text such as `1 / 35` are not recognized as numeric scales for ordering.
+
+Recognized scales appear first by increasing denominator, so 1/24 appears before 1/35 and 1/72. Unrecognized non-empty text follows in text order; an empty value and then a missing value appear last where those values are present.
+
+The application does not rewrite a scale name to a different format.
+
+## Reference-data limitations
+
+Kit lookups are separate from Workshop categories. Tool and consumable category management is described in [Catalog tools and record maintenance](ToolsAndMaintenance.md) and [Track consumables, stock, and expiration](Consumables.md).
+
+Storage locations are shared by Workshop forms, filters, and Excel export, but the current application has no user page for creating or editing them. A location already present in the catalog can still appear in those selectors.
+

@@ -22,6 +22,8 @@ Current platform and main libraries:
 - EF Core 10 with SQLite.
 - CsvHelper and ClosedXML for import/export.
 - Markdig 1.3.2 for parsing the supported Markdown memo subset.
+- SkiaSharp 4.150.1 for cross-platform consumable-photo decoding,
+  orientation, resizing, and re-encoding. It is isolated in Infrastructure.
 - Central package management in `Directory.Packages.props`.
 - `NuGet.Config` clears inherited package sources and uses only `nuget.org`.
 - Windows x64, self-contained, single-file publishing from the desktop project.
@@ -119,6 +121,9 @@ The Workshop module adds:
   deliberately simple maintenance history.
 - `ConsumableCategory` and `Consumable`, including exact-quantity,
   approximate-level, and not-tracked stock modes.
+- `ConsumablePhoto`, an optional one-to-one row keyed by `ConsumableId` that
+  stores only the processed main image, processed thumbnail, dimensions,
+  content type, lengths, and timestamps. BLOBs stay out of `Consumables`.
 - `ToolConsumable`, whose composite key is tool, consumable, and relationship
   type.
 - A shared, flat `StorageLocation` lookup. Do not introduce hierarchical
@@ -171,7 +176,16 @@ history:
 - `ConsumableEditViewModel` and `ConsumableEditPage` provide create/edit
   validation, currency conversion, shared manufacturer/seller/location
   selection, and dynamic exact-quantity, approximate-level, and not-tracked
-  sections. Switching modes must preserve values from inactive sections.
+  sections. They also manage one primary photo through explicit unchanged,
+  replace, and remove states. A new consumable keeps its processed photo in
+  memory until the consumable and photo are saved atomically. Switching stock
+  modes must preserve values from inactive sections.
+- Consumable photos use `IConsumablePhotoProcessor` and
+  `IConsumablePhotoService`; file picking and Avalonia bitmap decoding remain
+  Desktop concerns. Details load the full image through a focused query.
+  DataGrid row virtualization loads only thumbnail BLOBs for visible rows
+  through a 32-entry, idle-expiring cache. Never add photo content to normal
+  consumable list/details projections or eager-load the photo navigation.
 - Exact quantities support increment, decrement/use-one, and set-quantity
   actions; approximate stock supports setting its level. These actions use the
   normal validated update path and deliberately do not create stock history.
@@ -205,8 +219,9 @@ history:
   corresponding active/broken tool, maintenance, stock, or expiration view.
   Active tools exclude Retired, Sold, and Discarded.
 - Shopping lists, purchase planning, automatic stock changes,
-  stock-adjustment history, photos, attachments, recurring schedules,
-  reminders, notifications, and background processing are not implemented.
+  stock-adjustment history, multiple-photo galleries, tool and maintenance
+  photos, general attachments, recurring schedules, reminders, notifications,
+  and background processing are not implemented.
 
 Workshop categories and storage locations derive from `WorkshopLookupEntity`,
 which extends the existing lookup convention with description and sort order.
@@ -228,10 +243,11 @@ stock-adjustment history or shopping-list behavior during Workshop work.
 
 Workshop category foreign keys use restricted deletion; shared manufacturer,
 seller, and storage-location foreign keys use `SetNull`; tools cascade-delete
-their maintenance and tool-consumable rows; consumables cascade-delete only
-their tool-consumable rows. Keep these behaviors explicit when changing
-relationships. Workshop timestamps are assigned through the injected
-`TimeProvider`; do not introduce direct system-clock calls in this module.
+their maintenance and tool-consumable rows; consumables cascade-delete their
+tool-consumable rows and optional photo row. Keep these behaviors explicit
+when changing relationships. Workshop timestamps, including photo timestamps,
+are assigned through the injected `TimeProvider`; do not introduce direct
+system-clock calls in this module.
 
 ## Model scale ordering
 
@@ -317,6 +333,17 @@ Packaged defaults are read from the copied desktop `appsettings.json`:
 - `Currency:LocalCurrency`
 - `Currency:DefaultOriginalCurrency`
 - `Currency:ExchangeRateApiBaseUrl`
+- `ConsumablePhotos:MaximumSourceFileSizeBytes`
+- `ConsumablePhotos:MaximumSourcePixelCount`
+- `ConsumablePhotos:MaximumStoredImageDimension`
+- `ConsumablePhotos:MaximumStoredImageSizeBytes`
+- `ConsumablePhotos:ThumbnailMaximumDimension`
+- `ConsumablePhotos:MaximumThumbnailSizeBytes`
+
+Consumable photo defaults are 20 MB source size, 40 megapixels, a 1920-pixel
+main-image edge, 5 MB stored main image, a 256-pixel thumbnail edge, and a
+256 KB thumbnail. `DesktopConsumablePhotoConfiguration` validates positive
+values and cross-limit relationships during startup.
 
 User-selected theme and local currency are shared in:
 
@@ -355,6 +382,8 @@ live network rates unless that registration changes.
   `Tool Categories`, `Consumable Categories`, and `Storage Locations` sheets.
   Keep the existing model-kit columns aligned between CSV and Excel; preserve
   stable Workshop IDs needed to understand maintenance and relationships.
+  Consumable export adds only photo presence, content type, dimensions, and
+  main-image byte length; it never loads or exports BLOB content.
 - Backups use SQLite `VACUUM INTO`, preferring
   `%OneDrive%\ModelKitManager\Backups` when OneDrive exists and otherwise using
   the configured fallback folder. Isolated tests set
@@ -364,7 +393,10 @@ live network rates unless that registration changes.
   safety backup, checkpoints the active database, replaces it, removes SQLite
   sidecar files, and recommends an application restart. The restored database
   is migrated by the normal startup initializer, including valid pre-Workshop
-  databases.
+  and pre-photo databases. Photos and thumbnails are database BLOBs, so the
+  same backup/restore operation includes them automatically. Photo replacement
+  or deletion may leave free SQLite pages until a later compaction; never run
+  `VACUUM` after each photo change.
 
 Do not test restore behavior against the user's active database casually.
 
