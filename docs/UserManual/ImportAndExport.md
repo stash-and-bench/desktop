@@ -10,14 +10,18 @@ Import adds model kits from a Scalemates **My stash** CSV. It does not import to
 2. Open **Import** under **UTILITIES**.
 3. Select **Select Scalemates CSV** and choose the file.
 4. Choose **Status for imported kits**. The initial choice is **Backlog**.
-5. Check the selected file name and location.
-6. Select **Import selected file**.
-7. Review **Rows read**, **Imported**, **Already imported**, and **Invalid**.
-8. If invalid rows are present, read the **CSV row** and **Reason** entries, correct the source file, and import it again.
+5. Review the automatic **Pre-import validation** summary. Validation reads the file and current catalog without saving kits or lookups.
+6. Rows without links are skipped by default for retry safety. To include them, select **Include rows without links** and then **Validate selected file**. Including these rows can add duplicate copies on every retry.
+7. Read **Commit and retry policy**, then select **Import validated rows**. Progress shows rows read, committed, skipped, and invalid. Use **Cancel** to stop processing.
+8. Review **Rows read**, **Imported**, **Already imported**, **Invalid**, and the missing-link count. A stopped or canceled import keeps its partial counts and errors.
+9. Select **Export error report (CSV)** to save the file name, operation, outcome, partial counts, CSV record numbers, error kinds, and reasons. Record zero denotes a file/catalog error. The report uses the same safe local save process as other CSV exports.
+10. Correct the source file, reselect it if edited, and validate before retrying. **Validate selected file** rereads the selected in-memory file and current catalog; reselecting loads changed file contents.
 
 <!-- SCREENSHOT: SS-021 | Import showing file selection, imported-kit status, field mapping, selected file, result counts, and a sample invalid-row reason -->
 
-Cancelling the file picker changes no data. A file-level error, such as missing required columns or unreadable CSV data, stops the import. Invalid individual rows do not prevent valid rows from importing.
+Canceling the file picker changes no data. Each kit is committed separately. Invalid individual rows are skipped. Malformed CSV or a storage failure stops processing at that record; Cancel stops at the next cancellation point. Kits committed before stopping remain saved, and their counts and earlier row errors remain visible. Lookup values are saved separately and can remain even if the associated kit is never saved. A canceled kit transaction rolls back that kit; cancellation after its commit still counts it as imported. Affected lists, filters, lookups, and Summary refresh whenever any kit or lookup was committed.
+
+If validation stops after readable records, the summary describes only that prefix. You can import its valid rows, but parsing will stop again at the malformed record. Rows after that point have not been validated or imported. Validation counts are a snapshot; import checks the catalog again before saving, so a stale summary cannot bypass duplicate accounting.
 
 ### Required CSV columns
 
@@ -74,7 +78,7 @@ The accounting is count-based:
 
 - Importing the same link-bearing export again skips the copies already present.
 - If one source file contains multiple legitimately owned copies with the same link, those copies are preserved up to the source count.
-- Rows without a link cannot be reliably recognized and may import again.
+- Rows without a link cannot be reliably recognized. They are skipped by default and appear in the error report. Explicitly including them preserves multiple copies, but each retry can add those copies again. Supply links for repeat-safe imports.
 
 Import is an add operation, not a two-way synchronization or record merge. It does not update existing kits from later Scalemates changes.
 

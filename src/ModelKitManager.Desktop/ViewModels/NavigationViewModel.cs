@@ -841,12 +841,37 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await _kits.ReloadAsync();
+            // Attempt every refresh even if one fails. This event also covers
+            // lookup-only changes and partial/canceled imports.
+            await Task.WhenAll(
+                _kits.ReloadAsync(),
+                _summary.InitializeAsync(),
+                _lookups.RefreshCommand.ExecuteAsync(null),
+                _tools.ReloadAsync(),
+                _consumables.ReloadAsync());
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await ShowNavigationErrorAsync("Could not reload kits after import", ex);
+            await ShowNavigationErrorAsync("Could not refresh screens after import", ex);
         }
+    }
+
+    private Task RefreshLookupConsumersAsync(LookupType type)
+    {
+        var refreshes = new List<Task>
+        {
+            _kits.ReloadAsync(),
+            _summary.InitializeAsync(),
+            _addKit.RefreshLookupsAsync()
+        };
+        if (type is LookupType.Manufacturer or LookupType.Seller)
+        {
+            refreshes.Add(_tools.ReloadAsync());
+            refreshes.Add(_consumables.ReloadAsync());
+            refreshes.Add(_toolEditor.RefreshLookupsAsync());
+            refreshes.Add(_consumableEditor.RefreshLookupsAsync());
+        }
+        return Task.WhenAll(refreshes);
     }
 
     private void RunNavigationTask(Func<Task> action, string title)

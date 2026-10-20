@@ -378,7 +378,7 @@ public sealed class EditorLifecycleTests
         public ServiceProxy Kits = null!;
         public ServiceProxy Workshop = null!;
         public ServiceProxy Conversions = null!;
-        public Fixture()
+        public Fixture(IImportFileOpenService? importPicker = null)
         {
             Directory.CreateDirectory(_root);
             var services = new ServiceCollection();
@@ -393,7 +393,7 @@ public sealed class EditorLifecycleTests
             services.AddSingleton<ILocalCurrencySettingsService, StubLocalCurrencySettingsService>();
             services.AddSingleton<IExternalLinkService, StubExternalLinkService>();
             services.AddSingleton<IApplicationThemeService, Themes>();
-            services.AddSingleton<IImportFileOpenService, ImportFileOpenService>();
+            services.AddSingleton<IImportFileOpenService>(importPicker ?? new ImportFileOpenService());
             services.AddSingleton<IExportFileSaveService, ExportFileSaveService>();
             services.AddSingleton<IDatabaseRestoreFileOpenService, DatabaseRestoreFileOpenService>();
             services.AddSingleton<IConsumablePhotoProcessor>(Photos);
@@ -464,10 +464,11 @@ public sealed class EditorLifecycleTests
     }
     private sealed class Dialogs : IUserDialogService
     {
+        public bool Confirm { get; set; }
         public UnsavedChangesChoice Choice { get; set; } = UnsavedChangesChoice.Stay;
         public List<string> Errors { get; } = [];
         public Task<UnsavedChangesChoice> UnsavedChangesAsync(string action) => Task.FromResult(Choice);
-        public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel") => Task.FromResult(false);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel") => Task.FromResult(Confirm);
         public Task ShowErrorAsync(string title, string message) { Errors.Add(title); return Task.CompletedTask; }
     }
     private sealed class Themes : IApplicationThemeService
@@ -486,6 +487,14 @@ public sealed class EditorLifecycleTests
     {
         public Task<ConsumablePhotoFileSelection?> SelectAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<ConsumablePhotoFileSelection?>(new("photo.jpg", new MemoryStream([1, 2, 3])));
+    }
+    private sealed class ScalematesPicker : IImportFileOpenService
+    {
+        public Task<ImportFileSelection?> SelectScalematesCsvAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<ImportFileSelection?>(new("test.csv", "isolated test input", System.Text.Encoding.UTF8.GetBytes(
+                ScalematesImportTests.Csv(
+                    ScalematesImportTests.Row("Imported kit", brand: "Imported maker"),
+                    ScalematesImportTests.Row("Fails to save", "https://example.com/second", brand: "Imported maker")))));
     }
     private sealed class PhotoBitmaps : IConsumablePhotoBitmapService
     {
