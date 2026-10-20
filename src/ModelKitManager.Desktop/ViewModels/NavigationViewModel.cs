@@ -305,7 +305,14 @@ public sealed partial class NavigationViewModel : ViewModelBase
         if (key == NavigationPageKey.StorageLocations) return OpenStorageLocationsAsync();
         var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).First(x => x.PageKey == key);
         return TransitionAsync(item.Page, item,
-            key == NavigationPageKey.AddKit ? () => _addKit.StartNewAsync() : null);
+            key switch
+            {
+                NavigationPageKey.AddKit => () => _addKit.StartNewAsync(),
+                // Related Workshop data can change while this singleton page is away,
+                // including guarded saves that suppress normal Saved navigation events.
+                NavigationPageKey.Tools => async () => { await _tools.ReloadAsync(); return true; },
+                _ => null
+            });
     }
 
     public Task<bool> OpenKitAsync(int? kitId = null) => OpenEditorAsync(_addKit,
@@ -661,8 +668,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Tools);
-            await _tools.OpenToolDetailsAsync(toolId);
+            if (await NavigateToPageAsync(NavigationPageKey.Tools))
+                await _tools.OpenToolDetailsAsync(toolId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -680,8 +687,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         {
             if (e.Origin == RelationshipEditorOrigin.Tool)
             {
-                NavigateTo(NavigationPageKey.Tools);
-                await _tools.OpenToolDetailsAsync(e.ToolId);
+                if (await NavigateToPageAsync(NavigationPageKey.Tools))
+                    await _tools.OpenToolDetailsAsync(e.ToolId);
             }
             else
             {
@@ -705,8 +712,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         {
             if (e.Origin == RelationshipEditorOrigin.Tool)
             {
-                NavigateTo(NavigationPageKey.Tools);
-                if (e.ToolId > 0)
+                if (await NavigateToPageAsync(NavigationPageKey.Tools) && e.ToolId > 0)
                 {
                     await _tools.OpenToolDetailsAsync(e.ToolId);
                 }
@@ -733,8 +739,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Tools);
-            await _tools.ReloadAsync();
+            await NavigateToPageAsync(NavigationPageKey.Tools);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -751,9 +756,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Tools);
-            await _tools.ReloadAsync();
-            await _tools.OpenToolDetailsAsync(toolId);
+            if (await NavigateToPageAsync(NavigationPageKey.Tools))
+                await _tools.OpenToolDetailsAsync(toolId);
             await _maintenanceDue.ReloadAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -766,8 +770,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Tools);
-            await _tools.OpenToolDetailsAsync(toolId);
+            if (await NavigateToPageAsync(NavigationPageKey.Tools))
+                await _tools.OpenToolDetailsAsync(toolId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -779,8 +783,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Tools);
-            await _tools.OpenToolDetailsAsync(toolId);
+            if (await NavigateToPageAsync(NavigationPageKey.Tools))
+                await _tools.OpenToolDetailsAsync(toolId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -868,8 +872,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Tools);
-            await _tools.ReloadAsync();
+            await NavigateToPageAsync(NavigationPageKey.Tools);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -23,7 +23,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     private bool _isInitialized;
     private bool _suppressRefresh;
     private bool _suppressSelectedToolDetailsLoad;
-    private bool _activeOnly;
+    private int? _externalToolId;
     private int _detailsLoadVersion;
     private long _lookupLoadVersion;
     private long _refreshVersion;
@@ -51,6 +51,9 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     [ObservableProperty]
     private bool favoritesOnly;
+
+    [ObservableProperty]
+    private bool activeOnly;
 
     [ObservableProperty]
     private ToolSortOption? selectedSortOption;
@@ -129,7 +132,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     public event EventHandler? ExternalToolDetailsOpened;
 
-    public ObservableCollection<ToolListItemViewModel> Tools { get; } = new();
+    public ObservableCollection<ToolListItemViewModel> Tools { get; private set; } = new();
 
     public ObservableCollection<ToolMaintenanceRecordViewModel> MaintenanceHistory { get; } =
         new();
@@ -195,6 +198,30 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     public bool HasNoConsumableRelationships => !HasAnyConsumableRelationships;
 
+    public bool HasRequiredStockShortages => RequiredConsumables.Any(item =>
+        item.Relationship.StockState is ConsumableStockState.OutOfStock or ConsumableStockState.LowStock);
+
+    public string RequiredStockSummaryText
+    {
+        get
+        {
+            if (!HasRequiredConsumables) return "No required consumables linked.";
+            var outOfStock = RequiredConsumables.Count(item =>
+                item.Relationship.StockState == ConsumableStockState.OutOfStock);
+            var lowStock = RequiredConsumables.Count(item =>
+                item.Relationship.StockState == ConsumableStockState.LowStock);
+            var unknown = RequiredConsumables.Count(item =>
+                item.Relationship.StockState is ConsumableStockState.Unknown or ConsumableStockState.NotTracked);
+            var summary = new List<string>();
+            if (outOfStock > 0) summary.Add($"{outOfStock} out of stock");
+            if (lowStock > 0) summary.Add($"{lowStock} low stock");
+            if (unknown > 0) summary.Add($"{unknown} unknown or not tracked");
+            return summary.Count > 0
+                ? string.Join(" · ", summary)
+                : "All required consumables are in stock.";
+        }
+    }
+
     private bool HasActiveFilters =>
         !string.IsNullOrWhiteSpace(SearchText)
         || SelectedCategoryFilter is not null
@@ -203,7 +230,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         || SelectedConditionFilter is not null
         || SelectedStorageLocationFilter is not null
         || FavoritesOnly
-        || _activeOnly;
+        || ActiveOnly;
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -231,6 +258,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
         ++_refreshVersion;
+        ++_detailsLoadVersion;
         _refreshDebounce?.Cancel();
         if (!_isInitialized)
         {
@@ -249,7 +277,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         try
         {
             ResetFilters();
-            _activeOnly = true;
+            ActiveOnly = true;
         }
         finally
         {
@@ -288,6 +316,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         }
 
         var existing = Tools.FirstOrDefault(tool => tool.Id == toolId);
+        _externalToolId = existing is null ? toolId : null;
         _suppressSelectedToolDetailsLoad = true;
         try
         {
@@ -307,16 +336,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken)
-    {
-        if (!_isInitialized)
-        {
-            if (!await LoadLookupsAsync(cancellationToken)) return;
-            _isInitialized = true;
-        }
-
-        await RefreshCoreAsync(cancellationToken);
-    }
+    private Task RefreshAsync(CancellationToken cancellationToken) => ReloadAsync(cancellationToken);
 
     [RelayCommand]
     private void NewTool()
@@ -418,9 +438,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                 return;
             }
 
-            await LoadConsumableRelationshipsAsync(
-                relationship.ToolId,
-                cancellationToken);
+            await RefreshCoreAsync(cancellationToken);
             StatusText = "Relationship removed";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -473,7 +491,6 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             }
 
             await RefreshCoreAsync(cancellationToken);
-            await OpenToolDetailsAsync(record.ToolId, cancellationToken);
             StatusText = "Maintenance record deleted";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -564,7 +581,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                 return;
             }
 
-            SelectedToolDetails = null;
+            if (_externalToolId == tool.Id) _externalToolId = null;
             await RefreshCoreAsync(cancellationToken);
             StatusText = "Tool deleted";
         }
@@ -612,6 +629,9 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         RequestRefresh();
     }
 
+    [RelayCommand]
+    private void ClearActiveToolsFilter() => ActiveOnly = false;
+
     private void ResetFilters()
     {
         SearchText = null;
@@ -623,11 +643,12 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         FavoritesOnly = false;
         SortDescending = false;
         SelectedSortOption = SortOptions.FirstOrDefault();
-        _activeOnly = false;
+        ActiveOnly = false;
     }
 
     private Task LoadPresetAsync(CancellationToken cancellationToken)
     {
+        _refreshDebounce?.Cancel();
         return _isInitialized
             ? RefreshCoreAsync(cancellationToken)
             : InitializeAsync(cancellationToken);
@@ -690,7 +711,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             var details = await detailsTask;
             var history = await historyTask;
             var relationships = await relationshipsTask;
-            if (loadVersion != _detailsLoadVersion
+            if (loadVersion != _detailsLoadVersion || cancellationToken.IsCancellationRequested
                 || (requireSelectedTool && SelectedTool?.Id != toolId))
             {
                 return;
@@ -715,7 +736,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (loadVersion != _detailsLoadVersion)
+            if (loadVersion != _detailsLoadVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
@@ -750,17 +771,6 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         OnPropertyChanged(nameof(HasNoMaintenanceHistory));
     }
 
-    private async Task LoadConsumableRelationshipsAsync(
-        int toolId,
-        CancellationToken cancellationToken)
-    {
-        var relationships =
-            await _workshop.ListToolConsumableRelationshipsForToolAsync(
-                toolId,
-                cancellationToken);
-        ReplaceConsumableRelationships(relationships);
-    }
-
     private void ReplaceConsumableRelationships(
         IReadOnlyList<ToolConsumableRelationshipDto> relationships)
     {
@@ -781,6 +791,8 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         OnPropertyChanged(nameof(HasCompatibleConsumables));
         OnPropertyChanged(nameof(HasAnyConsumableRelationships));
         OnPropertyChanged(nameof(HasNoConsumableRelationships));
+        OnPropertyChanged(nameof(HasRequiredStockShortages));
+        OnPropertyChanged(nameof(RequiredStockSummaryText));
     }
 
     private ObservableCollection<ToolConsumableRelationshipViewModel>
@@ -801,7 +813,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     private async Task<bool> LoadLookupsAsync(CancellationToken cancellationToken)
     {
         var version = ++_lookupLoadVersion;
-        var categories = await _workshopLookups.ListAsync(WorkshopLookupType.ToolCategory, activeOnly: true, cancellationToken);
+        var categories = await _workshopLookups.ListAsync(WorkshopLookupType.ToolCategory, activeOnly: false, cancellationToken);
         var manufacturers = await _kitLookups.ListManufacturersAsync(false, cancellationToken);
         var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, activeOnly: false, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -832,9 +844,9 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     private async Task RefreshCoreAsync(CancellationToken cancellationToken)
     {
         var version = ++_refreshVersion;
+        ++_detailsLoadVersion;
         IsBusy = true;
         StatusText = "Loading tools";
-        var selectedId = SelectedTool?.Id;
 
         try
         {
@@ -848,7 +860,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                     Condition = SelectedConditionFilter?.Condition,
                     StorageLocationId = SelectedStorageLocationFilter?.Id,
                     FavoritesOnly = FavoritesOnly,
-                    ActiveOnly = _activeOnly,
+                    ActiveOnly = ActiveOnly,
                     SortBy = SelectedSortOption?.Field ?? ToolSortField.Name,
                     SortDirection = SortDescending
                         ? SortDirection.Descending
@@ -857,16 +869,39 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                 cancellationToken);
 
             if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
-            Tools.Clear();
-
-            foreach (var tool in tools)
+            // Capture selection at publication time, and ignore grid selection callbacks
+            // while replacing rows. A refresh must not reopen an earlier selection.
+            var selectedId = SelectedTool?.Id ?? _externalToolId;
+            _suppressSelectedToolDetailsLoad = true;
+            try
             {
-                Tools.Add(new ToolListItemViewModel(tool));
+                Tools = new ObservableCollection<ToolListItemViewModel>(
+                    tools.Select(tool => new ToolListItemViewModel(tool)));
+                OnPropertyChanged(nameof(Tools));
+                SelectedTool = Tools.FirstOrDefault(tool => tool.Id == selectedId);
+            }
+            finally
+            {
+                _suppressSelectedToolDetailsLoad = false;
             }
 
-            SelectedTool = selectedId.HasValue
-                ? Tools.FirstOrDefault(tool => tool.Id == selectedId.Value)
-                : null;
+            if (SelectedTool is { } selected)
+            {
+                _externalToolId = null;
+                await LoadDetailsAsync(selected, cancellationToken);
+            }
+            else if (_externalToolId is { } externalId)
+            {
+                await LoadDetailsCoreAsync(externalId, "tool", false, cancellationToken);
+            }
+            else
+            {
+                ++_detailsLoadVersion;
+                SelectedToolDetails = null;
+                ReplaceMaintenanceHistory([]);
+                ReplaceConsumableRelationships([]);
+            }
+            if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
             StatusText = "Ready";
             OnSummaryChanged();
         }
@@ -897,6 +932,8 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             return;
         }
 
+        ++_refreshVersion;
+        ++_detailsLoadVersion;
         _refreshDebounce?.Cancel();
         _refreshDebounce = new CancellationTokenSource();
         _ = RefreshAfterDelayAsync(_refreshDebounce.Token);
@@ -943,6 +980,8 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     partial void OnFavoritesOnlyChanged(bool value) => RequestRefresh();
 
+    partial void OnActiveOnlyChanged(bool value) => RequestRefresh();
+
     partial void OnSelectedSortOptionChanged(ToolSortOption? value) => RequestRefresh();
 
     partial void OnSortDescendingChanged(bool value) => RequestRefresh();
@@ -953,6 +992,8 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         {
             return;
         }
+
+        _externalToolId = null;
 
         if (value is null)
         {
