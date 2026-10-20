@@ -41,7 +41,7 @@ On a smaller window, use the row's **View details** action and then **Back to to
 | **Product code** | Optional; up to 100 characters. |
 | **Description** | Optional; up to 2,000 characters. |
 | **Quantity** | Required whole number of at least 1. |
-| **Storage location** | Optional shared flat location. The current application cannot create locations. |
+| **Storage location** | Optional shared flat location. Select **Manage** to create or update locations and return to your draft. See [Manage storage locations](SummaryAndLookups.md#manage-storage-locations). |
 | **Status** | Required: Available, In use, Loaned, Under maintenance, Broken, Retired, Sold, or Discarded. |
 | **Condition** | Required: New, Excellent, Good, Worn, or Damaged. |
 | **Purchase date** and **Seller** | Optional purchase information. |

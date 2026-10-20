@@ -938,7 +938,7 @@ public sealed partial class ConsumablesListViewModel
         var version = ++_lookupLoadVersion;
         var categories = await _workshopLookups.ListAsync(WorkshopLookupType.ConsumableCategory, activeOnly: true, cancellationToken);
         var manufacturers = await _kitLookups.ListManufacturersAsync(false, cancellationToken);
-        var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, activeOnly: true, cancellationToken);
+        var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, activeOnly: false, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (version != _lookupLoadVersion) return false;
         var categoryId = SelectedCategoryFilter?.Id;

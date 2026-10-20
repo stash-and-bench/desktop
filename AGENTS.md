@@ -64,8 +64,9 @@ behavior in Desktop.
 The main navigation is owned by `NavigationViewModel`:
 
 - Primary pages: Kits, Summary, Add Kit, and Lookups.
-- Workshop pages: Tools, Consumables, Maintenance Due, and Low Stock. Low Stock
-  is a predefined Consumables filter, not a separate inventory. Tool and
+- Workshop pages: Tools, Consumables, Maintenance Due, Low Stock, and Storage
+  Locations. Low Stock is a predefined Consumables filter, not a separate
+  inventory. Tool and
   consumable editors, both category managers, the maintenance editor, and the
   shared tool-consumable relationship editor are hidden subpages reached from
   those pages.
@@ -213,6 +214,19 @@ history:
   name, description, sort order, and active state. Referenced category deletion
   is blocked through `WorkshopLookupService`. Startup seeds only missing
   suggested category names and never overwrites existing rows.
+- `StorageLocationsViewModel` and `StorageLocationsPage` manage the shared flat
+  locations through `WorkshopLookupService`, including name/description search,
+  sort order, and active state. Deletion confirms that assignments are cleared
+  while inventory records are kept. Successful mutations await refreshes of
+  both Workshop lists and editor location choices. Filters include inactive
+  locations; editors retain only their assigned inactive location with current
+  metadata. Deleted locations must disappear from editor choices.
+- Storage Locations is reachable from Workshop and the tool/consumable editors.
+  `NavigationViewModel` keeps the originating editor session alive during this
+  excursion and applies the selected active location on return, preserving the
+  draft, dirty baseline, and pending photo. Other navigation and application
+  close still guard the suspended draft. The manager blocks departure during
+  lookup mutations and their consumer refreshes.
 - Tool details group linked consumables as Required, Replacement Parts,
   Recommended, and Compatible. Required links form a prominent informational
   stock summary. Consumable details expose the reverse Related Tools list.

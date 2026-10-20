@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddSingleton<ConsumablesListViewModel>();
         services.AddSingleton<ConsumableEditViewModel>();
         services.AddSingleton<ConsumableCategoriesViewModel>();
+        services.AddSingleton<StorageLocationsViewModel>();
         services.AddSingleton<ToolConsumableRelationshipEditViewModel>();
         services.AddSingleton<ImportViewModel>();
         services.AddSingleton<ExportViewModel>();

@@ -25,6 +25,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly ConsumableEditViewModel _consumableEditor;
     private readonly ConsumableCategoriesViewModel _consumableCategories;
     private readonly ToolConsumableRelationshipEditViewModel _relationshipEditor;
+    private readonly StorageLocationsViewModel _storageLocations;
+    private EditorViewModelBase? _locationReturnEditor;
+    private NavigationItemViewModel? _locationReturnOwner;
     private long _navigationVersion;
     private EditorViewModelBase? _openingEditor;
     private bool _confirmingDeparture;
@@ -59,6 +62,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         ConsumableEditViewModel consumableEditor,
         ConsumableCategoriesViewModel consumableCategories,
         ToolConsumableRelationshipEditViewModel relationshipEditor,
+        StorageLocationsViewModel storageLocations,
         ImportViewModel import,
         ExportViewModel export,
         BackupViewModel backup,
@@ -78,9 +82,14 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _consumableEditor = consumableEditor;
         _consumableCategories = consumableCategories;
         _relationshipEditor = relationshipEditor;
+        _storageLocations = storageLocations;
         _dialogs = dialogs;
 
         _lookups.LookupChanged += RefreshLookupConsumersAsync;
+        _storageLocations.LocationsChanged += RefreshStorageLocationConsumersAsync;
+        _storageLocations.CloseRequested += OnStorageLocationsClosed;
+        _toolEditor.ManageStorageLocationsRequested += OnManageStorageLocationsRequested;
+        _consumableEditor.ManageStorageLocationsRequested += OnManageStorageLocationsRequested;
 
         _kits.NewKitRequested += OnNewKitRequested;
         _kits.EditKitRequested += OnEditKitRequested;
@@ -145,7 +154,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
                 "Low Stock",
                 FluentIconData.Consumables,
                 NavigationPageKey.LowStock,
-                consumables)
+                consumables),
+            new("Storage Locations", FluentIconData.StorageLocations,
+                NavigationPageKey.StorageLocations, storageLocations)
         };
 
         ToolItems = new ObservableCollection<NavigationItemViewModel>
@@ -291,6 +302,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     public Task<bool> NavigateToPageAsync(NavigationPageKey key)
     {
+        if (key == NavigationPageKey.StorageLocations) return OpenStorageLocationsAsync();
         var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).First(x => x.PageKey == key);
         return TransitionAsync(item.Page, item,
             key == NavigationPageKey.AddKit ? () => _addKit.StartNewAsync() : null);
@@ -309,12 +321,13 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private async Task<bool> TransitionAsync(PageViewModelBase page,
         NavigationItemViewModel owner, Func<Task<bool>>? load = null)
     {
-        if (_confirmingDeparture || CurrentPage is EditorViewModelBase { IsDecisionPending: true }) return false;
+        if (_confirmingDeparture || DepartureEditor is { IsDecisionPending: true }
+            || CurrentPage == _storageLocations && _storageLocations.IsBusy) return false;
         var version = ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
         if (ReferenceEquals(CurrentPage, page) && load is null) return true;
-        if (CurrentPage is EditorViewModelBase current)
+        if (DepartureEditor is { } current)
         {
             _confirmingDeparture = true;
             bool leave;
@@ -322,6 +335,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
             finally { _confirmingDeparture = false; }
             if (!leave || version != _navigationVersion) return false;
             current.EndSession();
+            _locationReturnEditor = null;
+            _locationReturnOwner = null;
             if (SelectedItem?.Page == current)
                 SelectedItem = PrimaryItems.First(x => x.PageKey == NavigationPageKey.Kits);
             CurrentPage = SelectedItem?.Page;
@@ -353,15 +368,77 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     public async Task<bool> CanCloseAsync()
     {
-        if (_confirmingDeparture || CurrentPage is EditorViewModelBase { IsDecisionPending: true }) return false;
+        if (_confirmingDeparture || DepartureEditor is { IsDecisionPending: true }
+            || CurrentPage == _storageLocations && _storageLocations.IsBusy) return false;
         ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
-        if (CurrentPage is not EditorViewModelBase editor) return true;
+        if (DepartureEditor is not { } editor) return true;
         if (!await editor.CanLeaveAsync(_dialogs, "close the application")) return false;
         editor.EndSession();
+        _locationReturnEditor = null;
+        _locationReturnOwner = null;
         return true;
     }
+
+    private EditorViewModelBase? DepartureEditor => CurrentPage as EditorViewModelBase ?? _locationReturnEditor;
+
+    public async Task<bool> OpenStorageLocationsAsync()
+    {
+        if (CurrentPage == _storageLocations) return true;
+        var owner = WorkshopItems.First(item => item.PageKey == NavigationPageKey.StorageLocations);
+        if (CurrentPage is not (ToolEditViewModel or ConsumableEditViewModel))
+            return await TransitionAsync(_storageLocations, owner, () => _storageLocations.InitializeAsync());
+
+        var editor = (EditorViewModelBase)CurrentPage;
+        if (_confirmingDeparture || !editor.IsEditingEnabled || _storageLocations.IsBusy) return false;
+        var version = ++_navigationVersion;
+        var returnOwner = SelectedItem;
+        var selectedId = editor == _toolEditor
+            ? _toolEditor.SelectedStorageLocation?.Id : _consumableEditor.SelectedStorageLocation?.Id;
+        if (!await _storageLocations.InitializeAsync(true, selectedId)
+            || version != _navigationVersion || CurrentPage != editor || !editor.IsEditingEnabled) return false;
+
+        // This reference-data excursion retains the entire session, including its dirty baseline and photo.
+        _locationReturnEditor = editor;
+        _locationReturnOwner = returnOwner;
+        SelectedItem = owner;
+        RestoreSelection();
+        CurrentPage = _storageLocations;
+        return true;
+    }
+
+    public async Task<bool> ReturnFromStorageLocationsAsync()
+    {
+        if (CurrentPage != _storageLocations || _storageLocations.IsBusy || _confirmingDeparture
+            || DepartureEditor is { IsDecisionPending: true }) return false;
+        if (_locationReturnEditor is not { } editor)
+            return await NavigateToPageAsync(NavigationPageKey.Tools);
+        var version = ++_navigationVersion;
+        var selectedId = _storageLocations.SelectedLocation is { IsActive: true } selected ? selected.Id : (int?)null;
+        if (editor == _toolEditor) await _toolEditor.RefreshStorageLocationsAsync(selectedId);
+        else await _consumableEditor.RefreshStorageLocationsAsync(selectedId);
+        if (version != _navigationVersion || _locationReturnEditor != editor || !editor.IsSessionReady) return false;
+        SelectedItem = _locationReturnOwner;
+        _locationReturnEditor = null;
+        _locationReturnOwner = null;
+        RestoreSelection();
+        CurrentPage = editor;
+        return true;
+    }
+
+    private void OnManageStorageLocationsRequested(object? sender, EventArgs e)
+    {
+        if (sender == CurrentPage)
+            RunNavigationTask(() => OpenStorageLocationsAsync(), "Could not open storage locations");
+    }
+
+    private void OnStorageLocationsClosed(object? sender, EventArgs e) =>
+        RunNavigationTask(() => ReturnFromStorageLocationsAsync(), "Could not return from storage locations");
+
+    private Task RefreshStorageLocationConsumersAsync() => Task.WhenAll(
+        _tools.ReloadAsync(), _consumables.ReloadAsync(),
+        _toolEditor.RefreshStorageLocationsAsync(), _consumableEditor.RefreshStorageLocationsAsync());
 
     private void OnPageSelected(NavigationItemViewModel item)
     {
