@@ -154,7 +154,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
 
     public string SaveButtonText => IsEditMode ? "Save changes" : "Add record";
 
-    public string LocalCurrencyCostLabel => $"Cost {_currentLocalCurrencyCode}";
+    public string LocalCurrencyCostLabel => $"Cost {(_currentLocalCurrencyCode.Length > 0 ? _currentLocalCurrencyCode : "(currency unspecified)")}";
 
     public bool HasMaintenanceDateValidationMessage =>
         HasMessage(MaintenanceDateValidationMessage);
@@ -180,6 +180,8 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
     public bool HasNotesValidationMessage => HasMessage(NotesValidationMessage);
 
     public bool HasFormValidationMessage => HasMessage(FormValidationMessage);
+
+    public string ConversionRateDescription => MockExchangeRateProvider.Description;
 
     public async Task<bool> StartNewAsync(
         int selectedToolId,
@@ -520,6 +522,11 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
             ConvertedCostValidationMessage = usdMessage ?? eurMessage ?? localMessage;
             isValid = false;
         }
+        else if (costLocal.HasValue && !CurrencyCode.TryCreate(_currentLocalCurrencyCode, out _))
+        {
+            ConvertedCostValidationMessage = "Local currency code is required when local cost is entered. Recalculate to assign the preferred currency.";
+            isValid = false;
+        }
 
         if (ToolId <= 0)
         {
@@ -719,7 +726,10 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
 
     private void OnLocalCurrencyChanged(object? sender, LocalCurrencyChangedEventArgs e)
     {
-        _currentLocalCurrencyCode = e.CurrentCurrencyCode;
+        if (!IsEditMode && string.IsNullOrWhiteSpace(CostLocalText))
+        {
+            _currentLocalCurrencyCode = e.CurrentCurrencyCode;
+        }
         RefreshCurrencyOptions();
         OnPropertyChanged(nameof(LocalCurrencyCostLabel));
     }
@@ -762,7 +772,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
     {
         return CurrencyCode.TryCreate(code, out var currency)
             ? currency.Value
-            : _currencyOptions.LocalCurrency;
+            : string.Empty;
     }
 
     private DateOnly GetLocalToday()
@@ -777,7 +787,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
         Action<string> setMessage,
         ref bool isValid)
     {
-        if (value?.Trim().Length <= maxLength)
+        if (value is null || value.Trim().Length <= maxLength)
         {
             return;
         }
@@ -826,7 +836,7 @@ public sealed partial class MaintenanceEditViewModel : PageViewModelBase
     }
 
     private static string? FormatAmount(decimal? amount) =>
-        amount?.ToString("0.00", CultureInfo.CurrentCulture);
+        amount?.ToString("0.00##########################", CultureInfo.CurrentCulture);
 
     private void FormatAmountText(string? text, Action<string?> update)
     {

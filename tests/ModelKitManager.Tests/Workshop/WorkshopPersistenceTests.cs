@@ -1511,7 +1511,6 @@ public sealed class WorkshopPersistenceTests
             new ModelKitManager.Tests.FakeLookupStore<ToolCategory>(),
             new ModelKitManager.Tests.FakeLookupStore<ConsumableCategory>(),
             new ModelKitManager.Tests.FakeLookupStore<StorageLocation>(),
-            new CurrencyOptions { LocalCurrency = "UAH" },
             timeProvider);
     }
 

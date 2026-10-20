@@ -27,7 +27,9 @@ public sealed class KitListItemViewModel
         OriginalCostText = FormatOriginalCost(modelKit.OriginalCostAmount, modelKit.OriginalCostCurrency);
         CostUsdText = FormatAmount(modelKit.CostUsd);
         CostEurText = FormatAmount(modelKit.CostEur);
-        CostLocalText = FormatAmount(modelKit.CostLocal);
+        CostLocalText = modelKit.CostLocal.HasValue
+            ? $"{FormatAmount(modelKit.CostLocal)} {(!string.IsNullOrWhiteSpace(modelKit.LocalCurrencyCode) ? modelKit.LocalCurrencyCode : "(currency unspecified)")}"
+            : EmptyValue;
         ExternalUrl = modelKit.ExternalUrl;
         HasExternalUrl = !string.IsNullOrWhiteSpace(modelKit.ExternalUrl);
         ExternalLinkText = HasExternalUrl ? "Open" : EmptyValue;

@@ -41,11 +41,9 @@ Built-in choices are:
 | USD | US dollar |
 | EUR | Euro |
 
-If the installation was configured with a different current currency, that code can appear with the description **Configured currency**.
+The selection is the default for new entries and the target of future explicit recalculations. Existing records and populated drafts keep their saved amount and currency together, including after restart. Their labels continue to show that saved currency. Unsupported currencies cannot be selected or converted with the current fixed mock rates.
 
-The change immediately updates local-currency labels throughout the application and makes the selected code the local target of future cost recalculations.
-
-> **Existing saved costs are not recalculated.** To store a new local-currency amount on an existing kit, tool, maintenance record, or consumable, edit that record, select its recalculation button, and save it.
+> **Existing saved costs are not recalculated or relabeled.** To store a new local-currency amount on an existing kit, tool, maintenance record, or consumable, edit that record, select **Recalculate using preferred currency**, and save it. Original purchase amounts and currencies are preserved.
 
 ## Where preferences are stored
 

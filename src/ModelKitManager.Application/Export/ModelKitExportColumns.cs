@@ -15,14 +15,13 @@ internal static class ModelKitExportColumns
     public const int CostUsd = 11;
     public const int CostEur = 12;
     public const int CostLocal = 13;
-    public const int ExchangeRateUpdatedAt = 14;
-    public const int ExternalUrl = 15;
-    public const int Notes = 16;
+    public const int LocalCurrencyCode = 14;
+    public const int ExchangeRateUpdatedAt = 15;
+    public const int ExternalUrl = 16;
+    public const int Notes = 17;
 
-    public static string[] CreateHeaders(string localCurrencyCode)
+    public static string[] CreateHeaders()
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(localCurrencyCode);
-
         return
         [
             "Name",
@@ -37,7 +36,8 @@ internal static class ModelKitExportColumns
             "Original Cost Currency",
             "Cost USD",
             "Cost EUR",
-            $"Cost {localCurrencyCode}",
+            "Cost Local",
+            "Local Currency Code",
             "Exchange Rate Updated At",
             "External Link",
             "Notes"

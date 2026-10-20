@@ -1,4 +1,3 @@
-using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.ConsumablePhotos;
 using ModelKitManager.Application.Persistence;
 using ModelKitManager.Application.Results;
@@ -28,7 +27,6 @@ public sealed class WorkshopService : IWorkshopService
     private readonly ILookupStore<ToolCategory> _toolCategories;
     private readonly ILookupStore<ConsumableCategory> _consumableCategories;
     private readonly ILookupStore<StorageLocation> _storageLocations;
-    private readonly CurrencyOptions _currencyOptions;
     private readonly TimeProvider _timeProvider;
 
     public WorkshopService(
@@ -38,7 +36,6 @@ public sealed class WorkshopService : IWorkshopService
         ILookupStore<ToolCategory> toolCategories,
         ILookupStore<ConsumableCategory> consumableCategories,
         ILookupStore<StorageLocation> storageLocations,
-        CurrencyOptions currencyOptions,
         TimeProvider timeProvider)
     {
         _workshop = workshop;
@@ -47,7 +44,6 @@ public sealed class WorkshopService : IWorkshopService
         _toolCategories = toolCategories;
         _consumableCategories = consumableCategories;
         _storageLocations = storageLocations;
-        _currencyOptions = currencyOptions;
         _timeProvider = timeProvider;
     }
 
@@ -1268,7 +1264,13 @@ public sealed class WorkshopService : IWorkshopService
                 "Original cost currency is required when original cost amount is entered."));
         }
 
-        if (!string.IsNullOrWhiteSpace(localCurrencyCode)
+        if (costLocal.HasValue && string.IsNullOrWhiteSpace(localCurrencyCode))
+        {
+            errors.Add(new ValidationError(
+                "LocalCurrencyCode",
+                "Local currency code is required when local cost is entered."));
+        }
+        else if (!string.IsNullOrWhiteSpace(localCurrencyCode)
             && !CurrencyCode.TryCreate(localCurrencyCode, out _))
         {
             errors.Add(new ValidationError(
@@ -1375,16 +1377,14 @@ public sealed class WorkshopService : IWorkshopService
         };
     }
 
-    private string GetLocalCurrencyCode(string? localCurrencyCode)
+    private static string? GetLocalCurrencyCode(string? localCurrencyCode)
     {
         if (CurrencyCode.TryCreate(localCurrencyCode, out var parsedLocalCurrencyCode))
         {
             return parsedLocalCurrencyCode.Value;
         }
 
-        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
-
-        return _currencyOptions.LocalCurrency;
+        return null;
     }
 
     private DateOnly GetLocalToday()

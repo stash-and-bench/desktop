@@ -626,10 +626,6 @@ public sealed class WorkshopServiceValidationTests
                 }
             ]),
             new FakeLookupStore<StorageLocation>(),
-            new CurrencyOptions
-            {
-                LocalCurrency = "UAH"
-            },
             TimeProvider.System);
     }
 

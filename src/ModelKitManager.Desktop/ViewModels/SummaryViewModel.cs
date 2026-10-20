@@ -18,8 +18,6 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private readonly IUserDialogService _dialogs;
     private readonly IModelKitService _modelKitService;
     private readonly IWorkshopReportingService _workshopReporting;
-    private readonly CurrencyOptions _currencyOptions;
-    private readonly ILocalCurrencySettingsService _localCurrencySettings;
 
     private int totalKits;
     private int ownedCount;
@@ -36,7 +34,6 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private int expiringSoonConsumableCount;
     private string totalUsdText = FormatAmount(0m);
     private string totalEurText = FormatAmount(0m);
-    private string totalLocalText;
     private string refreshedAtText = "Not loaded";
 
     [ObservableProperty]
@@ -56,12 +53,7 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         _modelKitService = modelKitService;
         _workshopReporting = workshopReporting;
         _dialogs = dialogs;
-        _currencyOptions = currencyOptions;
-        _localCurrencySettings = localCurrencySettings;
-        CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
-        _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
-
-        totalLocalText = FormatAmount(0m);
+        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
     }
 
     public ObservableCollection<SummaryBreakdownItemViewModel> StatusBreakdown { get; } = new();
@@ -71,6 +63,8 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     public ObservableCollection<SummaryBreakdownItemViewModel> ScaleBreakdown { get; } = new();
 
     public ObservableCollection<OriginalCostTotalViewModel> OriginalCostTotals { get; } = new();
+
+    public ObservableCollection<OriginalCostTotalViewModel> LocalCostTotals { get; } = new();
 
     public event EventHandler<WorkshopSummaryNavigationTarget>?
         OpenWorkshopViewRequested;
@@ -165,19 +159,11 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         private set => SetProperty(ref totalEurText, value);
     }
 
-    public string TotalLocalText
-    {
-        get => totalLocalText;
-        private set => SetProperty(ref totalLocalText, value);
-    }
-
     public string RefreshedAtText
     {
         get => refreshedAtText;
         private set => SetProperty(ref refreshedAtText, value);
     }
-
-    public string LocalCurrencyLabel => _currencyOptions.LocalCurrency;
 
     public bool HasKits => TotalKits > 0;
 
@@ -319,7 +305,16 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
         TotalUsdText = FormatAmount(kits.Sum(kit => kit.CostUsd ?? 0m));
         TotalEurText = FormatAmount(kits.Sum(kit => kit.CostEur ?? 0m));
-        TotalLocalText = FormatAmount(kits.Sum(kit => kit.CostLocal ?? 0m));
+        Replace(
+            LocalCostTotals,
+            kits.Where(kit => kit.CostLocal.HasValue)
+                .GroupBy(kit => string.IsNullOrWhiteSpace(kit.LocalCurrencyCode)
+                    ? "Currency unspecified" : kit.LocalCurrencyCode.Trim().ToUpperInvariant())
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new OriginalCostTotalViewModel(
+                    group.Key,
+                    group.Sum(kit => kit.CostLocal!.Value),
+                    group.Count())));
 
         Replace(
             StatusBreakdown,
@@ -411,11 +406,6 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     {
         RefreshCommand.NotifyCanExecuteChanged();
         NotifyAvailabilityChanged();
-    }
-
-    private void OnLocalCurrencyChanged(object? sender, LocalCurrencyChangedEventArgs e)
-    {
-        OnPropertyChanged(nameof(LocalCurrencyLabel));
     }
 }
 

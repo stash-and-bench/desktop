@@ -365,8 +365,23 @@ palette and the independent `BootstrapDark` custom variant must remain distinct
 for saved-setting compatibility.
 
 The application currently registers `MockExchangeRateProvider`; the configured
-API base URL is not yet used by a live provider. Do not describe conversions as
-live network rates unless that registration changes.
+API base URL is not yet used by a live provider. Its documented fixed rates are
+1 USD = 0.92 EUR = 41 UAH = 3.95 PLN = 6.86 DKK = 0.78 GBP = 1.37 CAD = 157 JPY.
+Settings and editors identify these as mock rates; their timestamp is calculation
+time, not a market quote time. Unsupported conversion currencies must fail;
+never synthesize a 1:1 rate. Original-currency choices include all supported
+codes independently of the preference, plus assigned historical codes.
+
+`CostLocal` and `LocalCurrencyCode` are one saved value throughout kits, tools,
+consumables, and maintenance. An amount (including zero) requires an explicit
+valid code at the application boundary. Never infer a missing saved code from
+preferences; display it as unspecified and require correction before saving.
+Preference changes affect new empty drafts and explicit recalculation only.
+Existing editors retain the saved pair, including across preference events;
+recalculation replaces the amount and code together and preserves the original
+purchase amount/currency. Editor formatting must preserve decimal precision.
+Summary groups historical local amounts by saved code. Kit grid rows include
+the saved currency, and all detail labels use the record's code.
 
 ## Import, export, backup, and restore
 
@@ -380,7 +395,10 @@ live network rates unless that registration changes.
   with projected Workshop reporting data in `Model Kits`, `Tools`,
   `Tool Maintenance`, `Consumables`, `Tool Consumable Relationships`,
   `Tool Categories`, `Consumable Categories`, and `Storage Locations` sheets.
-  Keep the existing model-kit columns aligned between CSV and Excel; preserve
+  Kit columns use `Cost Local` followed by `Local Currency Code` in both formats,
+  independent of preferences. Workshop sheets export original purchase values,
+  saved USD/EUR/local amounts, the local code, and calculation timestamp.
+  Keep the model-kit columns aligned between CSV and Excel; preserve
   stable Workshop IDs needed to understand maintenance and relationships.
   Consumable export adds only photo presence, content type, dimensions, and
   main-image byte length; it never loads or exports BLOB content.

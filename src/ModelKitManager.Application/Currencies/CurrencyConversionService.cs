@@ -13,6 +13,9 @@ public sealed class CurrencyConversionService(
         CancellationToken cancellationToken)
     {
         CurrencyOptionsValidator.ValidateAndNormalize(options);
+        // Capture the target before awaiting: a preference change must not split
+        // the converted amount from the code used to calculate it.
+        var localCurrencyCode = options.LocalCurrency;
 
         if (amount < 0)
         {
@@ -27,7 +30,7 @@ public sealed class CurrencyConversionService(
         var supportedCurrencyCodes = CurrencyOptionsValidator.GetSupportedCurrencyCodes(options);
         if (!supportedCurrencyCodes.Contains(sourceCurrency.Value, StringComparer.Ordinal))
         {
-            return Failure($"Original cost currency must be USD, EUR, or {options.LocalCurrency}.");
+            return Failure($"Exchange rate for {sourceCurrency.Value} is unavailable in the fixed mock rates.");
         }
 
         try
@@ -40,7 +43,7 @@ public sealed class CurrencyConversionService(
 
             var costUsd = Convert(amount, sourceCurrency.Value, "USD", baseCurrency.Value, rates.Rates, out var usdError);
             var costEur = Convert(amount, sourceCurrency.Value, "EUR", baseCurrency.Value, rates.Rates, out var eurError);
-            var costLocal = Convert(amount, sourceCurrency.Value, options.LocalCurrency, baseCurrency.Value, rates.Rates, out var localError);
+            var costLocal = Convert(amount, sourceCurrency.Value, localCurrencyCode, baseCurrency.Value, rates.Rates, out var localError);
 
             var error = usdError ?? eurError ?? localError;
             if (error is not null)
@@ -54,7 +57,7 @@ public sealed class CurrencyConversionService(
                 CostUsd = costUsd,
                 CostEur = costEur,
                 CostLocal = costLocal,
-                LocalCurrencyCode = options.LocalCurrency,
+                LocalCurrencyCode = localCurrencyCode,
                 ExchangeRateUpdatedAt = rates.RetrievedAt
             };
         }

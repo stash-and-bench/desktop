@@ -1,4 +1,3 @@
-using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Persistence;
 using ModelKitManager.Application.Results;
 using ModelKitManager.Domain.Entities;
@@ -14,8 +13,7 @@ public sealed class ModelKitService(
     ILookupStore<Manufacturer> manufacturers,
     ILookupStore<Scale> scales,
     ILookupStore<Seller> sellers,
-    ILookupStore<KitKind> kitKinds,
-    CurrencyOptions currencyOptions)
+    ILookupStore<KitKind> kitKinds)
     : IModelKitService
 {
     public async Task<IReadOnlyList<ModelKitListItemDto>> ListAsync(
@@ -204,7 +202,11 @@ public sealed class ModelKitService(
             errors.Add(new ValidationError(nameof(modelKit.OriginalCostCurrency), "Original cost currency is required when original cost amount is entered."));
         }
 
-        if (!string.IsNullOrWhiteSpace(modelKit.LocalCurrencyCode)
+        if (modelKit.CostLocal.HasValue && string.IsNullOrWhiteSpace(modelKit.LocalCurrencyCode))
+        {
+            errors.Add(new ValidationError(nameof(modelKit.LocalCurrencyCode), "Local currency code is required when local cost is entered."));
+        }
+        else if (!string.IsNullOrWhiteSpace(modelKit.LocalCurrencyCode)
             && !CurrencyCode.TryCreate(modelKit.LocalCurrencyCode, out _))
         {
             errors.Add(new ValidationError(nameof(modelKit.LocalCurrencyCode), "Local currency code must be a three-letter ISO 4217 currency code."));
@@ -353,15 +355,13 @@ public sealed class ModelKitService(
         };
     }
 
-    private string GetLocalCurrencyCode(string? localCurrencyCode)
+    private static string? GetLocalCurrencyCode(string? localCurrencyCode)
     {
         if (CurrencyCode.TryCreate(localCurrencyCode, out var parsedLocalCurrencyCode))
         {
             return parsedLocalCurrencyCode.Value;
         }
 
-        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
-
-        return currencyOptions.LocalCurrency;
+        return null;
     }
 }

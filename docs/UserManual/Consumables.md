@@ -44,7 +44,7 @@ New consumables default to **Not tracked**, current quantity 0, unit **Pieces**,
 | **Package size** | Optional nonnegative number in Exact quantity or Approximate level mode. |
 | **Storage location** | Optional shared flat location. The current application cannot create locations. |
 | **Seller** | Optional shared seller value. |
-| **Original cost/currency** and converted costs | Optional nonnegative amounts. A currency is required when an original amount is present. |
+| **Original cost/currency** and converted costs | Optional nonnegative amounts. Original and local amounts each require their own currency code. **Recalculate using preferred currency** uses the fixed mock rates shown in the editor; saved local values retain their currency across preference changes. |
 | **Product URL** | Optional absolute HTTP or HTTPS address; up to 2,048 characters. |
 | **Purchase date** | Optional. |
 | **Opened date** | Optional. |

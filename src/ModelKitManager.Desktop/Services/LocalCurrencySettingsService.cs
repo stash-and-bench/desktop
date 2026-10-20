@@ -18,13 +18,15 @@ public sealed class LocalCurrencySettingsService : ILocalCurrencySettingsService
     ];
 
     private readonly CurrencyOptions _currencyOptions;
+    private readonly string? _settingsPath;
 
-    public LocalCurrencySettingsService(CurrencyOptions currencyOptions)
+    public LocalCurrencySettingsService(CurrencyOptions currencyOptions, string? settingsPath = null)
     {
         _currencyOptions = currencyOptions;
+        _settingsPath = settingsPath;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
 
-        AvailableCurrencies = BuildAvailableCurrencies(_currencyOptions.LocalCurrency);
+        AvailableCurrencies = KnownCurrencies;
     }
 
     public IReadOnlyList<LocalCurrencyOption> AvailableCurrencies { get; }
@@ -50,22 +52,10 @@ public sealed class LocalCurrencySettingsService : ILocalCurrencySettingsService
             return;
         }
 
-        var settings = DesktopSettingsFile.Load();
-        DesktopSettingsFile.Save(settings with { LocalCurrency = _currencyOptions.LocalCurrency });
+        var settings = DesktopSettingsFile.Load(_settingsPath);
+        DesktopSettingsFile.Save(settings with { LocalCurrency = _currencyOptions.LocalCurrency }, _settingsPath);
         LocalCurrencyChanged?.Invoke(
             this,
             new LocalCurrencyChangedEventArgs(previousCurrencyCode, _currencyOptions.LocalCurrency));
-    }
-
-    private static IReadOnlyList<LocalCurrencyOption> BuildAvailableCurrencies(string currentCurrencyCode)
-    {
-        if (KnownCurrencies.Any(currency => string.Equals(currency.Code, currentCurrencyCode, StringComparison.Ordinal)))
-        {
-            return KnownCurrencies;
-        }
-
-        return KnownCurrencies
-            .Append(new LocalCurrencyOption(currentCurrencyCode, "Configured currency"))
-            .ToArray();
     }
 }

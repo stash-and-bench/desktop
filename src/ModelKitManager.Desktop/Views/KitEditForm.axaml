@@ -154,9 +154,10 @@
 
             <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="5">
               <Button
-                  Content="Recalculate currencies"
+                  Content="Recalculate using preferred currency"
                   HorizontalAlignment="Left"
                   Command="{Binding RecalculateCurrenciesCommand}" />
+              <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
               <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
             </StackPanel>
 

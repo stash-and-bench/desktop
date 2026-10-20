@@ -24,10 +24,10 @@ public static class CurrencyOptionsValidator
             errors.Add("Currency:BaseCurrencies must include EUR.");
         }
 
-        var supportedOriginalCurrencies = CreateSupportedCurrencyCodes(options);
+        var supportedOriginalCurrencies = CreateSupportedCurrencyCodes();
         if (!supportedOriginalCurrencies.Contains(options.DefaultOriginalCurrency, StringComparer.Ordinal))
         {
-            errors.Add("Currency:DefaultOriginalCurrency must be USD, EUR, or Currency:LocalCurrency.");
+            errors.Add("Currency:DefaultOriginalCurrency is unsupported by the fixed mock rates.");
         }
 
         if (errors.Count > 0)
@@ -40,14 +40,12 @@ public static class CurrencyOptionsValidator
     {
         ValidateAndNormalize(options);
 
-        return CreateSupportedCurrencyCodes(options);
+        return CreateSupportedCurrencyCodes();
     }
 
-    private static IReadOnlyList<string> CreateSupportedCurrencyCodes(CurrencyOptions options)
+    private static IReadOnlyList<string> CreateSupportedCurrencyCodes()
     {
-        return new[] { "USD", "EUR", options.LocalCurrency }
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
+        return MockExchangeRateProvider.KnownRates.Keys.ToArray();
     }
 
     private static IEnumerable<string> NormalizeCurrencyCodes(

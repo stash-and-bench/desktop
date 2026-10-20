@@ -4,7 +4,9 @@ public sealed class MockExchangeRateProvider(CurrencyOptions options) : IExchang
 {
     private const string BaseCurrencyCode = "USD";
 
-    private static readonly IReadOnlyDictionary<string, decimal> KnownRates = new Dictionary<string, decimal>(StringComparer.Ordinal)
+    public const string Description = "Fixed mock rates (not live): 1 USD = 0.92 EUR = 41 UAH = 3.95 PLN = 6.86 DKK = 0.78 GBP = 1.37 CAD = 157 JPY. Rate timestamp records calculation time.";
+
+    public static IReadOnlyDictionary<string, decimal> KnownRates { get; } = new System.Collections.ObjectModel.ReadOnlyDictionary<string, decimal>(new Dictionary<string, decimal>(StringComparer.Ordinal)
     {
         ["USD"] = 1.00m,
         ["EUR"] = 0.92m,
@@ -14,7 +16,7 @@ public sealed class MockExchangeRateProvider(CurrencyOptions options) : IExchang
         ["GBP"] = 0.78m,
         ["CAD"] = 1.37m,
         ["JPY"] = 157.00m
-    };
+    });
 
     public Task<ExchangeRates> GetCurrentRatesAsync(CancellationToken cancellationToken)
     {
@@ -22,12 +24,6 @@ public sealed class MockExchangeRateProvider(CurrencyOptions options) : IExchang
         CurrencyOptionsValidator.ValidateAndNormalize(options);
 
         var rates = new Dictionary<string, decimal>(KnownRates, StringComparer.Ordinal);
-
-        foreach (var currencyCode in CurrencyOptionsValidator.GetSupportedCurrencyCodes(options))
-        {
-            // TODO: Replace this fallback when a real exchange-rate provider is wired in.
-            rates.TryAdd(currencyCode, 1.00m);
-        }
 
         return Task.FromResult(new ExchangeRates
         {

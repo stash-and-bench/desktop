@@ -36,6 +36,8 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
         CostUsd = FormatAmount(tool.CostUsd);
         CostEur = FormatAmount(tool.CostEur);
         CostLocal = FormatAmount(tool.CostLocal);
+        LocalCurrencyLabel = string.IsNullOrWhiteSpace(tool.LocalCurrencyCode)
+            ? "Currency unspecified" : tool.LocalCurrencyCode;
         ExchangeRateUpdatedAt = tool.ExchangeRateUpdatedAt?.ToString(
             "yyyy-MM-dd",
             CultureInfo.CurrentCulture) ?? EmptyValue;
@@ -89,7 +91,7 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
 
     public string CostLocal { get; }
 
-    public string LocalCurrencyLabel => _currencyOptions.LocalCurrency;
+    public string LocalCurrencyLabel { get; }
 
     public string ExchangeRateUpdatedAt { get; }
 

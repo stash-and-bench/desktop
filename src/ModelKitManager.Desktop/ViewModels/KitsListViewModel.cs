@@ -142,9 +142,9 @@ public sealed partial class KitsListViewModel : PageViewModelBase
 
     public bool HasNoSelectedKitDetails => SelectedKitDetails is null;
 
-    public string LocalCurrencyColumnHeader => _currencyOptions.LocalCurrency;
+    public string LocalCurrencyColumnHeader => "Local cost";
 
-    public string LocalCurrencyDetailsLabel => _currencyOptions.LocalCurrency;
+    public string LocalCurrencyDetailsLabel => "Local cost";
 
     private bool HasActiveFilters =>
         !string.IsNullOrWhiteSpace(SearchText)
@@ -627,6 +627,8 @@ public sealed class KitDetailsSummaryViewModel : ObservableObject
         CostUsd = FormatAmount(kit.CostUsd);
         CostEur = FormatAmount(kit.CostEur);
         CostLocal = FormatAmount(kit.CostLocal);
+        LocalCurrencyLabel = string.IsNullOrWhiteSpace(kit.LocalCurrencyCode)
+            ? "Currency unspecified" : kit.LocalCurrencyCode;
         ExchangeRateUpdatedAt = kit.ExchangeRateUpdatedAt?.ToString("yyyy-MM-dd", CultureInfo.CurrentCulture) ?? EmptyValue;
         ExternalUrl = kit.ExternalUrl;
         HasExternalUrl = !string.IsNullOrWhiteSpace(kit.ExternalUrl);
@@ -660,7 +662,7 @@ public sealed class KitDetailsSummaryViewModel : ObservableObject
 
     public string CostLocal { get; }
 
-    public string LocalCurrencyLabel => _currencyOptions.LocalCurrency;
+    public string LocalCurrencyLabel { get; }
 
     public string ExchangeRateUpdatedAt { get; }
 

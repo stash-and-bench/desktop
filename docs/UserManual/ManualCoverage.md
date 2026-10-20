@@ -55,13 +55,13 @@ The future manual should introduce the shell, local-storage model, and backup re
 | LookupsPage | Lookups | COLLECTION > Lookups | Manage kit manufacturers, scales, sellers, and kit types/kinds | Select lookup type; Show inactive; Refresh; New value; Add/Save; Clear; Deactivate/Reactivate | Confirmed user-facing | Managing kit reference data |
 | ToolsPage | Tools | WORKSHOP > Tools; return from tool/category/maintenance/relationship editors; Summary card | Browse, filter, sort, inspect, edit, and delete tools | Manage categories; Refresh; Add tool; Clear all; View; Edit; Delete; open product URL | Confirmed user-facing | Managing tools |
 | Tool detail pane inside ToolsPage | Selected tool name | Select a tool row; View in compact layout; open a tool from Maintenance Due or a relationship | Show overview, purchase data, notes, linked consumables, maintenance summary, and history | Back; Add relationship; edit/remove/open relationship; Add/edit/delete maintenance; open product URL; tool editing remains a row action | Conditionally user-facing | Viewing tool details |
-| ToolEditPage | Add Tool / Edit Tool | Tools > Add tool; double-tap or Edit on a tool | Create or update a tool | Recalculate converted costs; Reset; Cancel; Add tool/Save changes | Confirmed user-facing | Adding and editing tools |
+| ToolEditPage | Add Tool / Edit Tool | Tools > Add tool; double-tap or Edit on a tool | Create or update a tool | Recalculate using preferred currency; Reset; Cancel; Add tool/Save changes | Confirmed user-facing | Adding and editing tools |
 | ToolCategoriesPage | Tool Categories | Tools > Manage categories | Manage tool category names, descriptions, order, and active state | Back to tools; Refresh; New; Add/Save; Delete | Confirmed user-facing | Managing workshop categories |
 | MaintenanceDuePage | Maintenance Due | WORKSHOP > Maintenance Due; Summary > Maintenance due; maintenance editor return | Find tracked tools that are overdue, due today, or due within 30 days | Refresh; filter; Clear all; Open tool | Confirmed user-facing | Managing maintenance |
-| MaintenanceEditPage | Add Maintenance / Edit Maintenance | Selected tool details > Add maintenance or Edit history row | Add or change one maintenance record | Recalculate converted costs; Reset; Cancel; Add record/Save changes | Conditionally user-facing | Recording maintenance |
+| MaintenanceEditPage | Add Maintenance / Edit Maintenance | Selected tool details > Add maintenance or Edit history row | Add or change one maintenance record | Recalculate using preferred currency; Reset; Cancel; Add record/Save changes | Conditionally user-facing | Recording maintenance |
 | ConsumablesPage | Consumables / Low Stock | WORKSHOP > Consumables; WORKSHOP > Low Stock; Summary stock/expiration cards; relationship navigation | Browse, filter, sort, inspect, edit, and delete consumables | Low stock; Categories; Refresh; Add consumable; Clear all; View; Edit; Delete; stock quick actions; open URL | Confirmed user-facing | Managing consumables |
 | Consumable detail pane inside ConsumablesPage | Selected consumable name | Select a row; View in compact layout; open a consumable from a tool relationship | Show photo, overview, stock, purchase/lifecycle data, notes, and related tools | Back; preview photo; quick stock changes; Add/edit/remove/open relationship; open URL; consumable editing remains a row action | Conditionally user-facing | Viewing consumable details |
-| ConsumableEditPage | Add Consumable / Edit Consumable | Consumables > Add consumable; double-tap or Edit on a consumable | Create or update a consumable and its optional primary photo | Change tracking mode; Recalculate converted costs; Select/Replace/Remove/Open photo; Reset; Cancel; Add consumable/Save changes | Confirmed user-facing | Adding and editing consumables |
+| ConsumableEditPage | Add Consumable / Edit Consumable | Consumables > Add consumable; double-tap or Edit on a consumable | Create or update a consumable and its optional primary photo | Change tracking mode; Recalculate using preferred currency; Select/Replace/Remove/Open photo; Reset; Cancel; Add consumable/Save changes | Confirmed user-facing | Adding and editing consumables |
 | ConsumablePhotoPreviewWindow | [Consumable name] photo | Consumable editor or details > Open preview/Open larger preview | Display the processed primary image at a larger size | Close; Enter/Escape | Conditionally user-facing | Managing consumable photos |
 | ConsumableCategoriesPage | Consumable Categories | Consumables > Categories | Manage consumable category names, descriptions, order, and active state | Back to consumables; Refresh; New; Add/Save; Delete | Confirmed user-facing | Managing workshop categories |
 | ToolConsumableRelationshipEditPage | Add Relationship / Edit Relationship | Tool or consumable details > Add relationship or Edit relationship | Create or edit an informational link between one tool and one consumable | Search/select candidate; Refresh; choose type; enter notes; Cancel; Add relationship/Save relationship | Conditionally user-facing | Relating tools and consumables |
@@ -98,7 +98,7 @@ The future manual should introduce the shell, local-storage model, and backup re
 - **Sections and fields:** Basic information (Name, Status, Manufacturer, Manufacturer Code, Scale, Kit type/kind, External link); Purchase (Bought date, Seller, original and converted costs, rate timestamp); Memo.
 - **Capabilities:** reload lookup lists; calculate USD, EUR, and local-currency values; reset; save; preview formatted memo.
 - **Important constraints:** Name, Manufacturer, Scale, Kit type, Status, original cost amount, and original currency are required in the desktop editor. The original cost label is not currently marked with an asterisk even though validation requires it. Converted cost fields are saved values rather than continuously recalculated values.
-- **Rate behavior:** the current provider uses fixed rates, not live network rates. Changing Settings > Local currency updates labels and future calculations but does not rewrite existing saved values. The user must use **Recalculate currencies** when a new saved conversion is wanted.
+- **Rate behavior:** the current provider uses fixed rates, not live network rates. Changing Settings > Local currency affects new empty local amounts and explicit future calculations. Existing amounts retain their saved currency labels. The user must use **Recalculate using preferred currency** when a new saved conversion is wanted.
 - **Reset behavior:** editing reset reloads the stored kit. Adding reset clears the form, while the next new entry may remember the last successfully used manufacturer, scale, and seller. New status defaults to **Stash**.
 
 ### 3.4 Markdown memo and notes editor
@@ -229,9 +229,9 @@ The future manual should introduce the shell, local-storage model, and backup re
 
 - **Location:** Settings.
 - **Themes:** Light, Dark, Standard Windows colors, Bootstrap-like colors, Bootstrap Dark.
-- **Local currencies:** UAH Ukrainian hryvnia, PLN Polish zloty, DKK Danish krone, GBP British pound, CAD Canadian dollar, JPY Japanese yen, USD US dollar, EUR Euro. A configured value outside this built-in list may appear as **Configured currency**.
+- **Local currencies:** UAH Ukrainian hryvnia, PLN Polish zloty, DKK Danish krone, GBP British pound, CAD Canadian dollar, JPY Japanese yen, USD US dollar, EUR Euro. Currencies outside this fixed-rate list are unsupported for conversion or preferences.
 - **Behavior:** selection is applied and persisted immediately; there is no Save or Apply button.
-- **Constraints:** local currency changes labels and the target of future recalculations. It does not convert historical saved values. Read/write failures for the settings file are not surfaced by a dedicated user dialog.
+- **Constraints:** local currency sets the target of future explicit recalculations. Historical amounts retain their saved codes; Summary groups local totals by code. Read/write failures for the settings file are not surfaced by a dedicated user dialog.
 - **Related features:** every editor with cost fields, list/detail local-cost columns, Summary, and theme-aware Markdown rendering.
 
 ## 4. Workflow inventory
@@ -255,7 +255,7 @@ The future manual should introduce the shell, local-storage model, and backup re
 ### 4.3 Add a kit
 
 - **Entry point:** COLLECTION > Add Kit or Kits > Add kit.
-- **Steps:** complete Name, Status, Manufacturer, Scale, Kit type/kind, original amount/currency, and any optional fields; select Seller if applicable; use **Recalculate currencies** if converted values are wanted; write/preview Memo; choose **Create Kit**.
+- **Steps:** complete Name, Status, Manufacturer, Scale, Kit type/kind, original amount/currency, and any optional fields; select Seller if applicable; use **Recalculate using preferred currency** if converted values are wanted; write/preview Memo; choose **Create Kit**.
 - **Result:** the kit is saved and the application returns to/reloads Kits.
 - **Validation:** see Sections 6.2 and 6.3. Save failure remains in the editor and displays validation or an error dialog.
 - **Special conditions:** New status defaults to Stash. Last-used manufacturer, scale, and seller may be remembered after a successful prior creation.
@@ -503,7 +503,7 @@ The application service allows certain lookup/cost fields to be omitted for non-
 
 - A currency is required when an original amount is present.
 - Every entered original or converted amount must parse as a nonnegative number.
-- **Recalculate currencies** needs an original amount and currency and then stores USD, EUR, current-local values plus an update timestamp.
+- **Recalculate using preferred currency** needs an original amount and currency and then stores USD, EUR, current-local values plus an update timestamp.
 - The current fixed rates relative to USD are: USD 1; EUR 0.92; UAH 41; PLN 3.95; DKK 6.86; GBP 0.78; CAD 1.37; JPY 157.
 - These are implementation defaults, not live or guaranteed market rates. The future manual should say **fixed application rates** and show the timestamp rather than represent them as financial quotes.
 
@@ -749,7 +749,7 @@ Import is not a full synchronization or merge engine. Existing-link accounting m
 
 CSV and the **Model Kits** Excel sheet share:
 
-Name; Manufacturer; Manufacturer Code; Scale; Kit Type / Kind; Status; Bought Date; Seller; Original Cost Amount; Original Cost Currency; Cost USD; Cost EUR; Cost [local currency]; Exchange Rate Updated At; External Link; Notes.
+Name; Manufacturer; Manufacturer Code; Scale; Kit Type / Kind; Status; Bought Date; Seller; Original Cost Amount; Original Cost Currency; Cost USD; Cost EUR; Cost Local; Local Currency Code; Exchange Rate Updated At; External Link; Notes.
 
 Workshop Excel sheets provide:
 
@@ -807,7 +807,7 @@ General capture rules:
 | SS-002 | 02-compact-navigation.png | Main window below 980 px | Full | Navigation overlay, toggle button, content behind it | Getting oriented on a smaller window | Explains the only materially different shell layout |
 | SS-003 | 03-kits-filters-and-grid.png | Kits | Full | Command bar, all filters, Trashed option, sort controls, representative grid, row actions | Finding kits | Shows the primary collection workspace and filter scope |
 | SS-004 | 04-kit-details.png | Kits selected details | Cropped | Details metadata, cost/rate timestamp, External Link, rendered Memo | Viewing a kit | Shows information not present in the grid |
-| SS-005 | 05-add-kit-basic-purchase.png | Add Kit | Cropped | Basic information and Purchase sections, required labels, Recalculate currencies | Adding a kit | Makes required data and saved conversion workflow concrete |
+| SS-005 | 05-add-kit-basic-purchase.png | Add Kit | Cropped | Basic information and Purchase sections, required labels, Recalculate using preferred currency | Adding a kit | Makes required data and saved conversion workflow concrete |
 | SS-006 | 06-markdown-editor.png | Kit Memo editor | Cropped | Write/Preview columns, all toolbar actions, source and visibly formatted preview | Writing memos and notes | Explains a nonstandard editor more clearly than prose |
 | SS-007 | 07-summary.png | Summary | Full | Collection totals, cost summary, breakdowns, all actionable Workshop cards | Reviewing the collection | Connects summary information to filtered actions |
 | SS-008 | 08-lookups.png | Lookups | Full | Type selector, Show inactive, active/inactive counts, grid, New/Selected value editor | Managing kit reference data | Shows the shared management pattern and inactive state |
@@ -994,7 +994,7 @@ The source audit establishes reachability and command behavior, but the followin
 | Focus, wheel, and type-search behavior | WheelComboBox; LookupTypeSearchComboBox; MarkdownMemoEditor code-behind | Test keyboard-only traversal, dropdown wheel scrolling, closed-combo selection, prefix cycling/timing, and memo selection retention |
 | Search and filtered-count timing | KitsListViewModel, ToolsListViewModel, ConsumablesListViewModel use debounce/cancellation | Type rapidly and clear/change filters; confirm visible delay, count text, retained selection, and no stale result flashes |
 | External URL launch and failure presentation | ExternalLinkService plus list/detail commands validate HTTP/HTTPS | Open a harmless test URL and an invalid/unavailable one; confirm browser handoff and user-visible failure wording |
-| Local-currency change propagation | LocalCurrencySettingsService and subscribing list/editor/summary view models | Change currency with editors/lists open; confirm every label/value refreshes and existing saved conversion amounts are not silently altered |
+| Local-currency change propagation | LocalCurrencySettingsService, record labels, editors, and grouped Summary totals | Change currency with editors/lists open; confirm historical amounts keep their saved code, empty drafts use the preference, and explicit recalculation replaces amount/code together |
 
 ### 12.1 Independent second-pass audit completed
 
@@ -1006,7 +1006,7 @@ A second enumeration was completed after the first full draft, independently of 
 4. AXAML and code-behind were searched again for menus, context menus, hotkeys, key handlers, double taps, pointer/wheel behavior, file pickers, and responsive thresholds. No omitted menu/context-menu/global-shortcut workflow was found.
 5. Application services and EF stores were rechecked for soft versus hard deletion, cascades, time-based calculations, projected list/reporting behavior, import duplicate accounting, export coverage, atomic photo persistence, and backup/restore safety.
 
-This pass clarified that the kit editor uses **Recalculate currencies**, while tool, maintenance, and consumable editors use **Recalculate converted costs**. It also corrected terminology for maintenance **Add record**, relationship **Save relationship**, and the exact-stock **Set quantity** field plus **Set** button. Phase 2 then corrected the detail-pane inventory: kit link opening and item editing/deletion are row actions rather than detail-pane buttons, and Scalemates import initially selects **Backlog**. It found no additional reachable screen requiring a new workflow. Remaining issues in the table above are genuinely runtime- or environment-dependent rather than uninspected source areas.
+Kit, tool, maintenance, and consumable editors use **Recalculate using preferred currency** and identify the fixed mock rates. Maintenance uses **Add record**, relationships use **Save relationship**, and exact stock uses the **Set quantity** field plus **Set** button. Kit link opening and item editing/deletion are row actions rather than detail-pane buttons, and Scalemates import initially selects **Backlog**. Remaining UI verification items in the table above require an interactive application session.
 
 ### 12.2 Phase 2 manual coverage audit completed
 

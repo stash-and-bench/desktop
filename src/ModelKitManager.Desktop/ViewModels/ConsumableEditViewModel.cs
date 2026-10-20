@@ -272,7 +272,9 @@ public sealed partial class ConsumableEditViewModel
     public string SaveButtonText =>
         IsEditMode ? "Save changes" : "Add consumable";
 
-    public string LocalCurrencyCostLabel => $"Cost {_currentLocalCurrencyCode}";
+    public string ConversionRateDescription => MockExchangeRateProvider.Description;
+
+    public string LocalCurrencyCostLabel => $"Cost {(_currentLocalCurrencyCode.Length > 0 ? _currentLocalCurrencyCode : "(currency unspecified)")}";
 
     public bool IsExactQuantity =>
         SelectedTrackingMode?.TrackingMode
@@ -798,6 +800,11 @@ public sealed partial class ConsumableEditViewModel
                 usdMessage ?? eurMessage ?? localMessage;
             isValid = false;
         }
+        else if (costLocal.HasValue && !CurrencyCode.TryCreate(_currentLocalCurrencyCode, out _))
+        {
+            ConvertedCostValidationMessage = "Local currency code is required when local cost is entered. Recalculate to assign the preferred currency.";
+            isValid = false;
+        }
 
         var trimmedUrl = ToNullIfWhiteSpace(ProductUrl);
         if (trimmedUrl?.Length > MaxUrlLength
@@ -1174,7 +1181,10 @@ public sealed partial class ConsumableEditViewModel
         object? sender,
         LocalCurrencyChangedEventArgs e)
     {
-        _currentLocalCurrencyCode = e.CurrentCurrencyCode;
+        if (!IsEditMode && string.IsNullOrWhiteSpace(CostLocalText))
+        {
+            _currentLocalCurrencyCode = e.CurrentCurrencyCode;
+        }
         RefreshCurrencyOptions();
         OnPropertyChanged(nameof(LocalCurrencyCostLabel));
     }
@@ -1219,7 +1229,7 @@ public sealed partial class ConsumableEditViewModel
     private string GetValidLocalCurrencyCode(string? code) =>
         CurrencyCode.TryCreate(code, out var currency)
             ? currency.Value
-            : _currencyOptions.LocalCurrency;
+            : string.Empty;
 
     private static bool TryReadAmount(string? text, out decimal? amount)
     {
@@ -1361,7 +1371,7 @@ public sealed partial class ConsumableEditViewModel
         quantity?.ToString("0.##", CultureInfo.CurrentCulture);
 
     private static string? FormatAmount(decimal? amount) =>
-        amount?.ToString("0.00", CultureInfo.CurrentCulture);
+        amount?.ToString("0.00##########################", CultureInfo.CurrentCulture);
 
     private void FormatAmountText(string? text, Action<string?> update)
     {
