@@ -269,6 +269,29 @@ when changing relationships. Workshop timestamps, including photo timestamps,
 are assigned through the injected `TimeProvider`; do not introduce direct
 system-clock calls in this module.
 
+## Lookup management and refresh
+
+`LookupsViewModel` owns the four shared kit lookup types. Capture the type,
+row ID, and request version before asynchronous work; rows also carry their
+own type. Type changes clear the old rows immediately. Reject obsolete loads,
+errors, and confirmations, including when different types have the same ID.
+Mutations are exclusive and recheck their captured selection after confirmation.
+Loads requested during a mutation wait for it to finish before reading values.
+Successful mutations await `LookupChanged` consumers even after a type switch.
+`NavigationViewModel` refreshes kit filters, Summary, and the kit editor, plus
+Workshop lists and editors for shared manufacturers and sellers.
+
+Filters include inactive shared values so historical records remain filterable.
+Editors offer active values plus their current assignments, retaining inactive
+assignments by ID and showing their current names/state. `LookupChoices` reuses
+unchanged DTO references and replaces renamed or reactivated DTOs. Editor lookup
+refreshes wait for exclusive work and remain scoped to the current session;
+they must not reset draft fields or accept a new baseline. Inventory lookup
+loads publish complete current responses, preserving the selection at publish
+time. Lookup search and inactive visibility filter the current ordered snapshot.
+Regression coverage lives in `LookupsViewModelTests`, `EditorLifecycleTests`,
+and the scale-ordering tests, using delayed services and isolated databases.
+
 ## Model scale ordering
 
 Scale lookup values are stored and displayed through `Scale.Name`; sorting must

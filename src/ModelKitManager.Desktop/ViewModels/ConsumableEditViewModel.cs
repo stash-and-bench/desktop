@@ -916,10 +916,11 @@ public sealed partial class ConsumableEditViewModel
             return;
         }
 
-        await ReplaceAsync(
-            Manufacturers,
-            _kitLookups.ListManufacturersAsync(
-                cancellationToken: cancellationToken), cancellationToken);
+        var manufacturers = await _kitLookups.ListManufacturersAsync(false, cancellationToken);
+        var sellers = await _kitLookups.ListSellersAsync(false, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        SelectedManufacturer = LookupChoices.Replace(Manufacturers, manufacturers, IsSessionReady ? SelectedManufacturer : null, true);
+        SelectedSeller = LookupChoices.Replace(Sellers, sellers, IsSessionReady ? SelectedSeller : null, true);
         await ReplaceAsync(
             Categories,
             _workshopLookups.ListAsync(
@@ -932,11 +933,18 @@ public sealed partial class ConsumableEditViewModel
                 WorkshopLookupType.StorageLocation,
                 activeOnly: true,
                 cancellationToken), cancellationToken);
-        await ReplaceAsync(
-            Sellers,
-            _kitLookups.ListSellersAsync(cancellationToken: cancellationToken), cancellationToken);
         _lookupsLoaded = true;
     }
+
+    public Task RefreshLookupsAsync(CancellationToken cancellationToken = default) =>
+        RefreshSessionLookupsAsync(async token =>
+        {
+            var manufacturers = await _kitLookups.ListManufacturersAsync(false, token);
+            var sellers = await _kitLookups.ListSellersAsync(false, token);
+            token.ThrowIfCancellationRequested();
+            SelectedManufacturer = LookupChoices.Replace(Manufacturers, manufacturers, SelectedManufacturer, true);
+            SelectedSeller = LookupChoices.Replace(Sellers, sellers, SelectedSeller, true);
+        }, cancellationToken);
 
     private void ApplyConsumable(Consumable consumable)
     {

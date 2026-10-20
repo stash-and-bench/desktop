@@ -465,25 +465,24 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
 
         StatusText = "Loading lookups";
 
-        var selectedManufacturerId = SelectedManufacturer?.Id;
-        var selectedScale = SelectedScale;
-        var selectedSellerId = SelectedSeller?.Id;
-        var selectedKitKindId = SelectedKitKind?.Id;
+        var manufacturers = await _lookups.ListManufacturersAsync(false, cancellationToken);
+        var scales = await _lookups.ListScalesAsync(false, cancellationToken);
+        var sellers = await _lookups.ListSellersAsync(false, cancellationToken);
+        var kinds = await _lookups.ListKitKindsAsync(false, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await ReplaceAsync(Manufacturers, _lookups.ListManufacturersAsync(cancellationToken: cancellationToken), cancellationToken);
-        await ReplaceAsync(Scales, _lookups.ListScalesAsync(cancellationToken: cancellationToken), cancellationToken);
-        await ReplaceAsync(Sellers, _lookups.ListSellersAsync(cancellationToken: cancellationToken), cancellationToken);
-        await ReplaceAsync(KitKinds, _lookups.ListKitKindsAsync(cancellationToken: cancellationToken), cancellationToken);
-
-        SelectedManufacturer = FindById(Manufacturers, selectedManufacturerId);
-        SelectedScale = RestoreSelectedScale(Scales, selectedScale);
-        SelectedSeller = FindById(Sellers, selectedSellerId);
-        SelectedKitKind = FindById(KitKinds, selectedKitKindId);
+        SelectedManufacturer = LookupChoices.Replace(Manufacturers, manufacturers, IsSessionReady ? SelectedManufacturer : null, true);
+        SelectedScale = LookupChoices.Replace(Scales, scales, IsSessionReady ? SelectedScale : null, true, scales: true);
+        SelectedSeller = LookupChoices.Replace(Sellers, sellers, IsSessionReady ? SelectedSeller : null, true);
+        SelectedKitKind = LookupChoices.Replace(KitKinds, kinds, IsSessionReady ? SelectedKitKind : null, true);
 
         _lookupsLoaded = true;
         StatusText = "Ready";
         OnPropertyChanged(nameof(LookupSummary));
     }
+
+    public Task RefreshLookupsAsync(CancellationToken cancellationToken = default) =>
+        RefreshSessionLookupsAsync(token => EnsureLookupsLoadedAsync(token, forceReload: true), cancellationToken);
 
     private void ApplyDetails(ModelKitDetailsDto details)
     {
@@ -853,19 +852,6 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
         return InsertScaleInOrder(lookups, new LookupItemDto(id.Value, name, false));
     }
 
-    private static LookupItemDto? RestoreSelectedScale(
-        ObservableCollection<LookupItemDto> lookups,
-        LookupItemDto? selectedScale)
-    {
-        if (selectedScale is null)
-        {
-            return null;
-        }
-
-        return FindById(lookups, selectedScale.Id)
-            ?? InsertScaleInOrder(lookups, selectedScale);
-    }
-
     private static LookupItemDto InsertScaleInOrder(
         ObservableCollection<LookupItemDto> lookups,
         LookupItemDto scale)
@@ -936,21 +922,6 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
         return CurrencyCode.TryCreate(localCurrencyCode, out var parsedLocalCurrencyCode)
             ? parsedLocalCurrencyCode.Value
             : string.Empty;
-    }
-
-    private static async Task ReplaceAsync<T>(
-        ObservableCollection<T> target,
-        Task<IReadOnlyList<T>> sourceTask, CancellationToken cancellationToken)
-    {
-        var source = await sourceTask;
-        cancellationToken.ThrowIfCancellationRequested();
-
-        target.Clear();
-
-        foreach (var item in source)
-        {
-            target.Add(item);
-        }
     }
 
     private static bool TryReadAmount(

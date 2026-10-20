@@ -514,14 +514,14 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
             return;
         }
 
-        var manufacturerId = SelectedManufacturer?.Id;
         var categoryId = SelectedCategory?.Id;
         var storageLocationId = SelectedStorageLocation?.Id;
-        var sellerId = SelectedSeller?.Id;
+        var manufacturers = await _kitLookups.ListManufacturersAsync(false, cancellationToken);
+        var sellers = await _kitLookups.ListSellersAsync(false, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        await ReplaceAsync(
-            Manufacturers,
-            _kitLookups.ListManufacturersAsync(cancellationToken: cancellationToken), cancellationToken);
+        SelectedManufacturer = LookupChoices.Replace(Manufacturers, manufacturers, IsSessionReady ? SelectedManufacturer : null, true);
+        SelectedSeller = LookupChoices.Replace(Sellers, sellers, IsSessionReady ? SelectedSeller : null, true);
         await ReplaceAsync(
             Categories,
             _workshopLookups.ListAsync(
@@ -534,16 +534,20 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
                 WorkshopLookupType.StorageLocation,
                 activeOnly: true,
                 cancellationToken), cancellationToken);
-        await ReplaceAsync(
-            Sellers,
-            _kitLookups.ListSellersAsync(cancellationToken: cancellationToken), cancellationToken);
-
-        SelectedManufacturer = FindById(Manufacturers, manufacturerId);
         SelectedCategory = FindById(Categories, categoryId);
         SelectedStorageLocation = FindById(StorageLocations, storageLocationId);
-        SelectedSeller = FindById(Sellers, sellerId);
         _lookupsLoaded = true;
     }
+
+    public Task RefreshLookupsAsync(CancellationToken cancellationToken = default) =>
+        RefreshSessionLookupsAsync(async token =>
+        {
+            var manufacturers = await _kitLookups.ListManufacturersAsync(false, token);
+            var sellers = await _kitLookups.ListSellersAsync(false, token);
+            token.ThrowIfCancellationRequested();
+            SelectedManufacturer = LookupChoices.Replace(Manufacturers, manufacturers, SelectedManufacturer, true);
+            SelectedSeller = LookupChoices.Replace(Sellers, sellers, SelectedSeller, true);
+        }, cancellationToken);
 
     private void ApplyDetails(ToolDetailsDto details)
     {

@@ -60,6 +60,10 @@ These cards are shortcuts into existing lists. They do not change inventory reco
 
 Lookup values can be added, renamed, deactivated, and reactivated. They cannot be permanently deleted from this page.
 
+Manufacturers and sellers are also shared with tools and consumables. Changes refresh the affected inventory filters and editor choices, including pages you have already opened. Current filter and editor selections stay assigned to the same values when names or active states change.
+
+Use **Search lookup values** to filter the selected type by name. Search ignores letter case and works together with **Show inactive**. The shown/total count describes the current results; the type list keeps separate active/inactive totals. Search preserves the normal scale ordering.
+
 <!-- SCREENSHOT: SS-008 | Lookups showing the type list, Show inactive, active/inactive counts, values grid, New value field, and Selected value editor -->
 
 ## Add a lookup value
@@ -94,7 +98,7 @@ To restore it:
 2. Select the inactive value.
 3. Select **Reactivate** and confirm.
 
-The page normally includes inactive values and labels each row **Active** or **Inactive**. Assigned inactive values remain visible on existing kits and can remain selected while editing them.
+The page normally includes inactive values and labels each row **Active** or **Inactive**. The selected-value editor explains whether a value is available for new selections. Assigned inactive values remain visible on existing kits, tools, and consumables and can remain selected while editing them. Inventory filters include inactive values and mark them **(inactive)** so older records remain easy to find. New drafts offer active values.
 
 ## Clear the selected editor
 

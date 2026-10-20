@@ -10,6 +10,7 @@ using ModelKitManager.Application;
 using ModelKitManager.Application.Backup;
 using ModelKitManager.Application.ConsumablePhotos;
 using ModelKitManager.Application.Currencies;
+using ModelKitManager.Application.Lookups;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Application.Workshop;
 using ModelKitManager.Desktop.Services;
@@ -24,6 +25,174 @@ namespace ModelKitManager.Tests;
 
 public sealed class EditorLifecycleTests
 {
+    [Theory]
+    [InlineData(LookupType.Manufacturer)]
+    [InlineData(LookupType.Seller)]
+    [InlineData(LookupType.Scale)]
+    [InlineData(LookupType.KitKind)]
+    public async Task LookupMutations_RefreshInitializedConsumers_AndPreserveAssignedInactiveValues(LookupType type)
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        int assignedId;
+        using (var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext())
+        {
+            var manufacturer = db.Manufacturers.First();
+            var seller = new Seller { Name = "Assigned seller" };
+            db.Sellers.Add(seller);
+            db.SaveChanges();
+            db.ModelKits.Single().SellerId = seller.Id;
+            db.Tools.Single().ManufacturerId = manufacturer.Id;
+            db.Tools.Single().SellerId = seller.Id;
+            db.Consumables.Single().ManufacturerId = manufacturer.Id;
+            db.Consumables.Single().SellerId = seller.Id;
+            db.SaveChanges();
+            assignedId = type switch
+            {
+                LookupType.Manufacturer => manufacturer.Id,
+                LookupType.Seller => seller.Id,
+                LookupType.Scale => db.ModelKits.Single().ScaleId!.Value,
+                _ => db.ModelKits.Single().KitKindId!.Value
+            };
+        }
+        _ = services.GetRequiredService<NavigationViewModel>();
+        var kits = services.GetRequiredService<KitsListViewModel>();
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        var consumables = services.GetRequiredService<ConsumablesListViewModel>();
+        await Task.WhenAll(kits.InitializeAsync(), tools.InitializeAsync(), consumables.InitializeAsync());
+        var kitEditor = (KitEditViewModel)await fixture.LoadAsync("Kit");
+        var toolEditor = (ToolEditViewModel)await fixture.LoadAsync("Tool");
+        var consumableEditor = (ConsumableEditViewModel)await fixture.LoadAsync("Consumable");
+        kitEditor.Notes = "Unsaved kit draft";
+        toolEditor.Notes = "Unsaved tool draft";
+        consumableEditor.Notes = "Unsaved consumable draft";
+        switch (type)
+        {
+            case LookupType.Manufacturer:
+                kits.SelectedManufacturerFilter = kits.Manufacturers.Single(value => value.Id == assignedId);
+                tools.SelectedManufacturerFilter = tools.Manufacturers.Single(value => value.Id == assignedId);
+                consumables.SelectedManufacturerFilter = consumables.Manufacturers.Single(value => value.Id == assignedId);
+                break;
+            case LookupType.Seller: kits.SelectedSellerFilter = kits.Sellers.Single(value => value.Id == assignedId); break;
+            case LookupType.Scale: kits.SelectedScaleFilter = kits.Scales.Single(value => value.Id == assignedId); break;
+            case LookupType.KitKind: kits.SelectedKitKindFilter = kits.KitKinds.Single(value => value.Id == assignedId); break;
+        }
+
+        var lookups = services.GetRequiredService<LookupsViewModel>();
+        lookups.SelectedLookupType = lookups.LookupTypes.Single(option => option.LookupType == type);
+        await lookups.InitializeAsync();
+        lookups.SelectedLookupValue = lookups.LookupValues.Single(value => value.Id == assignedId);
+        lookups.EditName = "Renamed reference";
+        await lookups.SaveSelectedCommand.ExecuteAsync(null);
+        AssertConsumers("Renamed reference", true);
+        fixture.Dialogs.Confirm = true;
+        await lookups.DeactivateSelectedCommand.ExecuteAsync(null);
+        AssertConsumers("Renamed reference", false);
+        Assert.Contains("Inactive", lookups.SelectionStatusText);
+        await lookups.ReactivateSelectedCommand.ExecuteAsync(null);
+        AssertConsumers("Renamed reference", true);
+        lookups.NewName = "Created reference";
+        await lookups.AddCommand.ExecuteAsync(null);
+        Assert.All(FilterCollections(), values => Assert.Contains(values, value => value.Name == "Created reference"));
+        Assert.All(EditorCollections(), values => Assert.Contains(values, value => value.Name == "Created reference"));
+        Assert.Equal("Unsaved kit draft", kitEditor.Notes);
+        Assert.Equal("Unsaved tool draft", toolEditor.Notes);
+        Assert.Equal("Unsaved consumable draft", consumableEditor.Notes);
+        Assert.True(kitEditor.IsDirty);
+        Assert.Empty(fixture.Dialogs.Errors);
+
+        // Inactive values survive only as assignments, never as new-draft defaults.
+        lookups.SelectedLookupValue = lookups.LookupValues.Single(value => value.Id == assignedId);
+        await lookups.DeactivateSelectedCommand.ExecuteAsync(null);
+        await kitEditor.StartNewAsync();
+        await toolEditor.StartNewAsync();
+        await consumableEditor.StartNewAsync();
+        Assert.All(EditorCollections(), values => Assert.DoesNotContain(values, value => value.Id == assignedId));
+
+        IEnumerable<IEnumerable<LookupItemDto>> FilterCollections() => type switch
+        {
+            LookupType.Manufacturer => [kits.Manufacturers, tools.Manufacturers, consumables.Manufacturers],
+            LookupType.Seller => [kits.Sellers],
+            LookupType.Scale => [kits.Scales],
+            _ => [kits.KitKinds]
+        };
+        IEnumerable<IEnumerable<LookupItemDto>> EditorCollections() => type switch
+        {
+            LookupType.Manufacturer => [kitEditor.Manufacturers, toolEditor.Manufacturers, consumableEditor.Manufacturers],
+            LookupType.Seller => [kitEditor.Sellers, toolEditor.Sellers, consumableEditor.Sellers],
+            LookupType.Scale => [kitEditor.Scales],
+            _ => [kitEditor.KitKinds]
+        };
+        void AssertConsumers(string name, bool active)
+        {
+            var selected = type switch
+            {
+                LookupType.Manufacturer => new[] { kits.SelectedManufacturerFilter, tools.SelectedManufacturerFilter,
+                    consumables.SelectedManufacturerFilter, kitEditor.SelectedManufacturer, toolEditor.SelectedManufacturer,
+                    consumableEditor.SelectedManufacturer },
+                LookupType.Seller => [kits.SelectedSellerFilter, kitEditor.SelectedSeller, toolEditor.SelectedSeller, consumableEditor.SelectedSeller],
+                LookupType.Scale => [kits.SelectedScaleFilter, kitEditor.SelectedScale],
+                _ => [kits.SelectedKitKindFilter, kitEditor.SelectedKitKind]
+            };
+            Assert.All(selected, value =>
+            {
+                Assert.NotNull(value);
+                Assert.Equal(assignedId, value.Id);
+                Assert.Equal(name, value.Name);
+                Assert.Equal(active, value.IsActive);
+            });
+            Assert.All(FilterCollections().Concat(EditorCollections()), values =>
+                Assert.Contains(values, value => selected.Any(selection => ReferenceEquals(selection, value))));
+        }
+    }
+
+    [Fact]
+    public async Task PartialImport_RefreshesKitsSummaryLookupsAndSharedWorkshopFilters()
+    {
+        using var fixture = new Fixture(new ScalematesPicker());
+        var services = fixture.Services;
+        _ = services.GetRequiredService<NavigationViewModel>();
+        var kits = services.GetRequiredService<KitsListViewModel>();
+        var summary = services.GetRequiredService<SummaryViewModel>();
+        var lookups = services.GetRequiredService<LookupsViewModel>();
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        var consumables = services.GetRequiredService<ConsumablesListViewModel>();
+        await Task.WhenAll(kits.InitializeAsync(), summary.InitializeAsync(), lookups.InitializeAsync(),
+            tools.InitializeAsync(), consumables.InitializeAsync());
+        Assert.Equal(1, summary.TotalKits);
+
+        var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        PageViewModelBase[] screens = [kits, summary, lookups, tools, consumables];
+        foreach (var screen in screens) screen.PropertyChanged += CheckRefresh;
+        try
+        {
+            var writes = 0;
+            fixture.Kits.Overrides["CreateAsync"] = (method, args) => ++writes == 2
+                ? throw new IOException("Simulated second-row storage failure")
+                : method.Invoke(fixture.Kits.Target, args)!;
+            var import = services.GetRequiredService<ImportViewModel>();
+            await import.SelectFileCommand.ExecuteAsync(null);
+            await import.ImportCommand.ExecuteAsync(null);
+            await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(1, import.ImportedRows);
+            Assert.Contains("stopped", import.StatusText);
+        }
+        finally
+        {
+            foreach (var screen in screens) screen.PropertyChanged -= CheckRefresh;
+        }
+
+        void CheckRefresh(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (summary.TotalKits == 2 && kits.Kits.Any(kit => kit.Name == "Imported kit")
+                && lookups.LookupValues.Any(value => value.Name == "Imported maker")
+                && tools.Manufacturers.Any(value => value.Name == "Imported maker")
+                && consumables.Manufacturers.Any(value => value.Name == "Imported maker")
+                && !kits.IsBusy && !summary.IsBusy && !lookups.IsBusy && !tools.IsBusy && !consumables.IsBusy)
+                refreshed.TrySetResult();
+        }
+    }
+
     [Theory]
     [InlineData("Kit")]
     [InlineData("Tool")]

@@ -37,6 +37,8 @@ public sealed partial class ConsumablesListViewModel
     private bool _suppressRefresh;
     private bool _suppressSelectedDetailsLoad;
     private int _detailsLoadVersion;
+    private long _lookupLoadVersion;
+    private long _refreshVersion;
     private byte[]? _selectedPhotoContent;
 
     [ObservableProperty]
@@ -258,7 +260,7 @@ public sealed partial class ConsumablesListViewModel
         StatusText = "Loading consumables";
         try
         {
-            await LoadLookupsAsync(cancellationToken);
+            if (!await LoadLookupsAsync(cancellationToken)) return;
             _isInitialized = true;
             await RefreshCoreAsync(cancellationToken);
         }
@@ -271,13 +273,15 @@ public sealed partial class ConsumablesListViewModel
 
     public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
+        ++_refreshVersion;
+        _refreshDebounce?.Cancel();
         if (!_isInitialized)
         {
             await InitializeAsync(cancellationToken);
             return;
         }
 
-        await LoadLookupsAsync(cancellationToken);
+        if (!await LoadLookupsAsync(cancellationToken)) return;
         await RefreshCoreAsync(cancellationToken);
     }
 
@@ -929,33 +933,26 @@ public sealed partial class ConsumablesListViewModel
         OnPropertyChanged(nameof(HasNoRelatedTools));
     }
 
-    private async Task LoadLookupsAsync(CancellationToken cancellationToken)
+    private async Task<bool> LoadLookupsAsync(CancellationToken cancellationToken)
     {
+        var version = ++_lookupLoadVersion;
+        var categories = await _workshopLookups.ListAsync(WorkshopLookupType.ConsumableCategory, activeOnly: true, cancellationToken);
+        var manufacturers = await _kitLookups.ListManufacturersAsync(false, cancellationToken);
+        var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, activeOnly: true, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (version != _lookupLoadVersion) return false;
         var categoryId = SelectedCategoryFilter?.Id;
-        var manufacturerId = SelectedManufacturerFilter?.Id;
         var storageLocationId = SelectedStorageLocationFilter?.Id;
         _suppressRefresh = true;
         try
         {
-            await ReplaceAsync(
-                Categories,
-                _workshopLookups.ListAsync(
-                    WorkshopLookupType.ConsumableCategory,
-                    activeOnly: true,
-                    cancellationToken));
-            await ReplaceAsync(
-                Manufacturers,
-                _kitLookups.ListManufacturersAsync(
-                    cancellationToken: cancellationToken));
-            await ReplaceAsync(
-                StorageLocations,
-                _workshopLookups.ListAsync(
-                    WorkshopLookupType.StorageLocation,
-                    activeOnly: true,
-                    cancellationToken));
+            Categories.Clear();
+            foreach (var value in categories) Categories.Add(value);
+            SelectedManufacturerFilter = LookupChoices.Replace(Manufacturers, manufacturers, SelectedManufacturerFilter, false);
+            StorageLocations.Clear();
+            foreach (var value in locations) StorageLocations.Add(value);
 
             SelectedCategoryFilter = FindById(Categories, categoryId);
-            SelectedManufacturerFilter = FindById(Manufacturers, manufacturerId);
             SelectedStorageLocationFilter =
                 FindById(StorageLocations, storageLocationId);
         }
@@ -963,10 +960,12 @@ public sealed partial class ConsumablesListViewModel
         {
             _suppressRefresh = false;
         }
+        return true;
     }
 
     private async Task RefreshCoreAsync(CancellationToken cancellationToken)
     {
+        var version = ++_refreshVersion;
         IsBusy = true;
         StatusText = "Loading consumables";
         var selectedId = SelectedConsumable?.Id;
@@ -991,6 +990,7 @@ public sealed partial class ConsumablesListViewModel
                 },
                 cancellationToken);
 
+            if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
             ReleaseAllThumbnails();
             _thumbnailCache?.Clear();
             Consumables.Clear();
@@ -1007,6 +1007,7 @@ public sealed partial class ConsumablesListViewModel
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
             StatusText = "Could not load consumables";
             await _dialogs.ShowErrorAsync(
                 "Could not load consumables",
@@ -1015,8 +1016,11 @@ public sealed partial class ConsumablesListViewModel
         }
         finally
         {
-            IsBusy = false;
-            NotifyStateChanged();
+            if (version == _refreshVersion)
+            {
+                IsBusy = false;
+                NotifyStateChanged();
+            }
         }
     }
 
@@ -1126,18 +1130,6 @@ public sealed partial class ConsumablesListViewModel
         LocalCurrencyChangedEventArgs e)
     {
         SelectedConsumableDetails?.NotifyLocalCurrencyChanged();
-    }
-
-    private static async Task ReplaceAsync<T>(
-        ObservableCollection<T> target,
-        Task<IReadOnlyList<T>> sourceTask)
-    {
-        var source = await sourceTask;
-        target.Clear();
-        foreach (var item in source)
-        {
-            target.Add(item);
-        }
     }
 
     private void ReplaceSelectedDetails(
