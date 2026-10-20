@@ -178,6 +178,18 @@ history:
 
 - `ToolsListViewModel` and `ToolsPage` provide debounced search, filters, all
   supported sorts, a responsive list/details layout, and delete confirmation.
+  Entering Tools reloads its projected list and selected details so consumable
+  stock, relationships, maintenance, and lookup changes made elsewhere appear
+  without a manual refresh, including after guarded editor saves. Preserve
+  filters, sorting, and selection by ID; publish rows together while suppressing
+  grid selection callbacks, await the selected details refresh, and reject stale
+  responses. A normal selection filtered out clears its details; explicitly
+  opened details outside the filters survive refresh. Category filters include
+  inactive values. The Active Tools preset has a visible removal control that
+  clears only that preset. Status, maintenance attention, and required-stock
+  shortages lead the details pane; purchase/warranty and maintenance history/costs
+  are collapsible. `EditorLifecycleTests.Tools_*` covers the refresh paths using
+  isolated databases.
 - `ToolEditViewModel` and `ToolEditPage` provide create/edit validation,
   currency conversion, shared manufacturer/seller/location selection, and
   Markdown notes.

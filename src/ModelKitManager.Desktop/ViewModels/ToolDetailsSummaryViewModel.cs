@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.Workshop;
+using ModelKitManager.Domain.Enums;
 using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Desktop.ViewModels;
@@ -24,6 +25,7 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
         Description = ToDisplayValue(tool.Description);
         Quantity = tool.Quantity.ToString(CultureInfo.CurrentCulture);
         Status = tool.Status.ToDisplayName();
+        NeedsStatusAttention = tool.Status is ToolStatus.Broken or ToolStatus.UnderMaintenance;
         Condition = tool.Condition.ToDisplayName();
         StorageLocation = ToDisplayValue(tool.StorageLocation);
         Favorite = tool.IsFavorite ? "Yes" : "No";
@@ -52,6 +54,8 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
         LastMaintenanceType = tool.LastMaintenanceType?.ToDisplayName() ?? EmptyValue;
         NextMaintenanceDate = FormatDate(tool.NextMaintenanceDate);
         MaintenanceState = tool.MaintenanceState.ToDisplayName();
+        NeedsMaintenanceAttention = tool.MaintenanceState is
+            ToolMaintenanceState.Overdue or ToolMaintenanceState.DueToday;
         UpdatedAt = tool.UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
     }
 
@@ -70,6 +74,8 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
     public string Quantity { get; }
 
     public string Status { get; }
+
+    public bool NeedsStatusAttention { get; }
 
     public string Condition { get; }
 
@@ -116,6 +122,8 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
     public string NextMaintenanceDate { get; }
 
     public string MaintenanceState { get; }
+
+    public bool NeedsMaintenanceAttention { get; }
 
     public string UpdatedAt { get; }
 

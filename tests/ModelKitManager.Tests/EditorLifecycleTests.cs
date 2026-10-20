@@ -794,6 +794,286 @@ public sealed class EditorLifecycleTests
         Assert.True(editor.HasPhotoPreview);
     }
 
+    [Theory]
+    [InlineData(ConsumableTrackingMode.ExactQuantity, false)]
+    [InlineData(ConsumableTrackingMode.ExactQuantity, true)]
+    [InlineData(ConsumableTrackingMode.ApproximateLevel, false)]
+    [InlineData(ConsumableTrackingMode.ApproximateLevel, true)]
+    public async Task Tools_ReturnReloadsLinkedStockWithoutManualRefresh(
+        ConsumableTrackingMode mode, bool guardedSave)
+    {
+        using var fixture = new Fixture();
+        ConfigureToolAttentionData(fixture, mode);
+        var services = fixture.Services;
+        var navigation = services.GetRequiredService<NavigationViewModel>();
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
+        tools.SearchText = "Tool";
+        tools.SelectedCategoryFilter = tools.Categories.Single(value => value.Name == tools.Tools.Single().Category);
+        tools.SelectedStatusFilter = tools.Statuses.Single(value => value.Status == ToolStatus.Available);
+        tools.SelectedSortOption = tools.SortOptions.Single(value => value.Field == ToolSortField.NextMaintenanceDate);
+        tools.SortDescending = true;
+        await tools.ReloadAsync();
+        await tools.ViewDetailsCommand.ExecuteAsync(Assert.Single(tools.Tools));
+        Assert.False(tools.HasRequiredStockShortages);
+        Assert.Equal("All required consumables are in stock.", tools.RequiredStockSummaryText);
+        var categoryId = tools.SelectedCategoryFilter.Id;
+
+        // Fail if refreshing Tools regresses to complete inventory/entity graph reads.
+        foreach (var method in new[] { "ListToolsAsync", "GetToolAsync", "ListMaintenanceRecordsAsync", "ListToolConsumablesAsync" })
+            fixture.Workshop.Overrides[method] = (_, _) => throw new InvalidOperationException("Use projected reads.");
+
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Consumables));
+        if (guardedSave)
+        {
+            var editor = (ConsumableEditViewModel)await fixture.LoadAsync("Consumable");
+            navigation.CurrentPage = editor;
+            if (mode == ConsumableTrackingMode.ExactQuantity) editor.CurrentQuantityText = "0";
+            else editor.SelectedApproximateLevel = editor.ApproximateLevels.Single(value => value.ApproximateLevel == ConsumableApproximateLevel.Empty);
+            fixture.Dialogs.Choice = UnsavedChangesChoice.Save;
+        }
+        else
+        {
+            var consumables = services.GetRequiredService<ConsumablesListViewModel>();
+            await consumables.OpenConsumableDetailsAsync(1);
+            if (mode == ConsumableTrackingMode.ExactQuantity)
+            {
+                consumables.SetQuantityText = "0";
+                await consumables.SetQuantityCommand.ExecuteAsync(null);
+            }
+            else
+            {
+                consumables.SelectedQuickApproximateLevel = consumables.ApproximateLevels.Single(value => value.ApproximateLevel == ConsumableApproximateLevel.Empty);
+                await consumables.SetApproximateLevelCommand.ExecuteAsync(null);
+            }
+        }
+
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
+        Assert.Same(tools, navigation.CurrentPage);
+        Assert.Equal(1, tools.SelectedTool?.Id);
+        Assert.Equal(1, tools.SelectedToolDetails?.Id);
+        Assert.True(tools.HasRequiredStockShortages);
+        Assert.Equal("1 out of stock", tools.RequiredStockSummaryText);
+        Assert.Equal(ConsumableStockState.OutOfStock, Assert.Single(tools.RequiredConsumables).Relationship.StockState);
+        Assert.Equal("Tool", tools.SearchText);
+        Assert.Equal(categoryId, tools.SelectedCategoryFilter?.Id);
+        Assert.Equal(ToolStatus.Available, tools.SelectedStatusFilter?.Status);
+        Assert.Equal(ToolSortField.NextMaintenanceDate, tools.SelectedSortOption?.Field);
+        Assert.True(tools.SortDescending);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Tools_RelationshipRemovalAndMaintenanceDeletionRefreshSelectedDetails()
+    {
+        using var fixture = new Fixture();
+        ConfigureToolAttentionData(fixture, ConsumableTrackingMode.ExactQuantity);
+        var services = fixture.Services;
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        await tools.InitializeAsync();
+        await tools.ViewDetailsCommand.ExecuteAsync(Assert.Single(tools.Tools));
+        Assert.True(tools.SelectedToolDetails!.NeedsMaintenanceAttention);
+        fixture.Dialogs.Confirm = true;
+        await tools.RemoveConsumableRelationshipCommand.ExecuteAsync(Assert.Single(tools.RequiredConsumables));
+        Assert.Equal("No required consumables linked.", tools.RequiredStockSummaryText);
+        Assert.False(tools.HasRequiredStockShortages);
+        Assert.Equal(1, tools.SelectedTool?.Id);
+        await tools.DeleteMaintenanceCommand.ExecuteAsync(Assert.Single(tools.MaintenanceHistory));
+        Assert.Equal(1, tools.SelectedTool?.Id);
+        Assert.Equal(1, tools.SelectedToolDetails?.Id);
+        Assert.False(tools.SelectedToolDetails!.NeedsMaintenanceAttention);
+        Assert.Equal("No schedule", tools.SelectedToolDetails.MaintenanceState);
+        Assert.Empty(tools.MaintenanceHistory);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Tools_ReturnReflectsReverseRelationshipEditAndConsumableDeletion()
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        var navigation = services.GetRequiredService<NavigationViewModel>();
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
+        await tools.ViewDetailsCommand.ExecuteAsync(Assert.Single(tools.Tools));
+        var relationship = Assert.Single(tools.RequiredConsumables).Relationship;
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Consumables));
+        var editor = services.GetRequiredService<ToolConsumableRelationshipEditViewModel>();
+        Assert.True(await editor.StartEditAsync(relationship, RelationshipEditorOrigin.Consumable));
+        navigation.CurrentPage = editor;
+        editor.SelectedRelationshipType = editor.RelationshipTypes.Single(value => value.RelationshipType == ToolConsumableRelationshipType.Recommended);
+        fixture.Dialogs.Choice = UnsavedChangesChoice.Save;
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
+        Assert.Empty(tools.RequiredConsumables);
+        Assert.Single(tools.RecommendedConsumables);
+        Assert.Equal(1, tools.SelectedTool?.Id);
+
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Consumables));
+        var consumables = services.GetRequiredService<ConsumablesListViewModel>();
+        await consumables.ReloadAsync();
+        fixture.Dialogs.Confirm = true;
+        await consumables.DeleteCommand.ExecuteAsync(Assert.Single(consumables.Consumables));
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
+        Assert.Empty(tools.RecommendedConsumables);
+        Assert.True(tools.HasNoConsumableRelationships);
+        Assert.Equal(1, tools.SelectedToolDetails?.Id);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Tools_ActivePresetCanBeRemovedWithoutChangingFiltersOrSort()
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        using (var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext())
+        {
+            var tool = db.Tools.Single();
+            tool.IsFavorite = true;
+            db.Tools.Add(new Tool { Name = "Retired Tool", ToolCategoryId = tool.ToolCategoryId, Quantity = 1, Status = ToolStatus.Retired, Condition = ToolCondition.Good, IsFavorite = true });
+            db.SaveChanges();
+        }
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        await tools.ShowActiveToolsAsync();
+        Assert.True(tools.ActiveOnly);
+        Assert.Single(tools.Tools);
+        tools.SearchText = "Tool";
+        tools.FavoritesOnly = true;
+        tools.SelectedSortOption = tools.SortOptions.Single(value => value.Field == ToolSortField.Condition);
+        tools.SortDescending = true;
+        await tools.ReloadAsync();
+        await tools.ViewDetailsCommand.ExecuteAsync(Assert.Single(tools.Tools));
+        tools.ClearActiveToolsFilterCommand.Execute(null);
+        await tools.ReloadAsync();
+        Assert.False(tools.ActiveOnly);
+        Assert.Equal(2, tools.Tools.Count);
+        Assert.Equal("Tool", tools.SearchText);
+        Assert.True(tools.FavoritesOnly);
+        Assert.True(tools.SortDescending);
+        Assert.Equal(ToolSortField.Condition, tools.SelectedSortOption?.Field);
+        Assert.Equal(1, tools.SelectedTool?.Id);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Tools_RefreshKeepsLatestSelectionAndRejectsObsoleteDetails()
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        using (var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext())
+        {
+            db.Tools.Add(new Tool { Id = 2, Name = "Second Tool", ToolCategoryId = db.Tools.Single().ToolCategoryId, Quantity = 1, Status = ToolStatus.Available, Condition = ToolCondition.Good });
+            db.SaveChanges();
+        }
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        await tools.InitializeAsync();
+        var service = (IWorkshopService)fixture.Workshop.Target;
+        var oldDetails = await service.GetToolDetailsAsync(1);
+        var pendingDetails = new TaskCompletionSource<ToolDetailsDto?>();
+        fixture.Workshop.Overrides["GetToolDetailsAsync"] = (_, args) => (int)args[0]! == 1
+            ? pendingDetails.Task : service.GetToolDetailsAsync((int)args[0]!);
+        var obsolete = tools.ViewDetailsCommand.ExecuteAsync(tools.Tools.Single(value => value.Id == 1));
+        var rows = await service.ListToolItemsAsync();
+        var pendingRows = new TaskCompletionSource<IReadOnlyList<ToolListItemDto>>();
+        fixture.Workshop.Overrides["ListToolItemsAsync"] = (_, _) => pendingRows.Task;
+        var refresh = tools.ReloadAsync();
+        tools.SelectedTool = tools.Tools.Single(value => value.Id == 2);
+        pendingRows.SetResult(rows);
+        await refresh;
+        pendingDetails.SetResult(oldDetails);
+        await obsolete;
+        Assert.Equal(2, tools.SelectedTool?.Id);
+        Assert.Equal(2, tools.SelectedToolDetails?.Id);
+        Assert.Empty(tools.RequiredConsumables);
+        Assert.Empty(tools.MaintenanceHistory);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Tools_LookupMutationRefreshesSelectedDetailsAndRetainsFilter()
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        int manufacturerId;
+        using (var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext())
+        {
+            manufacturerId = db.Manufacturers.First().Id;
+            db.Tools.Single().ManufacturerId = manufacturerId;
+            db.Consumables.Single().ManufacturerId = manufacturerId;
+            db.SaveChanges();
+        }
+        _ = services.GetRequiredService<NavigationViewModel>();
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        await tools.InitializeAsync();
+        tools.SelectedManufacturerFilter = tools.Manufacturers.Single(value => value.Id == manufacturerId);
+        await tools.ReloadAsync();
+        await tools.ViewDetailsCommand.ExecuteAsync(Assert.Single(tools.Tools));
+        var lookups = services.GetRequiredService<LookupsViewModel>();
+        lookups.SelectedLookupType = lookups.LookupTypes.Single(value => value.LookupType == LookupType.Manufacturer);
+        await lookups.InitializeAsync();
+        lookups.SelectedLookupValue = lookups.LookupValues.Single(value => value.Id == manufacturerId);
+        lookups.EditName = "Updated maker";
+        await lookups.SaveSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(1, tools.SelectedTool?.Id);
+        Assert.Equal(manufacturerId, tools.SelectedManufacturerFilter?.Id);
+        Assert.Equal("Updated maker", tools.SelectedToolDetails?.Manufacturer);
+        Assert.Equal("Updated maker", Assert.Single(tools.RequiredConsumables).ConsumableManufacturer);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Tools_ReloadKeepsInactiveCategoryAndExternalDetailsUntilSelectionIsFilteredOut()
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        await tools.InitializeAsync();
+        tools.SelectedCategoryFilter = tools.Categories.Single(value => value.Name == tools.Tools.Single().Category);
+        await tools.ReloadAsync();
+        await tools.ViewDetailsCommand.ExecuteAsync(Assert.Single(tools.Tools));
+        using (var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext())
+        {
+            var category = db.ToolCategories.Single(value => value.Id == tools.SelectedCategoryFilter.Id);
+            category.Name = "Historical category";
+            category.IsActive = false;
+            db.SaveChanges();
+        }
+        await tools.ReloadAsync();
+        Assert.Equal("Historical category", tools.SelectedCategoryFilter?.Name);
+        Assert.Equal("Historical category", tools.SelectedToolDetails?.Category);
+        Assert.Equal(1, tools.SelectedTool?.Id);
+
+        tools.SearchText = "no matches";
+        await tools.ReloadAsync();
+        Assert.Null(tools.SelectedTool);
+        Assert.Null(tools.SelectedToolDetails);
+        Assert.Empty(tools.RequiredConsumables);
+        Assert.Empty(tools.MaintenanceHistory);
+        // Direct relationship navigation can open a tool outside the retained filters.
+        await tools.OpenToolDetailsAsync(1);
+        await tools.ReloadAsync();
+        Assert.Null(tools.SelectedTool);
+        Assert.Equal(1, tools.SelectedToolDetails?.Id);
+        Assert.Single(tools.RequiredConsumables);
+        Assert.Equal("no matches", tools.SearchText);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    private static void ConfigureToolAttentionData(Fixture fixture, ConsumableTrackingMode mode)
+    {
+        using var db = fixture.Services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext();
+        var consumable = db.Consumables.Single();
+        consumable.TrackingMode = mode;
+        consumable.CurrentQuantity = 5;
+        consumable.MinimumQuantity = 2;
+        consumable.QuantityUnit = ConsumableQuantityUnit.Pieces;
+        consumable.ApproximateLevel = ConsumableApproximateLevel.Full;
+        db.Tools.Single().IsMaintenanceTrackingEnabled = true;
+        // Any future local date remains overdue; no reliance on the active catalog or wall-clock date.
+        db.ToolMaintenanceRecords.Single().MaintenanceDate = new DateOnly(2000, 1, 1);
+        db.ToolMaintenanceRecords.Single().NextMaintenanceDate = new DateOnly(2000, 1, 2);
+        db.SaveChanges();
+    }
+
     private static IAsyncRelayCommand Command(EditorViewModelBase editor, string name) =>
         (IAsyncRelayCommand)editor.GetType().GetProperty(name + "Command")!.GetValue(editor)!;
     private static string? Notes(EditorViewModelBase editor) =>

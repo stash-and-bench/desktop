@@ -13,9 +13,13 @@
 
 Sort choices are **Name**, **Category**, **Manufacturer**, **Purchase date**, **Status**, **Condition**, and **Next maintenance**. Select **Clear all** to return to name order with no filters.
 
+Summary's **Active tools** card excludes Retired, Sold, and Discarded tools. When this preset is applied, select **Active Tools ×** in the filter area to remove it while keeping your other filters and sort order.
+
 <!-- SCREENSHOT: SS-009 | Tools showing Manage categories, Refresh, Add tool, all filters, Favorites and Descending, representative grid, and row actions -->
 
-Tool details include overview, formatted notes, purchase and warranty information, linked consumables, the active maintenance summary, and full maintenance history. Select **Open product URL** to open a valid HTTP or HTTPS address.
+Tool details begin with status, condition, maintenance attention, and a required-stock summary. Low and out-of-stock required consumables are highlighted; unknown and untracked stock are reported separately. Expand **Maintenance history and costs** or **Purchase and warranty** for secondary details. Select **Open product URL** within the purchase section to open a valid HTTP or HTTPS address.
+
+Returning to **Tools** refreshes the list and selected details automatically, including stock changes made to linked consumables. Your filters, sort order, and selected tool are retained if the tool still matches the filters.
 
 On a smaller window, use the row's **View details** action and then **Back to tools**.
 
@@ -142,13 +146,13 @@ Maintenance state is calculated as follows:
 
 To edit a record:
 
-1. Select its **Edit maintenance record** action.
+1. Expand **Maintenance history and costs** and select the record's **Edit maintenance record** action.
 2. Make changes.
 3. Select **Save changes**.
 
 To delete a record:
 
-1. Select its **Delete maintenance record** action.
+1. Expand **Maintenance history and costs** and select the record's **Delete maintenance record** action.
 2. Confirm the dated record and tool shown in the message.
 
 Maintenance deletion is permanent. If you delete the active record, the next newest record becomes active and may change the tool's due state.
