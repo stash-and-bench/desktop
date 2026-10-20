@@ -170,7 +170,9 @@ internal sealed class ModelKitExcelExporter : IModelKitExcelExporter
             cancellationToken);
 
         using var stream = new MemoryStream();
+        cancellationToken.ThrowIfCancellationRequested();
         workbook.SaveAs(stream);
+        cancellationToken.ThrowIfCancellationRequested();
 
         return stream.ToArray();
     }

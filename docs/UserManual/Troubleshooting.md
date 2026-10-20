@@ -152,7 +152,7 @@ Valid rows have already been added. Use the **CSV row** and **Reason** grid to c
 
 ### Export fails or is cancelled
 
-Cancellation is a no-change result. On failure, the application reports that no file was changed. Choose a writable folder, a valid `.csv` or `.xlsx` name, and sufficient free space, then retry.
+Cancellation before the final save leaves existing exports intact. Once the save commits, the page reports success even if Cancel was just pressed. Local write or replacement failures leave the destination unchanged; close the destination in Excel or other applications, check folder permissions and free space, and retry. Providers without a local file path cannot safely replace exports: choose a local folder. For an unexpected failure, follow the message to check the destination before retrying.
 
 ## Backup and restore
 
