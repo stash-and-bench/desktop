@@ -144,7 +144,7 @@ The future manual should introduce the shell, local-storage model, and backup re
 - **Capabilities:** create, edit, activate/deactivate, order, and delete tool or consumable categories.
 - **Fields:** Name, Description, Sort order, Active.
 - **Constraints:** category name is required, unique without regard to case, and at most 100 characters; description is at most 1,000 characters; sort order must be an integer. A referenced category cannot be deleted. Inactive categories are retained on assigned records and omitted from normal new choices.
-- **Storage locations:** a shared flat storage-location lookup exists and is selectable/exported, but there is no reachable user interface for creating or editing storage locations in the current application.
+- **Storage locations:** Workshop > Storage Locations and Manage beside either editor's location field provide name/description search and create/edit/delete operations with Name, Description, Sort order, and Active. Names are case-insensitively unique. Both inventories share the same flat lookup; assigned inactive locations remain in editors and filters. Returning to an editor preserves its draft and applies the selected active location. Deletion clears assignments without deleting inventory records, maintenance, relationships, or photos.
 - **Related features:** tool and consumable filtering/editing and Excel export.
 
 ### 3.9 Tool maintenance
@@ -1026,7 +1026,6 @@ The following should not appear as available end-user workflows in the final man
 ### 13.1 Implemented internals without a current user route
 
 - **Standalone Kit Details:** KitDetailsViewModel is registered, but no KitDetailsPage or App.axaml data template/navigation route exists. Kit details are shown only inside KitsPage.
-- **Storage-location management:** storage locations exist in persistence, selectors, reporting, and Excel export, but no reachable screen creates, edits, deactivates, or deletes them.
 - **Direct database schema/migration controls:** database initialization, migrations, legacy-date normalization, and seeding are startup internals.
 - **Live exchange-rate configuration:** an API base URL exists in packaged configuration, but MockExchangeRateProvider is registered. The application does not fetch live rates.
 - **Developer/build operations:** restore/build/test, EF migration commands, publish settings, appsettings edits, service registration, telemetry/log details, and database queries are outside an end-user manual.

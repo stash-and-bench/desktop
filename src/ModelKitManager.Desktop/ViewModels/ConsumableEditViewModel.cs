@@ -21,6 +21,7 @@ public sealed partial class ConsumableEditViewModel
     : EditorViewModelBase,
       IDisposable
 {
+    private IReadOnlyList<WorkshopLookupValueDto> _locationValues = [];
     private const int MaxNameLength = 200;
     private const int MaxProductCodeLength = 100;
     private const int MaxDescriptionLength = 2000;
@@ -242,6 +243,14 @@ public sealed partial class ConsumableEditViewModel
     public event EventHandler<int>? Saved;
 
     public event EventHandler? CancelRequested;
+
+    public event EventHandler? ManageStorageLocationsRequested;
+
+    [RelayCommand]
+    private void ManageStorageLocations()
+    {
+        if (IsEditingEnabled) ManageStorageLocationsRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     public ObservableCollection<LookupItemDto> Manufacturers { get; } = new();
 
@@ -927,12 +936,11 @@ public sealed partial class ConsumableEditViewModel
                 WorkshopLookupType.ConsumableCategory,
                 activeOnly: true,
                 cancellationToken), cancellationToken);
-        await ReplaceAsync(
-            StorageLocations,
-            _workshopLookups.ListAsync(
-                WorkshopLookupType.StorageLocation,
-                activeOnly: true,
-                cancellationToken), cancellationToken);
+        var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, false, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _locationValues = locations;
+        SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, locations,
+            IsSessionReady ? SelectedStorageLocation : null);
         _lookupsLoaded = true;
     }
 
@@ -944,6 +952,15 @@ public sealed partial class ConsumableEditViewModel
             token.ThrowIfCancellationRequested();
             SelectedManufacturer = LookupChoices.Replace(Manufacturers, manufacturers, SelectedManufacturer, true);
             SelectedSeller = LookupChoices.Replace(Sellers, sellers, SelectedSeller, true);
+        }, cancellationToken);
+
+    public Task RefreshStorageLocationsAsync(int? chooseId = null, CancellationToken cancellationToken = default) =>
+        RefreshSessionLookupsAsync(async token =>
+        {
+            var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, false, token);
+            token.ThrowIfCancellationRequested();
+            _locationValues = locations;
+            SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, locations, SelectedStorageLocation, chooseId);
         }, cancellationToken);
 
     private void ApplyConsumable(Consumable consumable)
@@ -970,10 +987,8 @@ public sealed partial class ConsumableEditViewModel
         MinimumQuantityText = FormatQuantity(consumable.MinimumQuantity);
         TargetQuantityText = FormatQuantity(consumable.TargetQuantity);
         PackageSizeText = FormatQuantity(consumable.PackageSize);
-        SelectedStorageLocation = FindOrAdd(
-            StorageLocations,
-            consumable.StorageLocationId,
-            consumable.StorageLocation?.Name);
+        SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, _locationValues,
+            _locationValues.FirstOrDefault(value => value.Id == consumable.StorageLocationId));
         SelectedSeller = FindOrAdd(
             Sellers,
             consumable.SellerId,

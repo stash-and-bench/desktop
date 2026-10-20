@@ -25,6 +25,288 @@ namespace ModelKitManager.Tests;
 
 public sealed class EditorLifecycleTests
 {
+    [Fact]
+    public async Task StorageLocations_FreshCatalogSharesRenamesDeactivatesAndSafelyRemovesAssignments()
+    {
+        using var fixture = new Fixture(seedInventory: false);
+        var services = fixture.Services;
+        var navigation = services.GetRequiredService<NavigationViewModel>();
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.StorageLocations));
+        var manager = services.GetRequiredService<StorageLocationsViewModel>();
+        Assert.Same(manager, navigation.CurrentPage);
+        Assert.Empty(manager.Locations);
+        manager.Name = "  Bench  ";
+        manager.Description = "  Beside the window  ";
+        manager.SortOrderText = "-5";
+        await manager.SaveCommand.ExecuteAsync(null);
+        var location = Assert.Single(manager.Locations);
+        Assert.Equal("Bench", location.Name);
+        Assert.Equal("Beside the window", location.Description);
+        Assert.Equal(-5, location.SortOrder);
+        Assert.True(location.IsActive);
+
+        var tool = services.GetRequiredService<ToolEditViewModel>();
+        var consumable = services.GetRequiredService<ConsumableEditViewModel>();
+        Assert.True(await tool.StartNewAsync());
+        Assert.True(await consumable.StartNewAsync());
+        tool.Name = "New tool";
+        tool.SelectedCategory = tool.Categories.First();
+        tool.SelectedStorageLocation = tool.StorageLocations.Single();
+        consumable.Name = "New consumable";
+        consumable.SelectedCategory = consumable.Categories.First();
+        consumable.SelectedStorageLocation = consumable.StorageLocations.Single();
+        await consumable.SelectPhotoCommand.ExecuteAsync(null);
+        fixture.Dialogs.Choice = UnsavedChangesChoice.Save;
+        Assert.True(await tool.CanLeaveAsync(fixture.Dialogs, "save the test tool"));
+        Assert.True(await consumable.CanLeaveAsync(fixture.Dialogs, "save the test consumable"));
+
+        var factory = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>();
+        using (var db = factory.CreateDbContext())
+        {
+            Assert.Equal(location.Id, db.Tools.Single().StorageLocationId);
+            Assert.Equal(location.Id, db.Consumables.Single().StorageLocationId);
+            Assert.Single(db.ConsumablePhotos);
+            db.ToolMaintenanceRecords.Add(new ToolMaintenanceRecord
+            {
+                ToolId = tool.ToolId!.Value, MaintenanceDate = new DateOnly(2026, 10, 1),
+                MaintenanceType = MaintenanceType.Cleaning, Description = "Keep history"
+            });
+            db.ToolConsumables.Add(new ToolConsumable
+            {
+                ToolId = tool.ToolId.Value, ConsumableId = consumable.ConsumableId!.Value,
+                RelationshipType = ToolConsumableRelationshipType.Required
+            });
+            db.SaveChanges();
+        }
+
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        var consumables = services.GetRequiredService<ConsumablesListViewModel>();
+        await Task.WhenAll(tools.ReloadAsync(), consumables.ReloadAsync());
+        tools.SelectedStorageLocationFilter = tools.StorageLocations.Single();
+        consumables.SelectedStorageLocationFilter = consumables.StorageLocations.Single();
+        tool.Notes = "Unsaved tool memo";
+        consumable.Notes = "Unsaved consumable memo";
+        manager.Name = "Workbench";
+        manager.Description = "Updated description";
+        manager.SortOrderText = "7";
+        manager.IsActive = false;
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("Workbench", tool.SelectedStorageLocation!.Name);
+        Assert.False(tool.SelectedStorageLocation.IsActive);
+        Assert.Contains("inactive", tool.SelectedStorageLocation.DisplayName);
+        Assert.Equal(tool.SelectedStorageLocation, consumable.SelectedStorageLocation);
+        Assert.Equal(7, tool.SelectedStorageLocation.SortOrder);
+        Assert.Equal("Updated description", tool.SelectedStorageLocation.Description);
+        Assert.Equal(location.Id, tools.SelectedStorageLocationFilter!.Id);
+        Assert.Equal(location.Id, consumables.SelectedStorageLocationFilter!.Id);
+        Assert.False(tools.SelectedStorageLocationFilter.IsActive);
+        Assert.False(consumables.SelectedStorageLocationFilter.IsActive);
+        Assert.Equal("Unsaved tool memo", tool.Notes);
+        Assert.Equal("Unsaved consumable memo", consumable.Notes);
+        Assert.True(tool.IsDirty);
+        Assert.True(consumable.IsDirty);
+
+        // Reopening an assigned inactive location must use its real metadata.
+        Assert.True(await tool.LoadForEditAsync(tool.ToolId!.Value));
+        Assert.True(await consumable.LoadForEditAsync(consumable.ConsumableId!.Value));
+        Assert.False(tool.SelectedStorageLocation!.IsActive);
+        Assert.False(consumable.SelectedStorageLocation!.IsActive);
+        manager.SearchText = "DESCRIPTION";
+        Assert.Single(manager.Locations);
+        manager.SearchText = "missing";
+        Assert.Empty(manager.Locations);
+        manager.SearchText = null;
+        manager.SelectedLocation = manager.Locations.Single();
+        await manager.DeleteCommand.ExecuteAsync(null);
+        Assert.Single(manager.Locations); // confirmation defaults to Cancel
+        fixture.Dialogs.Confirm = true;
+        await manager.DeleteCommand.ExecuteAsync(null);
+        Assert.Contains("clears its assignments", fixture.Dialogs.LastConfirmation);
+        Assert.Contains("Inventory records will not be deleted", fixture.Dialogs.LastConfirmation);
+        Assert.Empty(manager.Locations);
+        Assert.Null(tool.SelectedStorageLocation);
+        Assert.Null(consumable.SelectedStorageLocation);
+        Assert.Empty(tools.StorageLocations);
+        Assert.Empty(consumables.StorageLocations);
+        Assert.Null(tools.SelectedStorageLocationFilter);
+        Assert.Null(consumables.SelectedStorageLocationFilter);
+        using var verification = factory.CreateDbContext();
+        Assert.Null(Assert.Single(verification.Tools).StorageLocationId);
+        Assert.Null(Assert.Single(verification.Consumables).StorageLocationId);
+        Assert.Single(verification.ToolMaintenanceRecords);
+        Assert.Single(verification.ToolConsumables);
+        Assert.Single(verification.ConsumablePhotos);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Theory]
+    [InlineData("Tool", true)]
+    [InlineData("Tool", false)]
+    [InlineData("Consumable", true)]
+    [InlineData("Consumable", false)]
+    public async Task StorageLocations_ReturnPreservesDraftAndSelectsNewLocation(string kind, bool isNew)
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        var navigation = services.GetRequiredService<NavigationViewModel>();
+        if (isNew) Assert.True(await fixture.StartNewAsync(kind));
+        else await fixture.LoadAsync(kind);
+        var editor = fixture.Editor(kind);
+        var owner = kind == "Tool" ? NavigationPageKey.Tools : NavigationPageKey.Consumables;
+        navigation.SelectedItem = navigation.WorkshopItems.Single(item => item.PageKey == owner);
+        navigation.CurrentPage = editor;
+        var preciseAmount = 12.345678m.ToString(CultureInfo.CurrentCulture);
+        if (editor is ToolEditViewModel tool)
+        {
+            tool.Name = "Draft tool";
+            tool.Notes = "Uncommitted **memo**";
+            tool.CostUsdText = preciseAmount;
+        }
+        else
+        {
+            var consumable = (ConsumableEditViewModel)editor;
+            consumable.Name = "Draft consumable";
+            consumable.Notes = "Uncommitted **memo**";
+            consumable.CurrentQuantityText = preciseAmount;
+            await consumable.SelectPhotoCommand.ExecuteAsync(null);
+        }
+        Assert.True(await navigation.OpenStorageLocationsAsync());
+        var manager = services.GetRequiredService<StorageLocationsViewModel>();
+        Assert.Same(manager, navigation.CurrentPage);
+        Assert.True(manager.ReturnsToEditor);
+        manager.Name = "New drawer";
+        await manager.SaveCommand.ExecuteAsync(null);
+        var location = Assert.Single(manager.Locations);
+        // Navigation and close must still protect the suspended draft.
+        Assert.False(await navigation.NavigateToPageAsync(NavigationPageKey.Kits));
+        Assert.False(await navigation.CanCloseAsync());
+        Assert.Same(manager, navigation.CurrentPage);
+        Assert.True(await navigation.ReturnFromStorageLocationsAsync());
+        Assert.Same(editor, navigation.CurrentPage);
+        Assert.Equal(owner, navigation.SelectedItem!.PageKey);
+        Assert.True(editor.IsDirty);
+        if (editor is ToolEditViewModel returnedTool)
+        {
+            Assert.Equal("Draft tool", returnedTool.Name);
+            Assert.Equal("Uncommitted **memo**", returnedTool.Notes);
+            Assert.Equal(preciseAmount, returnedTool.CostUsdText);
+            Assert.Equal(location.Id, returnedTool.SelectedStorageLocation!.Id);
+        }
+        else
+        {
+            var returnedConsumable = (ConsumableEditViewModel)editor;
+            Assert.Equal("Draft consumable", returnedConsumable.Name);
+            Assert.Equal("Uncommitted **memo**", returnedConsumable.Notes);
+            Assert.Equal(preciseAmount, returnedConsumable.CurrentQuantityText);
+            Assert.Equal(location.Id, returnedConsumable.SelectedStorageLocation!.Id);
+            Assert.True(returnedConsumable.CanRemovePhoto);
+        }
+        // Returning must not accept a new clean baseline or save inventory implicitly.
+        Assert.False(await navigation.NavigateToPageAsync(NavigationPageKey.Kits));
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task StorageLocations_PendingDeleteBlocksDepartureAndRechecksSelection()
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        Assert.True(await navigation.OpenStorageLocationsAsync());
+        var manager = fixture.Services.GetRequiredService<StorageLocationsViewModel>();
+        manager.Name = "Bench";
+        await manager.SaveCommand.ExecuteAsync(null);
+        manager.NewLocationCommand.Execute(null);
+        manager.Name = "Drawer";
+        await manager.SaveCommand.ExecuteAsync(null);
+        manager.SelectedLocation = manager.Locations.First();
+        var confirmation = new TaskCompletionSource<bool>();
+        fixture.Dialogs.ConfirmOverride = () => confirmation.Task;
+        var deletion = manager.DeleteCommand.ExecuteAsync(null);
+        Assert.True(manager.IsBusy);
+        Assert.False(manager.SaveCommand.CanExecute(null));
+        Assert.False(manager.RefreshCommand.CanExecute(null));
+        Assert.False(manager.NewLocationCommand.CanExecute(null));
+        Assert.False(manager.CloseCommand.CanExecute(null));
+        Assert.False(await navigation.NavigateToPageAsync(NavigationPageKey.Kits));
+        Assert.False(await navigation.CanCloseAsync());
+        manager.SelectedLocation = manager.Locations.Last();
+        confirmation.SetResult(true);
+        await deletion;
+        Assert.False(manager.IsBusy);
+        Assert.Equal(2, manager.Locations.Count);
+        var lookups = fixture.Services.GetRequiredService<IWorkshopLookupService>();
+        Assert.Equal(2, (await lookups.ListAsync(WorkshopLookupType.StorageLocation)).Count);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StorageLocations_LateOpenCannotResumeAnEndedEditor(bool closeApplication)
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var editor = await fixture.LoadAsync("Tool");
+        navigation.SelectedItem = navigation.WorkshopItems.Single(item => item.PageKey == NavigationPageKey.Tools);
+        navigation.CurrentPage = editor;
+        var pending = new TaskCompletionSource<IReadOnlyList<WorkshopLookupValueDto>>();
+        fixture.WorkshopLookups.Overrides["ListAsync"] = (_, _) => pending.Task;
+        var opening = navigation.OpenStorageLocationsAsync();
+        if (closeApplication) Assert.True(await navigation.CanCloseAsync());
+        else Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Kits));
+        pending.SetResult([]);
+        Assert.False(await opening);
+        Assert.False(editor.IsSessionReady);
+        Assert.IsNotType<StorageLocationsViewModel>(navigation.CurrentPage);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task StorageLocations_ValidationOrderingAndInactiveNewDraftChoices()
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        _ = services.GetRequiredService<NavigationViewModel>();
+        var manager = services.GetRequiredService<StorageLocationsViewModel>();
+        Assert.True(await manager.InitializeAsync());
+        manager.SortOrderText = "1.5";
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.True(manager.HasNameValidationMessage);
+        Assert.True(manager.HasSortOrderValidationMessage);
+        Assert.Empty(manager.Locations);
+        manager.Name = "Cabinet";
+        manager.SortOrderText = "10";
+        manager.Description = new string('x', 1001);
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.True(manager.HasDescriptionValidationMessage);
+        manager.Description = "Upper shelf";
+        await manager.SaveCommand.ExecuteAsync(null);
+        var cabinetId = manager.SelectedLocation!.Id;
+        manager.NewLocationCommand.Execute(null);
+        manager.Name = "  cABINET  ";
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.True(manager.HasNameValidationMessage);
+        Assert.Single(manager.Locations);
+        manager.Name = "Drawer";
+        manager.SortOrderText = "-1";
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(new[] { "Drawer", "Cabinet" }, manager.Locations.Select(value => value.Name));
+        manager.Name = "CABINET";
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.True(manager.HasNameValidationMessage);
+        manager.SelectedLocation = manager.Locations.Single(value => value.Id == cabinetId);
+        manager.IsActive = false;
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.True(await services.GetRequiredService<ToolEditViewModel>().StartNewAsync());
+        Assert.True(await services.GetRequiredService<ConsumableEditViewModel>().StartNewAsync());
+        Assert.DoesNotContain(services.GetRequiredService<ToolEditViewModel>().StorageLocations, value => value.Id == cabinetId);
+        Assert.DoesNotContain(services.GetRequiredService<ConsumableEditViewModel>().StorageLocations, value => value.Id == cabinetId);
+        using var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext();
+        db.StorageLocations.Add(new StorageLocation { Name = "cabinet" });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
     [Theory]
     [InlineData(LookupType.Manufacturer)]
     [InlineData(LookupType.Seller)]
@@ -546,8 +828,9 @@ public sealed class EditorLifecycleTests
         public PhotoProcessor Photos { get; } = new();
         public ServiceProxy Kits = null!;
         public ServiceProxy Workshop = null!;
+        public ServiceProxy WorkshopLookups = null!;
         public ServiceProxy Conversions = null!;
-        public Fixture(IImportFileOpenService? importPicker = null)
+        public Fixture(IImportFileOpenService? importPicker = null, bool seedInventory = true)
         {
             Directory.CreateDirectory(_root);
             var services = new ServiceCollection();
@@ -557,6 +840,7 @@ public sealed class EditorLifecycleTests
             services.AddInfrastructure(Path.Combine(_root, "test.db"));
             services.AddSingleton<IModelKitService>(sp => ServiceProxy.Wrap<IModelKitService>(ActivatorUtilities.CreateInstance<ModelKitService>(sp), out Kits));
             services.AddSingleton<IWorkshopService>(sp => ServiceProxy.Wrap<IWorkshopService>(ActivatorUtilities.CreateInstance<WorkshopService>(sp), out Workshop));
+            services.AddSingleton<IWorkshopLookupService>(sp => ServiceProxy.Wrap<IWorkshopLookupService>(ActivatorUtilities.CreateInstance<WorkshopLookupService>(sp), out WorkshopLookups));
             services.AddSingleton<ICurrencyConversionService>(sp => ServiceProxy.Wrap<ICurrencyConversionService>(ActivatorUtilities.CreateInstance<CurrencyConversionService>(sp), out Conversions));
             services.AddSingleton<IUserDialogService>(Dialogs);
             services.AddSingleton<ILocalCurrencySettingsService, StubLocalCurrencySettingsService>();
@@ -573,6 +857,7 @@ public sealed class EditorLifecycleTests
             services.AddSingleton<NavigationViewModel>();
             Services = services.BuildServiceProvider();
             Services.GetRequiredService<ModelKitManagerDatabaseInitializer>().Initialize();
+            if (!seedInventory) return;
             using var db = Services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext();
             db.ModelKits.Add(new ModelKit { Id = 1, Name = "Kit", ManufacturerId = db.Manufacturers.First().Id, ScaleId = db.Scales.First().Id, KitKindId = db.KitKinds.First().Id, OriginalCostAmount = 10, OriginalCostCurrency = CurrencyCode.Usd, Notes = "baseline" });
             db.Tools.Add(new Tool { Id = 1, Name = "Tool", ToolCategoryId = db.ToolCategories.First().Id, Quantity = 1, Status = ToolStatus.Available, Condition = ToolCondition.Good, Notes = "baseline" });
@@ -636,8 +921,14 @@ public sealed class EditorLifecycleTests
         public bool Confirm { get; set; }
         public UnsavedChangesChoice Choice { get; set; } = UnsavedChangesChoice.Stay;
         public List<string> Errors { get; } = [];
+        public string? LastConfirmation { get; private set; }
+        public Func<Task<bool>>? ConfirmOverride { get; set; }
         public Task<UnsavedChangesChoice> UnsavedChangesAsync(string action) => Task.FromResult(Choice);
-        public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel") => Task.FromResult(Confirm);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel")
+        {
+            LastConfirmation = message;
+            return ConfirmOverride?.Invoke() ?? Task.FromResult(Confirm);
+        }
         public Task ShowErrorAsync(string title, string message) { Errors.Add(title); return Task.CompletedTask; }
     }
     private sealed class Themes : IApplicationThemeService

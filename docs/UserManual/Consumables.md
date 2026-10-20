@@ -42,7 +42,7 @@ New consumables default to **Not tracked**, current quantity 0, unit **Pieces**,
 | **Description** | Optional; up to 2,000 characters. |
 | **Tracking mode** | Required: Exact quantity, Approximate level, or Not tracked. |
 | **Package size** | Optional nonnegative number in Exact quantity or Approximate level mode. |
-| **Storage location** | Optional shared flat location. The current application cannot create locations. |
+| **Storage location** | Optional shared flat location. Select **Manage** to create or update locations and return to your draft. See [Manage storage locations](SummaryAndLookups.md#manage-storage-locations). |
 | **Seller** | Optional shared seller value. |
 | **Original cost/currency** and converted costs | Optional nonnegative amounts. Original and local amounts each require their own currency code. **Recalculate using preferred currency** uses the fixed mock rates shown in the editor; saved local values retain their currency across preference changes. |
 | **Product URL** | Optional absolute HTTP or HTTPS address; up to 2,048 characters. |

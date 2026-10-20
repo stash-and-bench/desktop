@@ -52,6 +52,6 @@ Database backups do not include that settings file. See [Back up and restore the
 - Tool and consumable deletion is permanent after confirmation.
 - Quick stock changes replace the current value and do not create stock history.
 - Tool-consumable relationships are informational and never reserve or automatically change stock.
-- There is no user page for creating or editing storage locations.
+- [Storage Locations](SummaryAndLookups.md#manage-storage-locations) is shared by tools and consumables; deleting a location clears assignments and keeps inventory records.
 - The application cannot import its own CSV or Excel exports.
 

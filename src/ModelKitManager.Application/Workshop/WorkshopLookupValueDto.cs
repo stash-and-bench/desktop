@@ -7,4 +7,7 @@ public sealed record WorkshopLookupValueDto(
     int SortOrder,
     bool IsActive,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    public string DisplayName => IsActive ? Name : $"{Name} (inactive)";
+}

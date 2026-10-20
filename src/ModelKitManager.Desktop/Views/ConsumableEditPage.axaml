@@ -134,11 +134,12 @@
             <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
               <StackPanel Spacing="5">
                 <TextBlock Text="Storage location" Classes="field-label" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                   <controls:WheelComboBox ItemsSource="{Binding StorageLocations}" SelectedItem="{Binding SelectedStorageLocation}" Classes="form-input">
-                    <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                    <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
                   </controls:WheelComboBox>
                   <Button Grid.Column="1" Content="Clear" Command="{Binding ClearStorageLocationCommand}" />
+                  <Button Grid.Column="2" Content="Manage" Command="{Binding ManageStorageLocationsCommand}" ToolTip.Tip="Manage shared storage locations and return to this draft" />
                 </Grid>
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="5">
