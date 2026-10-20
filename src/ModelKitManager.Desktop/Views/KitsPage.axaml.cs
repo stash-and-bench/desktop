@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Desktop.ViewModels;
 
 namespace ModelKitManager.Desktop.Views;
@@ -31,6 +32,17 @@ public sealed partial class KitsPage : UserControl
         {
             viewModel.EditCommand.Execute(kit);
             e.Handled = true;
+        }
+    }
+
+    private void KitsGrid_OnSorting(object? sender, DataGridColumnEventArgs e)
+    {
+        // Keep header sorting on the same application path as the sort dropdown, including scales.
+        e.Handled = true;
+        if (DataContext is KitsListViewModel viewModel
+            && Enum.TryParse<ModelKitSortField>(e.Column.SortMemberPath, out var field))
+        {
+            viewModel.SortByCommand.Execute(field);
         }
     }
 

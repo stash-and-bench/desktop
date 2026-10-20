@@ -10,6 +10,53 @@ namespace ModelKitManager.Infrastructure.Persistence;
 public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
     : IModelKitStore
 {
+    public async Task<IReadOnlyList<ModelKitListItemDto>> ListItemsAsync(
+        ModelKitListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await ApplyFilters(dbContext.ModelKits.AsNoTracking(), query)
+            .Select(kit => new ModelKitListItemDto
+            {
+                Id = kit.Id,
+                Name = kit.Name,
+                Manufacturer = kit.Manufacturer == null ? null : kit.Manufacturer.Name,
+                ManufacturerCode = kit.ManufacturerCode,
+                Scale = kit.Scale == null ? null : kit.Scale.Name,
+                KitKind = kit.KitKind == null ? null : kit.KitKind.Name,
+                Status = kit.Status,
+                Seller = kit.Seller == null ? null : kit.Seller.Name,
+                BoughtDate = kit.BoughtDate,
+                OriginalCostAmount = kit.OriginalCostAmount,
+                OriginalCostCurrency = kit.OriginalCostCurrency,
+                CostUsd = kit.CostUsd,
+                CostEur = kit.CostEur,
+                CostLocal = kit.CostLocal,
+                LocalCurrencyCode = kit.LocalCurrencyCode,
+                ExternalUrl = kit.ExternalUrl,
+                UpdatedAt = kit.UpdatedAt
+            }).ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> HasAnyAsync(CancellationToken cancellationToken = default)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.ModelKits.AnyAsync(cancellationToken);
+    }
+
+    public async Task<bool> SetStatusAsync(int id, KitStatus status, KitStatus? requiredStatus,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var kit = await dbContext.ModelKits.SingleOrDefaultAsync(
+            kit => kit.Id == id && (!requiredStatus.HasValue || kit.Status == requiredStatus.Value),
+            cancellationToken);
+        if (kit is null) return false;
+        kit.Status = status;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<IReadOnlyList<ModelKit>> ListAsync(CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -130,7 +177,7 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
         IQueryable<ModelKit> query,
         ModelKitListQuery filter)
     {
-        if (!filter.IncludeTrashed)
+        if (!filter.IncludeTrashed && filter.Status != KitStatus.Trashed)
         {
             query = query.Where(modelKit => modelKit.Status != KitStatus.Trashed);
         }
@@ -142,7 +189,10 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
                 EF.Functions.Like(
                     EF.Functions.Collate(modelKit.Name, "NOCASE"),
                     searchPattern,
-                    "\\"));
+                    "\\")
+                || EF.Functions.Like(modelKit.ManufacturerCode, searchPattern, "\\")
+                || (modelKit.Manufacturer != null
+                    && EF.Functions.Like(modelKit.Manufacturer.Name, searchPattern, "\\")));
         }
 
         if (filter.ManufacturerId.HasValue)

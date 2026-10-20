@@ -125,8 +125,25 @@ Important behavior:
   supplied.
 - Deleting a kit is a soft-delete operation: `ModelKitService.DeleteAsync()`
   changes its status to `Trashed`.
-- `EfModelKitStore` owns EF queries and filtering. Application-level sorting and
-  DTO mapping remain in `ModelKitService`.
+- Kits browsing uses `IModelKitStore.ListItemsAsync`, a projection that excludes
+  `Notes` and lookup entity graphs. Keep full entity reads for import/export and
+  focused details. `EfModelKitStore` owns filtering; `ModelKitService` sorts the
+  projected values in C# and supplies display names. Preserve nullable raw lookup
+  names until sorting, then normalize missing display names to empty strings.
+- Kit search matches name, manufacturer code, or manufacturer name using an
+  escaped literal substring. An explicit `Trashed` status includes trash even
+  when `IncludeTrashed` is false. The UI enables Include trash when Trashed is
+  selected and clears that status when Include trash is disabled.
+- `KitsListViewModel` exposes removable active-filter indicators and distinguishes
+  an empty catalog from no matches (including catalogs containing only trash).
+  Clearing filters preserves sorting. Dropdown and grid header sorts use the
+  same application query. Refresh replaces rows in one publication, reselects
+  the current kit by ID if still visible, and reloads its details. Suppress grid
+  selection callbacks during row replacement; discard obsolete list/detail
+  responses. Filtering a selected kit out clears both selection and details.
+- Trash and restore change only kit status through `SetStatusAsync`. Restore
+  accepts only a currently trashed kit and returns it to `Owned` (displayed as
+  Stash); it does not infer a previous status or require unrelated editor fields.
 - `ModelKitManagerDbContext` owns field lengths, relationships, SQLite value
   conversions, and timestamp updates. Dates and currency amounts are stored in
   SQLite `TEXT` columns through explicit converters.
@@ -584,6 +601,14 @@ dotnet test ModelKitManager.slnx -v minimal
 The minimum verification for every change is a successful full solution test
 run and build plus `git diff --check`. For UI changes, also perform focused
 manual verification when it is safe to use the active local database.
+
+`KitsBrowsingTests` verifies projection SQL, all supported sorts, search/filter
+composition, selection races, details, and trash recovery with temporary SQLite
+databases. Its Performance test creates 20,000 kits with 4,000-character memos
+and reports median query time and managed allocation over five warm runs, plus
+view-model load/refresh timings. Run it separately for measurements with
+`dotnet test ModelKitManager.slnx -c Release --filter Category=Performance --logger "console;verbosity=detailed"`.
+These timings exclude visual rendering and are observations, not CI thresholds.
 
 For memo-editor changes, explicitly verify both paths: formatting with no
 selection inserts and selects a placeholder, while formatting existing selected

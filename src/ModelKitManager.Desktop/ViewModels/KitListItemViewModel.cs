@@ -51,6 +51,10 @@ public sealed class KitListItemViewModel
 
     public KitStatus StatusValue { get; }
 
+    public bool IsTrashed => StatusValue == KitStatus.Trashed;
+
+    public bool CanMoveToTrash => !IsTrashed;
+
     public string Seller { get; }
 
     public DateOnly? BoughtDate { get; }
