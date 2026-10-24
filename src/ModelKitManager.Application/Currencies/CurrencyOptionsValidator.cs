@@ -1,3 +1,4 @@
+using ModelKitManager.Application.Configuration;
 using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Application.Currencies;
@@ -10,24 +11,24 @@ public static class CurrencyOptionsValidator
 
         var errors = new List<string>();
 
-        options.BaseCurrencies = NormalizeCurrencyCodes(options.BaseCurrencies, nameof(options.BaseCurrencies), errors).ToArray();
-        options.LocalCurrency = NormalizeCurrencyCode(options.LocalCurrency, nameof(options.LocalCurrency), errors);
-        options.DefaultOriginalCurrency = NormalizeCurrencyCode(options.DefaultOriginalCurrency, nameof(options.DefaultOriginalCurrency), errors);
+        options.BaseCurrencies = NormalizeCurrencyCodes(options.BaseCurrencies, ConfigurationNames.Values.BaseCurrencies, errors).ToArray();
+        options.LocalCurrency = NormalizeCurrencyCode(options.LocalCurrency, ConfigurationNames.Values.LocalCurrency, errors);
+        options.DefaultOriginalCurrency = NormalizeCurrencyCode(options.DefaultOriginalCurrency, ConfigurationNames.Values.DefaultOriginalCurrency, errors);
 
         if (!options.BaseCurrencies.Contains("USD", StringComparer.Ordinal))
         {
-            errors.Add("Currency:BaseCurrencies must include USD.");
+            errors.Add($"{ConfigurationNames.Sections.Currency}:{ConfigurationNames.Values.BaseCurrencies} must include USD.");
         }
 
         if (!options.BaseCurrencies.Contains("EUR", StringComparer.Ordinal))
         {
-            errors.Add("Currency:BaseCurrencies must include EUR.");
+            errors.Add($"{ConfigurationNames.Sections.Currency}:{ConfigurationNames.Values.BaseCurrencies} must include EUR.");
         }
 
         var supportedOriginalCurrencies = CreateSupportedCurrencyCodes();
         if (!supportedOriginalCurrencies.Contains(options.DefaultOriginalCurrency, StringComparer.Ordinal))
         {
-            errors.Add("Currency:DefaultOriginalCurrency is unsupported by the fixed mock rates.");
+            errors.Add($"{ConfigurationNames.Sections.Currency}:{ConfigurationNames.Values.DefaultOriginalCurrency} is unsupported by the fixed mock rates.");
         }
 
         if (errors.Count > 0)
@@ -55,7 +56,7 @@ public static class CurrencyOptionsValidator
     {
         if (values is null)
         {
-            errors.Add($"Currency:{settingName} is required.");
+            errors.Add($"{ConfigurationNames.Sections.Currency}:{settingName} is required.");
             return [];
         }
 
@@ -79,7 +80,7 @@ public static class CurrencyOptionsValidator
     {
         if (!CurrencyCode.TryCreate(value, out var currencyCode))
         {
-            errors.Add($"Currency:{settingName} must be a three-letter ISO 4217 currency code.");
+            errors.Add($"{ConfigurationNames.Sections.Currency}:{settingName} must be a three-letter ISO 4217 currency code.");
             return string.Empty;
         }
 

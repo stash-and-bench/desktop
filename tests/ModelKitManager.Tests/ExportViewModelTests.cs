@@ -17,7 +17,7 @@ public sealed class ExportViewModelTests
         await (excel ? viewModel.ExportExcelCommand : viewModel.ExportCsvCommand).ExecuteAsync(null);
 
         Assert.Equal(excel ? ExportFileKind.Excel : ExportFileKind.Csv, services.Kind);
-        Assert.EndsWith(excel ? ".xlsx" : ".csv", services.SuggestedName);
+        Assert.Equal(excel ? "model-kits-20261024-120000.xlsx" : "model-kits-20261024-120000.csv", services.SuggestedName);
         Assert.StartsWith(excel ? "Excel export saved" : "CSV export saved", viewModel.StatusText);
         Assert.Contains("2", viewModel.StatusText);
         Assert.Contains("KB", viewModel.StatusText);
@@ -190,7 +190,7 @@ public sealed class ExportViewModelTests
         Assert.Empty(services.Errors);
     }
 
-    private static ExportViewModel Create(ExportServices services) => new(services, services, services, services, new CurrencyOptions());
+    private static ExportViewModel Create(ExportServices services) => new(services, services, services, services, new CurrencyOptions(), new TestTimeProvider(3));
 
     private sealed class ExportServices : IModelKitExcelExporter, IModelKitCsvExporter, IExportFileSaveService, IUserDialogService
     {

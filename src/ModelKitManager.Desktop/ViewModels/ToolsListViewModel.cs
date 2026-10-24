@@ -19,6 +19,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     private readonly IExternalLinkService _externalLinks;
     private readonly CurrencyOptions _currencyOptions;
     private readonly ILocalCurrencySettingsService _localCurrencySettings;
+    private readonly TimeProvider _timeProvider;
     private CancellationTokenSource? _refreshDebounce;
     private bool _isInitialized;
     private bool _suppressRefresh;
@@ -79,8 +80,9 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         IWorkshopLookupService workshopLookups,
         IUserDialogService dialogs,
         IExternalLinkService externalLinks,
-        CurrencyOptions currencyOptions,
-        ILocalCurrencySettingsService localCurrencySettings)
+        CurrencyOptions options,
+        ILocalCurrencySettingsService localCurrencySettings,
+        TimeProvider timeProvider)
         : base("Tools", "Workshop inventory")
     {
         _workshop = workshop;
@@ -88,8 +90,9 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         _workshopLookups = workshopLookups;
         _dialogs = dialogs;
         _externalLinks = externalLinks;
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
         _localCurrencySettings = localCurrencySettings;
+        _timeProvider = timeProvider;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
 
@@ -964,7 +967,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     {
         try
         {
-            await Task.Delay(250, cancellationToken);
+            await Task.Delay(TimeSpan.FromMilliseconds(250), _timeProvider, cancellationToken);
             await RefreshCoreAsync(cancellationToken);
         }
         catch (OperationCanceledException)

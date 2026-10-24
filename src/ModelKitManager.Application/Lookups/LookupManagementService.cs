@@ -5,13 +5,26 @@ using ModelKitManager.Domain.Scales;
 
 namespace ModelKitManager.Application.Lookups;
 
-public sealed class LookupManagementService(
-    ILookupStore<Manufacturer> manufacturers,
-    ILookupStore<Scale> scales,
-    ILookupStore<Seller> sellers,
-    ILookupStore<KitKind> kitKinds)
+public sealed class LookupManagementService
     : ILookupManagementService
 {
+    private readonly ILookupStore<Manufacturer> _manufacturers;
+    private readonly ILookupStore<Scale> _scales;
+    private readonly ILookupStore<Seller> _sellers;
+    private readonly ILookupStore<KitKind> _kitKinds;
+
+    public LookupManagementService(
+        ILookupStore<Manufacturer> manufacturers,
+        ILookupStore<Scale> scales,
+        ILookupStore<Seller> sellers,
+        ILookupStore<KitKind> kitKinds)
+    {
+        _manufacturers = manufacturers;
+        _scales = scales;
+        _sellers = sellers;
+        _kitKinds = kitKinds;
+    }
+
     private const int MaxNameLength = 100;
 
     public Task<IReadOnlyList<LookupValueDto>> ListAsync(
@@ -21,10 +34,10 @@ public sealed class LookupManagementService(
     {
         return lookupType switch
         {
-            LookupType.Manufacturer => ListAsync(manufacturers, activeOnly, cancellationToken),
+            LookupType.Manufacturer => ListAsync(_manufacturers, activeOnly, cancellationToken),
             LookupType.Scale => ListScalesAsync(activeOnly, cancellationToken),
-            LookupType.Seller => ListAsync(sellers, activeOnly, cancellationToken),
-            LookupType.KitKind => ListAsync(kitKinds, activeOnly, cancellationToken),
+            LookupType.Seller => ListAsync(_sellers, activeOnly, cancellationToken),
+            LookupType.KitKind => ListAsync(_kitKinds, activeOnly, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
         };
     }
@@ -36,10 +49,10 @@ public sealed class LookupManagementService(
     {
         return lookupType switch
         {
-            LookupType.Manufacturer => CreateAsync(manufacturers, name, cancellationToken),
-            LookupType.Scale => CreateAsync(scales, name, cancellationToken),
-            LookupType.Seller => CreateAsync(sellers, name, cancellationToken),
-            LookupType.KitKind => CreateAsync(kitKinds, name, cancellationToken),
+            LookupType.Manufacturer => CreateAsync(_manufacturers, name, cancellationToken),
+            LookupType.Scale => CreateAsync(_scales, name, cancellationToken),
+            LookupType.Seller => CreateAsync(_sellers, name, cancellationToken),
+            LookupType.KitKind => CreateAsync(_kitKinds, name, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
         };
     }
@@ -52,10 +65,10 @@ public sealed class LookupManagementService(
     {
         return lookupType switch
         {
-            LookupType.Manufacturer => UpdateAsync(manufacturers, id, name, cancellationToken),
-            LookupType.Scale => UpdateAsync(scales, id, name, cancellationToken),
-            LookupType.Seller => UpdateAsync(sellers, id, name, cancellationToken),
-            LookupType.KitKind => UpdateAsync(kitKinds, id, name, cancellationToken),
+            LookupType.Manufacturer => UpdateAsync(_manufacturers, id, name, cancellationToken),
+            LookupType.Scale => UpdateAsync(_scales, id, name, cancellationToken),
+            LookupType.Seller => UpdateAsync(_sellers, id, name, cancellationToken),
+            LookupType.KitKind => UpdateAsync(_kitKinds, id, name, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
         };
     }
@@ -68,10 +81,10 @@ public sealed class LookupManagementService(
     {
         return lookupType switch
         {
-            LookupType.Manufacturer => SetActiveAsync(manufacturers, id, isActive, cancellationToken),
-            LookupType.Scale => SetActiveAsync(scales, id, isActive, cancellationToken),
-            LookupType.Seller => SetActiveAsync(sellers, id, isActive, cancellationToken),
-            LookupType.KitKind => SetActiveAsync(kitKinds, id, isActive, cancellationToken),
+            LookupType.Manufacturer => SetActiveAsync(_manufacturers, id, isActive, cancellationToken),
+            LookupType.Scale => SetActiveAsync(_scales, id, isActive, cancellationToken),
+            LookupType.Seller => SetActiveAsync(_sellers, id, isActive, cancellationToken),
+            LookupType.KitKind => SetActiveAsync(_kitKinds, id, isActive, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
         };
     }
@@ -91,7 +104,7 @@ public sealed class LookupManagementService(
         bool activeOnly,
         CancellationToken cancellationToken)
     {
-        var lookups = await scales.ListAsync(activeOnly, cancellationToken);
+        var lookups = await _scales.ListAsync(activeOnly, cancellationToken);
 
         return lookups
             .OrderBy(lookup => lookup.Name, ModelScaleComparer.Instance)

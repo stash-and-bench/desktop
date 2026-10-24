@@ -6,25 +6,38 @@ using ModelKitManager.Domain.Scales;
 
 namespace ModelKitManager.Application.Lookups;
 
-public sealed class KitLookupService(
-    ILookupStore<Manufacturer> manufacturers,
-    ILookupStore<Scale> scales,
-    ILookupStore<Seller> sellers,
-    ILookupStore<KitKind> kitKinds)
+public sealed class KitLookupService
     : IKitLookupService
 {
+    private readonly ILookupStore<Manufacturer> _manufacturers;
+    private readonly ILookupStore<Scale> _scales;
+    private readonly ILookupStore<Seller> _sellers;
+    private readonly ILookupStore<KitKind> _kitKinds;
+
+    public KitLookupService(
+        ILookupStore<Manufacturer> manufacturers,
+        ILookupStore<Scale> scales,
+        ILookupStore<Seller> sellers,
+        ILookupStore<KitKind> kitKinds)
+    {
+        _manufacturers = manufacturers;
+        _scales = scales;
+        _sellers = sellers;
+        _kitKinds = kitKinds;
+    }
+
     public Task<IReadOnlyList<LookupItemDto>> ListManufacturersAsync(
         bool activeOnly = true,
         CancellationToken cancellationToken = default)
     {
-        return ListLookupAsync(manufacturers, activeOnly, cancellationToken);
+        return ListLookupAsync(_manufacturers, activeOnly, cancellationToken);
     }
 
     public async Task<IReadOnlyList<LookupItemDto>> ListScalesAsync(
         bool activeOnly = true,
         CancellationToken cancellationToken = default)
     {
-        var lookups = await scales.ListAsync(activeOnly, cancellationToken);
+        var lookups = await _scales.ListAsync(activeOnly, cancellationToken);
 
         return lookups
             .OrderBy(lookup => lookup.Name, ModelScaleComparer.Instance)
@@ -37,14 +50,14 @@ public sealed class KitLookupService(
         bool activeOnly = true,
         CancellationToken cancellationToken = default)
     {
-        return ListLookupAsync(sellers, activeOnly, cancellationToken);
+        return ListLookupAsync(_sellers, activeOnly, cancellationToken);
     }
 
     public Task<IReadOnlyList<LookupItemDto>> ListKitKindsAsync(
         bool activeOnly = true,
         CancellationToken cancellationToken = default)
     {
-        return ListLookupAsync(kitKinds, activeOnly, cancellationToken);
+        return ListLookupAsync(_kitKinds, activeOnly, cancellationToken);
     }
 
     public IReadOnlyList<KitStatusLookupItemDto> ListKitStatuses()

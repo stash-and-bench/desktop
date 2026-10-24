@@ -28,6 +28,68 @@ namespace ModelKitManager.Tests;
 
 public sealed partial class EditorLifecycleTests
 {
+    [Theory]
+    [InlineData("Kits")]
+    [InlineData("Tools")]
+    [InlineData("Consumables")]
+    public async Task InventorySearchDebouncesLatestInputAndExplicitRefreshCancelsTimer(string inventory)
+    {
+        using var fixture = new Fixture();
+        Action<string> search;
+        Func<Task> refresh;
+        string method;
+        ServiceProxy proxy;
+        switch (inventory)
+        {
+            case "Kits":
+                var kits = fixture.Services.GetRequiredService<KitsListViewModel>();
+                await kits.InitializeAsync();
+                search = value => kits.SearchText = value;
+                refresh = () => kits.RefreshCommand.ExecuteAsync(null);
+                method = nameof(IModelKitService.ListAsync);
+                proxy = fixture.Kits;
+                break;
+            case "Tools":
+                var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
+                await tools.InitializeAsync();
+                search = value => tools.SearchText = value;
+                refresh = () => tools.RefreshCommand.ExecuteAsync(null);
+                method = nameof(IWorkshopService.ListToolItemsAsync);
+                proxy = fixture.Workshop;
+                break;
+            default:
+                var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();
+                await consumables.InitializeAsync();
+                search = value => consumables.SearchText = value;
+                refresh = () => consumables.RefreshCommand.ExecuteAsync(null);
+                method = nameof(IWorkshopService.ListConsumableItemsAsync);
+                proxy = fixture.Workshop;
+                break;
+        }
+        var requests = new List<string?>();
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        proxy.Overrides[method] = (operation, args) =>
+        {
+            requests.Add((string?)args[0]!.GetType().GetProperty("SearchText")!.GetValue(args[0]));
+            requested.TrySetResult();
+            return operation.Invoke(proxy.Target, args);
+        };
+        search("old");
+        fixture.Clock.Advance(TimeSpan.FromMilliseconds(249));
+        Assert.Empty(requests);
+        search("latest");
+        fixture.Clock.Advance(TimeSpan.FromMilliseconds(249));
+        Assert.Empty(requests);
+        fixture.Clock.Advance(TimeSpan.FromMilliseconds(1));
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(new[] { "latest" }, requests);
+
+        search("explicit");
+        await refresh();
+        fixture.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(new[] { "latest", "explicit" }, requests);
+    }
+
     [Fact]
     public async Task Summary_DrilldownsMatchCatalogAndReturningRefreshesEditsTrashAndLookupChanges()
     {
@@ -495,6 +557,7 @@ public sealed partial class EditorLifecycleTests
             return rows;
         }
         editor.SearchText = "old search";
+        fixture.Clock.Advance(TimeSpan.FromMilliseconds(250));
         // Let the debounce start a request that ignores its canceled token.
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         fixture.Workshop.Overrides.Remove(method);
@@ -507,7 +570,7 @@ public sealed partial class EditorLifecycleTests
         release.SetResult();
         await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
         // Also cross the pending debounce boundary: Refresh must cancel it.
-        await Task.Delay(350);
+        fixture.Clock.Advance(TimeSpan.FromMilliseconds(350));
         Assert.Same(selection, fromTool ? (object?)editor.SelectedConsumableCandidate : editor.SelectedToolCandidate);
         Assert.Equal(status, editor.StatusText);
         Assert.Null(editor.FormValidationMessage);
@@ -758,12 +821,20 @@ public sealed partial class EditorLifecycleTests
         Assert.Empty(fixture.Dialogs.Errors);
     }
 
-    private sealed class MaintenanceTimeProvider(DateTimeOffset utcNow, int offsetHours = 0) : TimeProvider
+    private sealed class MaintenanceTimeProvider : TimeProvider
     {
-        public DateTimeOffset UtcNow { get; set; } = utcNow;
+        public MaintenanceTimeProvider(
+            DateTimeOffset utcNow,
+            int offsetHours = 0)
+        {
+            UtcNow = utcNow;
+            LocalTimeZone = TimeZoneInfo.CreateCustomTimeZone(
+                "Maintenance test zone", TimeSpan.FromHours(offsetHours), "Maintenance test zone", "Maintenance test zone");
+        }
+
+        public DateTimeOffset UtcNow { get; set; }
         public override DateTimeOffset GetUtcNow() => UtcNow;
-        public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone(
-            "Maintenance test zone", TimeSpan.FromHours(offsetHours), "Maintenance test zone", "Maintenance test zone");
+        public override TimeZoneInfo LocalTimeZone { get; }
     }
 
     [Fact]
@@ -1404,7 +1475,7 @@ public sealed partial class EditorLifecycleTests
             CostEur = 9.2m,
             CostLocal = 410,
             LocalCurrencyCode = "UAH",
-            ExchangeRateUpdatedAt = DateTimeOffset.UtcNow
+            ExchangeRateUpdatedAt = new TestTimeProvider().GetUtcNow()
         });
         await conversion;
         await reset;
@@ -1845,6 +1916,7 @@ public sealed partial class EditorLifecycleTests
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "ModelKitManager.Tests", Guid.NewGuid().ToString("N"));
         public ServiceProvider Services { get; }
+        public TestTimeProvider Clock { get; } = new();
         public Dialogs Dialogs { get; } = new();
         public PhotoProcessor Photos { get; } = new();
         public ServiceProxy Kits = null!;
@@ -1859,7 +1931,7 @@ public sealed partial class EditorLifecycleTests
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddSingleton(new ModelKitManager.Desktop.Configuration.DesktopSettingsStore(Path.Combine(_root, "desktop-settings.json")));
-            if (timeProvider is not null) services.AddSingleton(timeProvider);
+            services.AddSingleton<TimeProvider>(timeProvider ?? Clock);
             services.AddSingleton(new DatabaseBackupOptions { UseOneDriveWhenAvailable = false, FallbackBackupFolder = Path.Combine(_root, "Backups") });
             services.AddApplication();
             services.AddInfrastructure(Path.Combine(_root, "test.db"));

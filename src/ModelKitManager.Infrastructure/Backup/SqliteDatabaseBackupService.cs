@@ -9,30 +9,32 @@ namespace ModelKitManager.Infrastructure.Backup;
 public sealed class SqliteDatabaseBackupService
     : IDatabaseBackupService, IDatabaseBackupLocationProvider
 {
-    private const string BackupFolderName = "Backups";
     private const string BackupFilePrefix = "model-kits-backup";
 
     private readonly IDbContextFactory<ModelKitManagerDbContext>
         _dbContextFactory;
     private readonly ModelKitDatabaseOptions _databaseOptions;
-    private readonly DatabaseBackupOptions _backupOptions;
+    private readonly DatabaseBackupDestinationResolver _destinationResolver;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<SqliteDatabaseBackupService> _logger;
 
     public SqliteDatabaseBackupService(
         IDbContextFactory<ModelKitManagerDbContext> dbContextFactory,
-        ModelKitDatabaseOptions databaseOptions,
-        DatabaseBackupOptions backupOptions,
-        ILogger<SqliteDatabaseBackupService> logger)
+        ModelKitDatabaseOptions options,
+        DatabaseBackupDestinationResolver destinationResolver,
+        ILogger<SqliteDatabaseBackupService> logger,
+        TimeProvider timeProvider)
     {
         _dbContextFactory = dbContextFactory;
-        _databaseOptions = databaseOptions;
-        _backupOptions = backupOptions;
+        _databaseOptions = options;
+        _destinationResolver = destinationResolver;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
     public DatabaseBackupLocations GetLocations()
     {
-        var destination = ResolveBackupDestination();
+        var destination = _destinationResolver.Resolve();
 
         return new DatabaseBackupLocations(
             _databaseOptions.DatabasePath,
@@ -60,7 +62,7 @@ public sealed class SqliteDatabaseBackupService
         {
             Directory.CreateDirectory(locations.BackupDestinationPath);
 
-            var backupPath = CreateAvailableBackupPath(locations.BackupDestinationPath, DateTime.Now);
+            var backupPath = CreateAvailableBackupPath(locations.BackupDestinationPath, _timeProvider.GetLocalNow().DateTime);
             var backupSql = $"VACUUM INTO {CreateSqlStringLiteral(backupPath)}";
 
             await using var dbContext =
@@ -84,57 +86,6 @@ public sealed class SqliteDatabaseBackupService
         }
     }
 
-    private BackupDestinationResolution ResolveBackupDestination()
-    {
-        var oneDriveRoot = Environment.GetEnvironmentVariable("OneDrive");
-        if (_backupOptions.UseOneDriveWhenAvailable
-            && !string.IsNullOrWhiteSpace(oneDriveRoot))
-        {
-            var expandedOneDriveRoot = Environment.ExpandEnvironmentVariables(oneDriveRoot.Trim());
-            if (Directory.Exists(expandedOneDriveRoot))
-            {
-                return BackupDestinationResolution.Available(
-                    Path.Combine(expandedOneDriveRoot, ModelKitManagerDatabase.ApplicationFolderName, BackupFolderName),
-                    "OneDrive backup folder");
-            }
-        }
-
-        var fallbackBackupFolder = ResolveFallbackBackupFolder();
-        if (!string.IsNullOrWhiteSpace(fallbackBackupFolder))
-        {
-            var description = !_backupOptions.UseOneDriveWhenAvailable
-                ? "Configured backup folder"
-                : string.IsNullOrWhiteSpace(oneDriveRoot)
-                    ? "Configured fallback backup folder because the OneDrive environment variable is not available"
-                    : "Configured fallback backup folder because the OneDrive folder could not be found";
-
-            return BackupDestinationResolution.Available(fallbackBackupFolder, description);
-        }
-
-        var failure = !_backupOptions.UseOneDriveWhenAvailable
-            ? "No backup folder is configured."
-            : string.IsNullOrWhiteSpace(oneDriveRoot)
-            ? "OneDrive environment variable is not available and no fallback backup folder is configured."
-            : $"OneDrive folder could not be found at {oneDriveRoot} and no fallback backup folder is configured.";
-
-        return BackupDestinationResolution.Unavailable(failure);
-    }
-
-    private string? ResolveFallbackBackupFolder()
-    {
-        if (string.IsNullOrWhiteSpace(_backupOptions.FallbackBackupFolder))
-        {
-            return null;
-        }
-
-        var expandedPath = Environment.ExpandEnvironmentVariables(
-            _backupOptions.FallbackBackupFolder.Trim());
-
-        return string.IsNullOrWhiteSpace(expandedPath)
-            ? null
-            : Path.GetFullPath(expandedPath);
-    }
-
     private static string CreateAvailableBackupPath(string backupDestinationPath, DateTime timestamp)
     {
         var timestampText = timestamp.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
@@ -152,18 +103,5 @@ public sealed class SqliteDatabaseBackupService
     private static string CreateSqlStringLiteral(string value)
     {
         return $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
-    }
-
-    private sealed record BackupDestinationResolution(string? Path, bool IsAvailable, string Description)
-    {
-        public static BackupDestinationResolution Available(string path, string description)
-        {
-            return new BackupDestinationResolution(path, true, description);
-        }
-
-        public static BackupDestinationResolution Unavailable(string description)
-        {
-            return new BackupDestinationResolution(null, false, description);
-        }
     }
 }

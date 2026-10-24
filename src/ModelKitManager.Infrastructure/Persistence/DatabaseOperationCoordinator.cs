@@ -4,8 +4,15 @@ using ModelKitManager.Application.Backup;
 namespace ModelKitManager.Infrastructure.Persistence;
 
 /// <summary>Leases cover entire context lifetimes, including open readers and transactions.</summary>
-public sealed class DatabaseOperationCoordinator(ILogger<DatabaseOperationCoordinator> logger) : IDatabaseOperationState
+public sealed class DatabaseOperationCoordinator : IDatabaseOperationState
 {
+    private readonly ILogger<DatabaseOperationCoordinator> _logger;
+
+    public DatabaseOperationCoordinator(ILogger<DatabaseOperationCoordinator> logger)
+    {
+        _logger = logger;
+    }
+
     private readonly object _sync = new();
     private int _contextCount;
     private TaskCompletionSource? _drained;
@@ -97,19 +104,29 @@ public sealed class DatabaseOperationCoordinator(ILogger<DatabaseOperationCoordi
         foreach (EventHandler handler in handlers.GetInvocationList())
         {
             try { handler(this, EventArgs.Empty); }
-            catch (Exception ex) { logger.LogError(ex, "Database availability observer failed."); }
+            catch (Exception ex) { _logger.LogError(ex, "Database availability observer failed."); }
         }
     }
 
-    private sealed class ContextLease(DatabaseOperationCoordinator owner) : IDisposable
+    private sealed class ContextLease : IDisposable
     {
-        private DatabaseOperationCoordinator? _owner = owner;
+        public ContextLease(DatabaseOperationCoordinator owner)
+        {
+            _owner = owner;
+        }
+
+        private DatabaseOperationCoordinator? _owner;
         public void Dispose() => Interlocked.Exchange(ref _owner, null)?.ExitContext();
     }
 
-    private sealed class RestoreLease(DatabaseOperationCoordinator owner) : IDisposable
+    private sealed class RestoreLease : IDisposable
     {
-        private DatabaseOperationCoordinator? _owner = owner;
+        public RestoreLease(DatabaseOperationCoordinator owner)
+        {
+            _owner = owner;
+        }
+
+        private DatabaseOperationCoordinator? _owner;
         public void Dispose() => Interlocked.Exchange(ref _owner, null)?.EndRestore();
     }
 }

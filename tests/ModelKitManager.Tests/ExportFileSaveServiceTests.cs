@@ -213,9 +213,16 @@ public sealed class ExportFileSaveServiceTests
         Assert.Empty(Directory.GetFileSystemEntries(environment.RootPath));
     }
 
-    private sealed class InlineProgress(Action<ExportSaveProgress> report) : IProgress<ExportSaveProgress>
+    private sealed class InlineProgress : IProgress<ExportSaveProgress>
     {
-        public void Report(ExportSaveProgress value) => report(value);
+        private readonly Action<ExportSaveProgress> _report;
+
+        public InlineProgress(Action<ExportSaveProgress> report)
+        {
+            _report = report;
+        }
+
+        public void Report(ExportSaveProgress value) => _report(value);
     }
 
     private sealed class ObservedFiles : LocalExportFileOperations
@@ -236,9 +243,16 @@ public sealed class ExportFileSaveServiceTests
         }
     }
 
-    internal sealed class FailingFiles(string failure) : LocalExportFileOperations
+    internal sealed class FailingFiles : LocalExportFileOperations
     {
-        public override FileStream CreateTemporaryFile(string path) => failure switch
+        private readonly string _failure;
+
+        public FailingFiles(string failure)
+        {
+            _failure = failure;
+        }
+
+        public override FileStream CreateTemporaryFile(string path) => _failure switch
         {
             "create" => throw new IOException("Injected staging-file creation failure"),
             "write" => new PartialWriteFailureStream(path),
@@ -246,19 +260,24 @@ public sealed class ExportFileSaveServiceTests
         };
         public override void FlushToDisk(FileStream stream)
         {
-            if (failure == "flush") throw new IOException("Injected disk-full failure during flush");
+            if (_failure == "flush") throw new IOException("Injected disk-full failure during flush");
             base.FlushToDisk(stream);
         }
         public override void Commit(string temporaryPath, string destinationPath, bool overwrite)
         {
-            if (failure == "commit") throw new IOException("Injected replacement failure");
+            if (_failure == "commit") throw new IOException("Injected replacement failure");
             base.Commit(temporaryPath, destinationPath, overwrite);
         }
     }
 
-    private sealed class PartialWriteFailureStream(string path)
-        : FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous)
+    private sealed class PartialWriteFailureStream
+        : FileStream
     {
+        public PartialWriteFailureStream(string path)
+            : base(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous)
+        {
+        }
+
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
             await base.WriteAsync(buffer[..Math.Min(4, buffer.Length)], cancellationToken);

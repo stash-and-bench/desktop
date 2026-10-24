@@ -374,8 +374,19 @@ public sealed class ConsumableQuickActionTests
         Assert.Empty(fixture.Dialogs.Errors);
     }
 
-    private sealed class ReadGate(int participants, bool autoRelease = true)
+    private sealed class ReadGate
     {
+        private readonly int _participants;
+        private readonly bool _autoRelease;
+
+        public ReadGate(
+            int participants,
+            bool autoRelease = true)
+        {
+            _participants = participants;
+            _autoRelease = autoRelease;
+        }
+
         private int _reads;
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -386,10 +397,10 @@ public sealed class ConsumableQuickActionTests
             async Task<Consumable?> ReadAsync(object?[] args)
             {
                 var result = await store.GetConsumableAsync((int)args[0]!, (CancellationToken)args[1]!);
-                if (Interlocked.Increment(ref _reads) == participants)
+                if (Interlocked.Increment(ref _reads) == _participants)
                 {
                     Entered.TrySetResult();
-                    if (autoRelease) Release.TrySetResult();
+                    if (_autoRelease) Release.TrySetResult();
                 }
                 await Release.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 return result;
@@ -462,7 +473,7 @@ public sealed class ConsumableQuickActionTests
         public IWorkshopService Service(IWorkshopStore store) => ActivatorUtilities.CreateInstance<WorkshopService>(Services, store);
         public ConsumablesListViewModel List(IWorkshopService? workshop = null) => new(workshop ?? Workshop,
             Services.GetRequiredService<IKitLookupService>(), Services.GetRequiredService<IWorkshopLookupService>(),
-            Dialogs, new ExternalLinks(), Services.GetRequiredService<CurrencyOptions>(), new LocalCurrency());
+            Dialogs, new ExternalLinks(), Services.GetRequiredService<CurrencyOptions>(), new LocalCurrency(), new TestTimeProvider());
         public void Dispose()
         {
             Services.Dispose();
@@ -471,10 +482,21 @@ public sealed class ConsumableQuickActionTests
         }
     }
 
-    private sealed class ConnectionFactory(SqliteConnection connection, TimeProvider clock) : IDbContextFactory<ModelKitManagerDbContext>
+    private sealed class ConnectionFactory : IDbContextFactory<ModelKitManagerDbContext>
     {
+        private readonly SqliteConnection _connection;
+        private readonly TimeProvider _clock;
+
+        public ConnectionFactory(
+            SqliteConnection connection,
+            TimeProvider timeProvider)
+        {
+            _connection = connection;
+            _clock = timeProvider;
+        }
+
         public ModelKitManagerDbContext CreateDbContext() => new(
-            new DbContextOptionsBuilder<ModelKitManagerDbContext>().UseSqlite(connection).Options, clock);
+            new DbContextOptionsBuilder<ModelKitManagerDbContext>().UseSqlite(_connection).Options, _clock);
     }
 
     private sealed class FixedClock : TimeProvider

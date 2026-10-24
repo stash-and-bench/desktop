@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using ModelKitManager.Application.Configuration;
 using ModelKitManager.Infrastructure.Persistence;
 
 namespace ModelKitManager.Desktop.Services;
@@ -8,7 +10,7 @@ namespace ModelKitManager.Desktop.Services;
 public sealed record DesktopStartupPaths(string ConfigurationPath, string SettingsPath, string DatabasePath)
 {
     public static DesktopStartupPaths Default => new(
-        Path.Combine(AppContext.BaseDirectory, "appsettings.json"),
+        Path.Combine(AppContext.BaseDirectory, ConfigurationNames.SettingsFileName),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModelKitManager", "desktop-settings.json"),
         ModelKitManagerDatabase.GetDefaultDatabasePath());
 }
@@ -52,8 +54,11 @@ internal static class DesktopStartup
             var services = new ServiceCollection();
             services.AddSingleton(diagnostics);
             services.AddLogging(builder => builder.AddProvider(diagnostics));
-            services.AddDesktop(paths, () => stage = StartupStage.Database);
+            services.AddDesktop(paths);
             provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+            // This desktop application has no generic host to run ValidateOnStart.
+            provider.GetRequiredService<IStartupValidator>().Validate();
+            stage = StartupStage.Database;
             logger.LogInformation("Database initialization starting.");
             using (var scope = provider.CreateScope())
                 scope.ServiceProvider.GetRequiredService<ModelKitManagerDatabaseInitializer>().Initialize();

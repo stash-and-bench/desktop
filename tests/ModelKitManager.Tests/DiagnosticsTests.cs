@@ -19,7 +19,7 @@ public sealed class DiagnosticsTests
         using var files = new Files();
         for (var run = 0; run < 2; run++)
         {
-            using var diagnostics = new LocalDiagnostics(files.Logs, maximumBytes: 2048, retainedFiles: 3);
+            using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), files.Logs, maximumBytes: 2048, retainedFiles: 3);
             var logger = diagnostics.CreateLogger("ModelKitManager.Test");
             Parallel.For(0, 30, _ => logger.LogError(new IOException(new string('x', 10000)), new string('y', 5000)));
             logger.LogInformation("Newest operation completed.");
@@ -36,13 +36,13 @@ public sealed class DiagnosticsTests
         using var files = new Files();
         var blocked = Path.Combine(files.Root, "blocked");
         File.WriteAllText(blocked, "keep");
-        using (var diagnostics = new LocalDiagnostics(blocked, files.Logs))
+        using (var diagnostics = new LocalDiagnostics(new TestTimeProvider(), blocked, files.Logs))
         {
             Assert.True(diagnostics.IsAvailable);
             Assert.Equal(files.Logs, diagnostics.LogDirectory);
             Assert.Contains(files.Logs, diagnostics.LocationMessage);
         }
-        using (var diagnostics = new LocalDiagnostics(blocked, blocked))
+        using (var diagnostics = new LocalDiagnostics(new TestTimeProvider(), blocked, blocked))
         {
             Assert.False(diagnostics.IsAvailable);
             Assert.Contains("could not be written", diagnostics.LocationMessage);
@@ -56,7 +56,7 @@ public sealed class DiagnosticsTests
     public void Logging_RedactsMemoPhotoCsvAndSqlPayloads_ButKeepsExceptionChainAndCodes()
     {
         using var files = new Files();
-        using var diagnostics = new LocalDiagnostics(files.Logs);
+        using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), files.Logs);
         var secret = "PRIVATE_MEMO_PHOTO_OR_CSV_CONTENT";
         Exception exception;
         try { throw new InvalidOperationException(secret, new SqliteException(secret, 14)); }
@@ -85,7 +85,7 @@ public sealed class DiagnosticsTests
         File.WriteAllText(files.Paths.ConfigurationPath, configuration);
         var original = new byte[] { 1, 2, 3, 4, 5 };
         File.WriteAllBytes(files.Paths.DatabasePath, original);
-        using var diagnostics = new LocalDiagnostics(files.Logs);
+        using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), files.Logs);
         var shellStarted = false;
         var result = DesktopStartup.Start(diagnostics, files.Paths, _ => shellStarted = true);
         Assert.Null(result.Services);
@@ -105,7 +105,7 @@ public sealed class DiagnosticsTests
         using var files = new Files();
         Directory.CreateDirectory(files.Paths.DatabasePath); // SQLite cannot open a directory as a database.
         File.WriteAllText(Path.Combine(files.Paths.DatabasePath, "keep.txt"), "keep");
-        using var diagnostics = new LocalDiagnostics(files.Logs);
+        using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), files.Logs);
         var result = DesktopStartup.Start(diagnostics, files.Paths, _ => throw new Xunit.Sdk.XunitException("Shell must not start"));
         Assert.Null(result.Services);
         Assert.Equal(StartupStage.Database, result.Failure?.Stage);
@@ -120,7 +120,7 @@ public sealed class DiagnosticsTests
         using var files = new Files();
         var original = System.Text.Encoding.UTF8.GetBytes("This is not a SQLite database. Preserve it.");
         File.WriteAllBytes(files.Paths.DatabasePath, original);
-        using var diagnostics = new LocalDiagnostics(files.Logs);
+        using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), files.Logs);
         var result = DesktopStartup.Start(diagnostics, files.Paths);
         Assert.Equal(StartupStage.Database, result.Failure?.Stage);
         Assert.Equal(original, File.ReadAllBytes(files.Paths.DatabasePath));
@@ -139,7 +139,7 @@ public sealed class DiagnosticsTests
             command.CommandText = "CREATE TABLE Manufacturers (Id INTEGER PRIMARY KEY, Name TEXT); INSERT INTO Manufacturers VALUES (1, 'Keep existing data');";
             command.ExecuteNonQuery();
         }
-        using var diagnostics = new LocalDiagnostics(files.Logs);
+        using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), files.Logs);
         var result = DesktopStartup.Start(diagnostics, files.Paths, _ => throw new Xunit.Sdk.XunitException("Shell must not start"));
         Assert.Null(result.Services);
         Assert.Equal(StartupStage.Database, result.Failure?.Stage);
@@ -157,7 +157,7 @@ public sealed class DiagnosticsTests
     public async Task Startup_Success_UsesIsolatedPaths_AndOperationFailuresAreLoggedWithStableMessages()
     {
         using var files = new Files();
-        using var diagnostics = new LocalDiagnostics(files.Logs);
+        using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), files.Logs);
         var shellStarted = false;
         var result = DesktopStartup.Start(diagnostics, files.Paths, _ => shellStarted = true);
         Assert.Null(result.Failure);
@@ -170,7 +170,7 @@ public sealed class DiagnosticsTests
         var kitService = EditorLifecycleTests.ServiceProxy.Wrap(services.GetRequiredService<IModelKitService>(), out var kits);
         var lookups = services.GetRequiredService<IKitLookupService>();
         var list = new KitsListViewModel(kitService, lookups, dialogs, new StubExternalLinkService(),
-            new(), new StubLocalCurrencySettingsService());
+            new(), new StubLocalCurrencySettingsService(), new TestTimeProvider());
         var editor = new KitEditViewModel(kitService, lookups, dialogs, new StubCurrencyConversionService(),
             new(), new StubLocalCurrencySettingsService());
         var failure = new IOException("PRIVATE_MEMO_PHOTO_CONTENT");
@@ -200,7 +200,7 @@ public sealed class DiagnosticsTests
     public async Task RealDatabaseOperationFailures_KeepDraftAndSavedData_AndLogWithoutMemo()
     {
         using var files = new Files();
-        using var diagnostics = new LocalDiagnostics(files.Logs);
+        using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), files.Logs);
         var startup = DesktopStartup.Start(diagnostics, files.Paths);
         Assert.Null(startup.Failure);
         using var services = startup.Services!;
@@ -236,7 +236,7 @@ public sealed class DiagnosticsTests
 
         using (var db = factory.CreateDbContext()) db.Database.ExecuteSqlRaw("DROP TABLE ModelKits;");
         var list = new KitsListViewModel(kits, lookups, dialogs, new StubExternalLinkService(),
-            new(), new StubLocalCurrencySettingsService());
+            new(), new StubLocalCurrencySettingsService(), new TestTimeProvider());
         await list.InitializeAsync();
         Assert.Contains(dialogs.Errors, error => error.Message == "The kit collection could not be loaded." && error.Exception is SqliteException);
         var log = files.ReadLogs();
@@ -246,15 +246,22 @@ public sealed class DiagnosticsTests
         Assert.DoesNotContain("Saved memo", log);
     }
 
-    private sealed class LoggedDialogs(LocalDiagnostics diagnostics) : IUserDialogService
+    private sealed class LoggedDialogs : IUserDialogService
     {
+        private readonly LocalDiagnostics _diagnostics;
+
+        public LoggedDialogs(LocalDiagnostics diagnostics)
+        {
+            _diagnostics = diagnostics;
+        }
+
         public List<(string Message, Exception Exception)> Errors { get; } = [];
         public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel") => Task.FromResult(true);
         public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
         public Task ShowErrorAsync(string title, string message, Exception exception)
         {
             Errors.Add((message, exception));
-            diagnostics.CreateLogger("ModelKitManager.Operation").LogError(exception, "Operation failed.");
+            _diagnostics.CreateLogger("ModelKitManager.Operation").LogError(exception, "Operation failed.");
             return Task.CompletedTask;
         }
     }

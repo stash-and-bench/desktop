@@ -4,11 +4,18 @@ using ModelKitManager.Infrastructure.Persistence;
 
 namespace ModelKitManager.Infrastructure.Backup;
 
-internal sealed class RestoreCompatibilityValidator(TimeProvider timeProvider)
+internal sealed class RestoreCompatibilityValidator
 {
+    private readonly TimeProvider _timeProvider;
+
+    public RestoreCompatibilityValidator(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+    }
+
     public async Task ValidateAndUpgradeAsync(string stagedPath, CancellationToken cancellationToken)
     {
-        var factory = new StagedContextFactory(stagedPath, timeProvider);
+        var factory = new StagedContextFactory(stagedPath, _timeProvider);
         await using (var context = factory.CreateDbContext())
         {
             await context.Database.OpenConnectionAsync(cancellationToken);
@@ -23,7 +30,7 @@ internal sealed class RestoreCompatibilityValidator(TimeProvider timeProvider)
         }
 
         // Exercise exactly the startup upgrade path, but never against the source or live catalog.
-        await new ModelKitManagerDatabaseInitializer(factory, timeProvider).InitializeAsync(cancellationToken);
+        await new ModelKitManagerDatabaseInitializer(factory, _timeProvider).InitializeAsync(cancellationToken);
 
         await using var upgraded = factory.CreateDbContext();
         await upgraded.Database.OpenConnectionAsync(cancellationToken);
@@ -88,12 +95,23 @@ internal sealed class RestoreCompatibilityValidator(TimeProvider timeProvider)
 
     private static string Quote(string value) => $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
 
-    private sealed class StagedContextFactory(string path, TimeProvider timeProvider)
+    private sealed class StagedContextFactory
         : IDbContextFactory<ModelKitManagerDbContext>
     {
+        private readonly string _path;
+        private readonly TimeProvider _timeProvider;
+
+        public StagedContextFactory(
+            string path,
+            TimeProvider timeProvider)
+        {
+            _path = path;
+            _timeProvider = timeProvider;
+        }
+
         public ModelKitManagerDbContext CreateDbContext() => new(
             new DbContextOptionsBuilder<ModelKitManagerDbContext>().UseSqlite(
-                new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options,
-            timeProvider);
+                new SqliteConnectionStringBuilder { DataSource = _path, Pooling = false }.ToString()).Options,
+            _timeProvider);
     }
 }

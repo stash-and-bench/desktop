@@ -5,14 +5,21 @@ using CsvHelper.Configuration;
 
 namespace ModelKitManager.Application.Export;
 
-internal sealed class ModelKitCsvExporter(IModelKitExportRowProvider rows)
+internal sealed class ModelKitCsvExporter
     : IModelKitCsvExporter
 {
+    private readonly IModelKitExportRowProvider _rows;
+
+    public ModelKitCsvExporter(IModelKitExportRowProvider rows)
+    {
+        _rows = rows;
+    }
+
     private static readonly Encoding Utf8WithBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
 
     public async Task<byte[]> ExportAsync(CancellationToken cancellationToken)
     {
-        var exportRows = await rows.ListAsync(cancellationToken);
+        var exportRows = await _rows.ListAsync(cancellationToken);
 
         await using var stream = new MemoryStream();
         await using var writer = new StreamWriter(stream, Utf8WithBom, leaveOpen: true);

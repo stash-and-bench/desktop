@@ -2,20 +2,29 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Application.Currencies;
 
-public sealed class CurrencyConversionService(
-    IExchangeRateProvider exchangeRateProvider,
-    CurrencyOptions options)
+public sealed class CurrencyConversionService
     : ICurrencyConversionService
 {
+    private readonly IExchangeRateProvider _exchangeRateProvider;
+    private readonly CurrencyOptions _options;
+
+    public CurrencyConversionService(
+        IExchangeRateProvider exchangeRateProvider,
+        CurrencyOptions options)
+    {
+        _exchangeRateProvider = exchangeRateProvider;
+        _options = options;
+    }
+
     public async Task<CurrencyConversionResult> ConvertAsync(
         decimal amount,
         string sourceCurrencyCode,
         CancellationToken cancellationToken)
     {
-        CurrencyOptionsValidator.ValidateAndNormalize(options);
+        CurrencyOptionsValidator.ValidateAndNormalize(_options);
         // Capture the target before awaiting: a preference change must not split
         // the converted amount from the code used to calculate it.
-        var localCurrencyCode = options.LocalCurrency;
+        var localCurrencyCode = _options.LocalCurrency;
 
         if (amount < 0)
         {
@@ -27,7 +36,7 @@ public sealed class CurrencyConversionService(
             return Failure("Original cost currency is not valid.");
         }
 
-        var supportedCurrencyCodes = CurrencyOptionsValidator.GetSupportedCurrencyCodes(options);
+        var supportedCurrencyCodes = CurrencyOptionsValidator.GetSupportedCurrencyCodes(_options);
         if (!supportedCurrencyCodes.Contains(sourceCurrency.Value, StringComparer.Ordinal))
         {
             return Failure($"Exchange rate for {sourceCurrency.Value} is unavailable in the fixed mock rates.");
@@ -35,7 +44,7 @@ public sealed class CurrencyConversionService(
 
         try
         {
-            var rates = await exchangeRateProvider.GetCurrentRatesAsync(cancellationToken);
+            var rates = await _exchangeRateProvider.GetCurrentRatesAsync(cancellationToken);
             if (!CurrencyCode.TryCreate(rates.BaseCurrencyCode, out var baseCurrency))
             {
                 return Failure("Exchange-rate provider returned an invalid base currency.");
@@ -69,12 +78,12 @@ public sealed class CurrencyConversionService(
 
     private CurrencyConversionResult Failure(string message)
     {
-        CurrencyOptionsValidator.ValidateAndNormalize(options);
+        CurrencyOptionsValidator.ValidateAndNormalize(_options);
 
         return new CurrencyConversionResult
         {
             Success = false,
-            LocalCurrencyCode = options.LocalCurrency,
+            LocalCurrencyCode = _options.LocalCurrency,
             ErrorMessage = message
         };
     }

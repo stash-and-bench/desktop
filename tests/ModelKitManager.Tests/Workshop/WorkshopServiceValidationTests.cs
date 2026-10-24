@@ -626,7 +626,7 @@ public sealed class WorkshopServiceValidationTests
                 }
             ]),
             new FakeLookupStore<StorageLocation>(),
-            TimeProvider.System);
+            new TestTimeProvider());
     }
 
     private static Consumable ValidConsumable()
@@ -669,7 +669,7 @@ public sealed class WorkshopServiceValidationTests
             "Drawer",
             relationshipType,
             "Note",
-            DateTimeOffset.UtcNow);
+            new TestTimeProvider().GetUtcNow());
     }
 
     private static void AssertFields<TValue>(

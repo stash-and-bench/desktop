@@ -1,3 +1,4 @@
+using ModelKitManager.Application.Configuration;
 namespace ModelKitManager.Application.ConsumablePhotos;
 
 public static class ConsumablePhotoOptionsValidator
@@ -9,51 +10,51 @@ public static class ConsumablePhotoOptionsValidator
         var errors = new List<string>();
         RequirePositive(
             options.MaximumSourceFileSizeBytes,
-            nameof(options.MaximumSourceFileSizeBytes),
+            ConfigurationNames.Values.MaximumSourceFileSizeBytes,
             errors);
         RequirePositive(
             options.MaximumSourcePixelCount,
-            nameof(options.MaximumSourcePixelCount),
+            ConfigurationNames.Values.MaximumSourcePixelCount,
             errors);
         RequirePositive(
             options.MaximumStoredImageDimension,
-            nameof(options.MaximumStoredImageDimension),
+            ConfigurationNames.Values.MaximumStoredImageDimension,
             errors);
         RequirePositive(
             options.MaximumStoredImageSizeBytes,
-            nameof(options.MaximumStoredImageSizeBytes),
+            ConfigurationNames.Values.MaximumStoredImageSizeBytes,
             errors);
         RequirePositive(
             options.ThumbnailMaximumDimension,
-            nameof(options.ThumbnailMaximumDimension),
+            ConfigurationNames.Values.ThumbnailMaximumDimension,
             errors);
         RequirePositive(
             options.MaximumThumbnailSizeBytes,
-            nameof(options.MaximumThumbnailSizeBytes),
+            ConfigurationNames.Values.MaximumThumbnailSizeBytes,
             errors);
 
         if (options.ThumbnailMaximumDimension
             > options.MaximumStoredImageDimension)
         {
             errors.Add(
-                "ConsumablePhotos:ThumbnailMaximumDimension must not exceed "
-                + "ConsumablePhotos:MaximumStoredImageDimension.");
+                $"{ConfigurationNames.Sections.ConsumablePhotos}:{ConfigurationNames.Values.ThumbnailMaximumDimension} must not exceed "
+                + $"{ConfigurationNames.Sections.ConsumablePhotos}:{ConfigurationNames.Values.MaximumStoredImageDimension}.");
         }
 
         if (options.MaximumThumbnailSizeBytes
             > options.MaximumStoredImageSizeBytes)
         {
             errors.Add(
-                "ConsumablePhotos:MaximumThumbnailSizeBytes must not exceed "
-                + "ConsumablePhotos:MaximumStoredImageSizeBytes.");
+                $"{ConfigurationNames.Sections.ConsumablePhotos}:{ConfigurationNames.Values.MaximumThumbnailSizeBytes} must not exceed "
+                + $"{ConfigurationNames.Sections.ConsumablePhotos}:{ConfigurationNames.Values.MaximumStoredImageSizeBytes}.");
         }
 
         if (options.MaximumStoredImageSizeBytes
             > options.MaximumSourceFileSizeBytes)
         {
             errors.Add(
-                "ConsumablePhotos:MaximumStoredImageSizeBytes must not exceed "
-                + "ConsumablePhotos:MaximumSourceFileSizeBytes.");
+                $"{ConfigurationNames.Sections.ConsumablePhotos}:{ConfigurationNames.Values.MaximumStoredImageSizeBytes} must not exceed "
+                + $"{ConfigurationNames.Sections.ConsumablePhotos}:{ConfigurationNames.Values.MaximumSourceFileSizeBytes}.");
         }
 
         if (errors.Count > 0)
@@ -69,7 +70,7 @@ public static class ConsumablePhotoOptionsValidator
     {
         if (value <= 0)
         {
-            errors.Add($"ConsumablePhotos:{settingName} must be greater than zero.");
+            errors.Add($"{ConfigurationNames.Sections.ConsumablePhotos}:{settingName} must be greater than zero.");
         }
     }
 }

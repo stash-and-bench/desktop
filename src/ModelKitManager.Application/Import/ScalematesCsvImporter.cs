@@ -11,13 +11,29 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Application.Import;
 
-internal sealed class ScalematesCsvImporter(
-    ILookupManagementService lookupManagement,
-    IModelKitService modelKits,
-    IModelKitStore modelKitStore,
-    CurrencyOptions currencyOptions)
+internal sealed class ScalematesCsvImporter
     : IScalematesCsvImporter
 {
+    private readonly ILookupManagementService _lookupManagement;
+    private readonly IModelKitService _modelKits;
+    private readonly IModelKitStore _modelKitStore;
+    private readonly CurrencyOptions _currencyOptions;
+    private readonly TimeProvider _timeProvider;
+
+    public ScalematesCsvImporter(
+        ILookupManagementService lookupManagement,
+        IModelKitService modelKits,
+        IModelKitStore modelKitStore,
+        CurrencyOptions options,
+        TimeProvider timeProvider)
+    {
+        _lookupManagement = lookupManagement;
+        _modelKits = modelKits;
+        _modelKitStore = modelKitStore;
+        _currencyOptions = options;
+        _timeProvider = timeProvider;
+    }
+
     private const int MaxExternalUrlLength = 2048;
     private const int MaxKitNameLength = 200;
     private const int MaxLookupNameLength = 100;
@@ -83,7 +99,7 @@ internal sealed class ScalematesCsvImporter(
         var readyRows = 0;
         var createdLookupRows = 0;
         var invalidRows = 0;
-        var progressClock = System.Diagnostics.Stopwatch.StartNew();
+        var progressStartedAt = _timeProvider.GetTimestamp();
         long lastProgressMilliseconds = -100;
         var rowNumber = 0; // Zero denotes a file/catalog error, rather than a data row.
         var headersRead = false;
@@ -106,9 +122,9 @@ internal sealed class ScalematesCsvImporter(
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
+            CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
             // Keep one currency snapshot even if preferences change during this run.
-            var localCurrency = currencyOptions.LocalCurrency;
+            var localCurrency = _currencyOptions.LocalCurrency;
             if (!await csv.ReadAsync())
                 throw new InvalidDataException("The selected file is empty.");
             csv.ReadHeader();
@@ -187,7 +203,7 @@ internal sealed class ScalematesCsvImporter(
                 var kitKindId = await ResolveLookupAsync(LookupType.KitKind, source.Type);
                 var sellerId = await ResolveLookupAsync(LookupType.Seller, source.BoughtAt);
                 cancellationToken.ThrowIfCancellationRequested();
-                var result = await modelKits.CreateAsync(new ModelKitSaveDto
+                var result = await _modelKits.CreateAsync(new ModelKitSaveDto
                 {
                     Name = source.Title.Trim(),
                     ManufacturerId = manufacturerId,
@@ -263,8 +279,9 @@ internal sealed class ScalematesCsvImporter(
         void ReportProgress()
         {
             // Bound UI queue growth on large files. The returned result is authoritative.
-            if (progress is null || progressClock.ElapsedMilliseconds - lastProgressMilliseconds < 100) return;
-            lastProgressMilliseconds = progressClock.ElapsedMilliseconds;
+            var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(progressStartedAt).TotalMilliseconds;
+            if (progress is null || elapsedMilliseconds - lastProgressMilliseconds < 100) return;
+            lastProgressMilliseconds = elapsedMilliseconds;
             progress.Report(new(totalRows, importedRows, skippedExistingRows + skippedMissingLinkRows, invalidRows));
         }
     }
@@ -276,7 +293,7 @@ internal sealed class ScalematesCsvImporter(
 
         foreach (var lookupType in Enum.GetValues<LookupType>())
         {
-            var values = await lookupManagement.ListAsync(lookupType, activeOnly: false, cancellationToken);
+            var values = await _lookupManagement.ListAsync(lookupType, activeOnly: false, cancellationToken);
             caches[lookupType] = values.ToDictionary(
                 value => value.Name,
                 value => value.Id,
@@ -305,7 +322,7 @@ internal sealed class ScalematesCsvImporter(
             return existingId;
         }
 
-        var result = await lookupManagement.CreateAsync(lookupType, trimmedName, cancellationToken);
+        var result = await _lookupManagement.CreateAsync(lookupType, trimmedName, cancellationToken);
         if (!result.Succeeded || result.Lookup is null)
         {
             var validationMessage = string.Join(" ", result.Validation.Errors.Select(error => error.Message));
@@ -323,7 +340,7 @@ internal sealed class ScalematesCsvImporter(
 
     private async Task<Dictionary<string, int>> LoadExistingLinkCountsAsync(CancellationToken cancellationToken)
     {
-        var existingKits = await modelKitStore.ListAsync(cancellationToken);
+        var existingKits = await _modelKitStore.ListAsync(cancellationToken);
 
         return existingKits
             .Select(modelKit => ToNullIfWhiteSpace(modelKit.ExternalUrl))
@@ -579,9 +596,20 @@ internal sealed class ScalematesCsvImporter(
         string Box,
         string Link);
 
-    private sealed class CancellableReader(TextReader inner, CancellationToken cancellationToken) : TextReader
+    private sealed class CancellableReader : TextReader
     {
+        private readonly TextReader _inner;
+        private readonly CancellationToken _cancellationToken;
+
+        public CancellableReader(
+            TextReader inner,
+            CancellationToken cancellationToken)
+        {
+            _inner = inner;
+            _cancellationToken = cancellationToken;
+        }
+
         public override Task<int> ReadAsync(char[] buffer, int index, int count) =>
-            inner.ReadAsync(buffer.AsMemory(index, count), cancellationToken).AsTask();
+            _inner.ReadAsync(buffer.AsMemory(index, count), _cancellationToken).AsTask();
     }
 }

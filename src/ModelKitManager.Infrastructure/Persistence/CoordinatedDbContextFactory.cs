@@ -2,17 +2,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
-public sealed class CoordinatedDbContextFactory(
-    DbContextOptions<ModelKitManagerDbContext> options,
-    TimeProvider timeProvider,
-    DatabaseOperationCoordinator coordinator) : IDbContextFactory<ModelKitManagerDbContext>
+public sealed class CoordinatedDbContextFactory : IDbContextFactory<ModelKitManagerDbContext>
 {
+    private readonly DbContextOptions<ModelKitManagerDbContext> _options;
+    private readonly TimeProvider _timeProvider;
+    private readonly DatabaseOperationCoordinator _coordinator;
+
+    public CoordinatedDbContextFactory(
+        DbContextOptions<ModelKitManagerDbContext> options,
+        TimeProvider timeProvider,
+        DatabaseOperationCoordinator coordinator)
+    {
+        _options = options;
+        _timeProvider = timeProvider;
+        _coordinator = coordinator;
+    }
+
     public ModelKitManagerDbContext CreateDbContext()
     {
-        var lease = coordinator.EnterContext();
+        var lease = _coordinator.EnterContext();
         try
         {
-            return new ModelKitManagerDbContext(options, timeProvider) { OperationLease = lease };
+            return new ModelKitManagerDbContext(_options, _timeProvider) { OperationLease = lease };
         }
         catch
         {

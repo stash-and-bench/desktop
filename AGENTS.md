@@ -56,6 +56,10 @@ behavior in Desktop.
   `MainWindow`. Failure shows `StartupFailureWindow` instead of the normal shell.
 - `AddDesktop()` loads desktop configuration, then calls `AddApplication()` and
   `AddInfrastructure()` before registering desktop services and view models.
+  `DesktopStartup` explicitly runs `IStartupValidator` after building the service
+  provider and before entering the database phase. Database directory creation
+  is deferred until database services are resolved, so invalid settings cannot
+  touch the catalog or create its directory.
 - View models are currently singletons. Be careful with event subscriptions and
   retained state when adding navigation or page lifecycle behavior.
 - `ModelKitManagerDatabaseInitializer.Initialize()` runs synchronously at
@@ -526,8 +530,22 @@ Packaged defaults are read from the copied desktop `appsettings.json`:
 
 Consumable photo defaults are 20 MB source size, 40 megapixels, a 1920-pixel
 main-image edge, 5 MB stored main image, a 256-pixel thumbnail edge, and a
-256 KB thumbnail. `DesktopConsumablePhotoConfiguration` validates positive
-values and cross-limit relationships during startup.
+256 KB thumbnail. `ConsumablePhotoOptionsValidator` validates positive values
+and cross-limit relationships during startup.
+
+Configuration identifiers live in the shared
+`ModelKitManager.Application/Configuration/ConfigurationNames.cs`, including
+section names, relative property names, and names used in validation messages.
+`DesktopOptionsConfiguration` retains the packaged JSON reader's case-sensitive
+names, token handling, defaults, and replacement-array semantics before binding.
+Application options binding, data annotations, semantic validation, and
+`ValidateOnStart` are centralized in `OptionsRegistration.AddOptions`;
+`DesktopOptionsRegistration.AddOptions` applies the saved currency override.
+Concrete options resolve the same validated `IOptions<T>.Value` singleton.
+Keep `CurrencyOptions` mutable and shared with preference, conversion, import,
+and editor services; do not introduce independent snapshots or reload wrappers.
+The database path record is supplied by the runtime composition root rather
+than the packaged configuration sections.
 
 User-selected theme and local currency are shared in:
 
@@ -816,6 +834,15 @@ without using the active user database.
 - Inspect `git status` and the relevant diff before editing. Preserve unrelated
   user changes; the worktree is often intentionally dirty.
 - Prefer the smallest change consistent with the existing layer and UI pattern.
+- Use explicit constructors for non-record classes, including test helpers.
+  DI registration methods use C# 14 `extension(IServiceCollection services)`
+  blocks. Name configuration options constructor parameters `options`.
+- Inject `TimeProvider` for timestamps, debounce delays, expiration, and elapsed
+  durations. Preserve local time for backup/export filenames and Summary text,
+  and UTC for exchange-rate/persistence timestamps and thumbnail idle expiry.
+  Tests use `TestTimeProvider` or another controlled provider and advance timers
+  explicitly; real watchdog deadlines and performance measurements are separate
+  from the behavior under test.
 - Keep package versions in `Directory.Packages.props`; project files should use
   versionless `PackageReference` items.
 - Preserve async APIs and pass cancellation tokens through application,

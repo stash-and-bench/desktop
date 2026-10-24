@@ -17,6 +17,7 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private readonly IUserDialogService _dialogs;
     private readonly IModelKitSummaryService _summaryService;
     private readonly IWorkshopReportingService _workshopReporting;
+    private readonly TimeProvider _timeProvider;
     private long _loadVersion;
 
     private int totalKits;
@@ -45,12 +46,14 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     public SummaryViewModel(
         IModelKitSummaryService summaryService,
         IWorkshopReportingService workshopReporting,
-        IUserDialogService dialogs)
+        IUserDialogService dialogs,
+        TimeProvider timeProvider)
         : base("Summary", "Collection statistics and cost totals")
     {
         _summaryService = summaryService;
         _workshopReporting = workshopReporting;
         _dialogs = dialogs;
+        _timeProvider = timeProvider;
     }
 
     public ObservableCollection<SummaryBreakdownItemViewModel> StatusBreakdown { get; } = new();
@@ -259,7 +262,7 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
             ApplySummary(await kitsTask);
             ApplyWorkshopSummary(await workshopSummaryTask);
-            RefreshedAtText = $"Updated {DateTimeOffset.Now.ToString("g", CultureInfo.CurrentCulture)}";
+            RefreshedAtText = $"Updated {_timeProvider.GetLocalNow().ToString("g", CultureInfo.CurrentCulture)}";
             StatusText = "Ready";
         }
         catch (OperationCanceledException)

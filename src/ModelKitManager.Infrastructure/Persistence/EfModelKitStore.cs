@@ -7,14 +7,21 @@ using System.Text;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
-public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
+public sealed class EfModelKitStore
     : IModelKitStore
 {
+    private readonly IDbContextFactory<ModelKitManagerDbContext> _dbContextFactory;
+
+    public EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
+    {
+        _dbContextFactory = dbContextFactory;
+    }
+
     public async Task<IReadOnlyList<ModelKitListItemDto>> ListItemsAsync(
         ModelKitListQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         return await ApplyFilters(dbContext.ModelKits.AsNoTracking(), query)
             .Select(kit => new ModelKitListItemDto
             {
@@ -40,14 +47,14 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
 
     public async Task<bool> HasAnyAsync(CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         return await dbContext.ModelKits.AnyAsync(cancellationToken);
     }
 
     public async Task<bool> SetStatusAsync(int id, KitStatus status, KitStatus? requiredStatus,
         CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var kit = await dbContext.ModelKits.SingleOrDefaultAsync(
             kit => kit.Id == id && (!requiredStatus.HasValue || kit.Status == requiredStatus.Value),
             cancellationToken);
@@ -59,7 +66,7 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
 
     public async Task<IReadOnlyList<ModelKit>> ListAsync(CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         return await WithLookups(dbContext.ModelKits.AsNoTracking())
             .OrderBy(modelKit => modelKit.Name)
@@ -73,7 +80,7 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         return await ApplyFilters(
                 WithLookups(dbContext.ModelKits.AsNoTracking()),
@@ -85,7 +92,7 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
 
     public async Task<ModelKit?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         return await WithLookups(dbContext.ModelKits.AsNoTracking())
             .SingleOrDefaultAsync(modelKit => modelKit.Id == id, cancellationToken);
@@ -93,7 +100,7 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
 
     public async Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         return await dbContext.ModelKits
             .AsNoTracking()
@@ -106,7 +113,7 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
     {
         ArgumentNullException.ThrowIfNull(modelKit);
 
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         // Keep the details read inside the transaction: a canceled/failed read must
         // not leave a committed kit that the caller cannot count as saved.
@@ -129,7 +136,7 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
     {
         ArgumentNullException.ThrowIfNull(modelKit);
 
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var entity = await dbContext.ModelKits
             .SingleOrDefaultAsync(existingModelKit => existingModelKit.Id == modelKit.Id, cancellationToken);
@@ -148,7 +155,7 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
 
     public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var entity = await dbContext.ModelKits
             .SingleOrDefaultAsync(modelKit => modelKit.Id == id, cancellationToken);

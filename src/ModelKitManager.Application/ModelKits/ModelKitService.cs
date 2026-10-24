@@ -8,21 +8,36 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Application.ModelKits;
 
-public sealed class ModelKitService(
-    IModelKitStore modelKits,
-    ILookupStore<Manufacturer> manufacturers,
-    ILookupStore<Scale> scales,
-    ILookupStore<Seller> sellers,
-    ILookupStore<KitKind> kitKinds)
+public sealed class ModelKitService
     : IModelKitService
 {
+    private readonly IModelKitStore _modelKits;
+    private readonly ILookupStore<Manufacturer> _manufacturers;
+    private readonly ILookupStore<Scale> _scales;
+    private readonly ILookupStore<Seller> _sellers;
+    private readonly ILookupStore<KitKind> _kitKinds;
+
+    public ModelKitService(
+        IModelKitStore modelKits,
+        ILookupStore<Manufacturer> manufacturers,
+        ILookupStore<Scale> scales,
+        ILookupStore<Seller> sellers,
+        ILookupStore<KitKind> kitKinds)
+    {
+        _modelKits = modelKits;
+        _manufacturers = manufacturers;
+        _scales = scales;
+        _sellers = sellers;
+        _kitKinds = kitKinds;
+    }
+
     public async Task<IReadOnlyList<ModelKitListItemDto>> ListAsync(
         ModelKitListQuery? query = null,
         CancellationToken cancellationToken = default)
     {
         query ??= new ModelKitListQuery();
 
-        var kits = await modelKits.ListItemsAsync(query, cancellationToken);
+        var kits = await _modelKits.ListItemsAsync(query, cancellationToken);
         var sorted = ApplySort(kits, query);
 
         // Sort raw lookup names first, retaining the comparer distinction between empty and missing.
@@ -36,16 +51,16 @@ public sealed class ModelKitService(
     }
 
     public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) =>
-        modelKits.HasAnyAsync(cancellationToken);
+        _modelKits.HasAnyAsync(cancellationToken);
 
     public Task<bool> RestoreAsync(int id, CancellationToken cancellationToken = default) =>
-        modelKits.SetStatusAsync(id, KitStatus.Owned, KitStatus.Trashed, cancellationToken);
+        _modelKits.SetStatusAsync(id, KitStatus.Owned, KitStatus.Trashed, cancellationToken);
 
     public async Task<ModelKitDetailsDto?> GetDetailsAsync(
         int id,
         CancellationToken cancellationToken = default)
     {
-        var modelKit = await modelKits.GetByIdAsync(id, cancellationToken);
+        var modelKit = await _modelKits.GetByIdAsync(id, cancellationToken);
 
         return modelKit is null ? null : MapDetails(modelKit);
     }
@@ -62,7 +77,7 @@ public sealed class ModelKitService(
             return SaveModelKitResult.Invalid(validation);
         }
 
-        var saved = await modelKits.AddAsync(CreateEntity(modelKit), cancellationToken);
+        var saved = await _modelKits.AddAsync(CreateEntity(modelKit), cancellationToken);
 
         return SaveModelKitResult.Success(MapDetails(saved));
     }
@@ -88,13 +103,13 @@ public sealed class ModelKitService(
         var entity = CreateEntity(modelKit);
         entity.Id = id;
 
-        var updated = await modelKits.UpdateAsync(entity, cancellationToken);
+        var updated = await _modelKits.UpdateAsync(entity, cancellationToken);
         if (!updated)
         {
             return SaveModelKitResult.Missing();
         }
 
-        var saved = await modelKits.GetByIdAsync(id, cancellationToken);
+        var saved = await _modelKits.GetByIdAsync(id, cancellationToken);
 
         return saved is null
             ? SaveModelKitResult.Missing()
@@ -105,7 +120,7 @@ public sealed class ModelKitService(
         int id,
         CancellationToken cancellationToken = default)
     {
-        var updated = await modelKits.SetStatusAsync(id, KitStatus.Trashed, null, cancellationToken);
+        var updated = await _modelKits.SetStatusAsync(id, KitStatus.Trashed, null, cancellationToken);
 
         return updated ? DeleteModelKitResult.Success() : DeleteModelKitResult.Missing();
     }
@@ -219,22 +234,22 @@ public sealed class ModelKitService(
 
         if (modelKit.ManufacturerId.HasValue)
         {
-            await ValidateOptionalLookupAsync(manufacturers, modelKit.ManufacturerId.Value, nameof(modelKit.ManufacturerId), errors, cancellationToken);
+            await ValidateOptionalLookupAsync(_manufacturers, modelKit.ManufacturerId.Value, nameof(modelKit.ManufacturerId), errors, cancellationToken);
         }
 
         if (modelKit.ScaleId.HasValue)
         {
-            await ValidateOptionalLookupAsync(scales, modelKit.ScaleId.Value, nameof(modelKit.ScaleId), errors, cancellationToken);
+            await ValidateOptionalLookupAsync(_scales, modelKit.ScaleId.Value, nameof(modelKit.ScaleId), errors, cancellationToken);
         }
 
         if (modelKit.KitKindId.HasValue)
         {
-            await ValidateOptionalLookupAsync(kitKinds, modelKit.KitKindId.Value, nameof(modelKit.KitKindId), errors, cancellationToken);
+            await ValidateOptionalLookupAsync(_kitKinds, modelKit.KitKindId.Value, nameof(modelKit.KitKindId), errors, cancellationToken);
         }
 
         if (modelKit.SellerId.HasValue)
         {
-            await ValidateOptionalLookupAsync(sellers, modelKit.SellerId.Value, nameof(modelKit.SellerId), errors, cancellationToken);
+            await ValidateOptionalLookupAsync(_sellers, modelKit.SellerId.Value, nameof(modelKit.SellerId), errors, cancellationToken);
         }
 
         return errors.Count == 0

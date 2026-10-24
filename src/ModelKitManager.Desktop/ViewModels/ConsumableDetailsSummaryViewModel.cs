@@ -16,12 +16,12 @@ public sealed class ConsumableDetailsSummaryViewModel
 
     public ConsumableDetailsSummaryViewModel(
         ConsumableDetailsDto consumable,
-        CurrencyOptions currencyOptions,
+        CurrencyOptions options,
         IImage? photo = null,
         bool photoUnavailable = false)
     {
-        _currencyOptions = currencyOptions;
-        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
+        _currencyOptions = options;
+        CurrencyOptionsValidator.ValidateAndNormalize(options);
 
         Id = consumable.Id;
         Name = consumable.Name;

@@ -298,8 +298,13 @@ public sealed class DesktopSettingsTests
         }
     }
 
-    private sealed class CloseFailureStream(string path) : FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)
+    private sealed class CloseFailureStream : FileStream
     {
+        public CloseFailureStream(string path)
+            : base(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)
+        {
+        }
+
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
@@ -307,25 +312,36 @@ public sealed class DesktopSettingsTests
         }
     }
 
-    private sealed class ObservedFiles(string destination, string previous) : DesktopSettingsFileOperations
+    private sealed class ObservedFiles : DesktopSettingsFileOperations
     {
+        private readonly string _destination;
+        private readonly string _previous;
+
+        public ObservedFiles(
+            string destination,
+            string previous)
+        {
+            _destination = destination;
+            _previous = previous;
+        }
+
         public List<string> Stages { get; } = [];
         public override void WriteContents(Stream stream, byte[] contents)
         {
-            Assert.Equal(previous, File.ReadAllText(destination));
+            Assert.Equal(_previous, File.ReadAllText(_destination));
             Stages.Add("write");
             base.WriteContents(stream, contents);
         }
         public override void FlushToDisk(Stream stream)
         {
-            Assert.Equal(previous, File.ReadAllText(destination));
+            Assert.Equal(_previous, File.ReadAllText(_destination));
             Stages.Add("flush");
             base.FlushToDisk(stream);
         }
         public override void Commit(string temporaryPath, string destinationPath)
         {
             Assert.Equal(System.IO.Path.GetDirectoryName(destinationPath), System.IO.Path.GetDirectoryName(temporaryPath));
-            Assert.Equal(previous, File.ReadAllText(destination));
+            Assert.Equal(_previous, File.ReadAllText(_destination));
             using (var stream = File.Open(temporaryPath, FileMode.Open, FileAccess.Read, FileShare.None))
             using (var json = JsonDocument.Parse(stream))
                 Assert.Equal("Bootstrap", json.RootElement.GetProperty("Theme").GetString());
