@@ -7,7 +7,7 @@
 
   <StackPanel Spacing="5">
     <TabControl x:Name="MemoTabs" SelectedIndex="0">
-      <TabItem Header="Write">
+      <TabItem Header="Write" FontSize="14">
         <StackPanel Spacing="5">
           <Border Classes="command-bar" Padding="4">
             <WrapPanel x:Name="MemoToolbar" Orientation="Horizontal">
@@ -51,7 +51,7 @@
         </StackPanel>
       </TabItem>
 
-      <TabItem Header="Preview">
+      <TabItem Header="Preview" FontSize="14">
         <Border
             Height="197"
             Padding="10"
