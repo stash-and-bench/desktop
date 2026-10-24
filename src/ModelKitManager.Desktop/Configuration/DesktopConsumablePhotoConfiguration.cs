@@ -5,10 +5,10 @@ namespace ModelKitManager.Desktop.Configuration;
 
 internal static class DesktopConsumablePhotoConfiguration
 {
-    public static ConsumablePhotoOptions Load()
+    public static ConsumablePhotoOptions Load(string? settingsPath = null)
     {
         var options = new ConsumablePhotoOptions();
-        var settingsPath = Path.Combine(
+        settingsPath ??= Path.Combine(
             AppContext.BaseDirectory,
             ConfigurationNames.SettingsFileName);
 

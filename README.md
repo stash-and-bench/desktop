@@ -116,6 +116,26 @@ Replacing or deleting a large photo does not necessarily shrink the physical
 SQLite file until it is compacted; the app deliberately does not run `VACUUM`
 after each photo change.
 
+## Diagnostics and startup recovery
+
+Local logs are written to `%LOCALAPPDATA%\ModelKitManager\Logs` as
+`model-kit-manager.log` and four rotating archives. Each file is limited to
+1 MiB. If that folder is unavailable, logging tries
+`%TEMP%\ModelKitManager\Logs`. Error dialogs and startup recovery show the
+actual log location, or explain when logs could not be written.
+
+Logs retain operation templates, exception types, stack traces, and error codes.
+They omit memo and photo content, CSV rows, SQL text, and exception messages or
+argument values that might contain personal data.
+
+Invalid configuration, database access problems, and migration failures open a
+recovery window with selectable paths, an **Open log folder** action, and
+**Close application**. Check the indicated configuration file, folder access,
+available disk space, and other running copies of the app before restarting.
+Keep the database and its sidecar files when investigating an upgrade failure;
+an upgrade may have partly completed. The app never deletes or recreates a
+failing database automatically. Use a known backup for recovery if needed.
+
 ## Workshop
 
 Workshop keeps durable equipment and replaceable supplies distinct:

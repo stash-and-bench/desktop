@@ -8,10 +8,12 @@ namespace ModelKitManager.Desktop.Services;
 public sealed class UserDialogService : IUserDialogService
 {
     private readonly ILogger<UserDialogService> _logger;
+    private readonly LocalDiagnostics? _diagnostics;
 
-    public UserDialogService(ILogger<UserDialogService> logger)
+    public UserDialogService(ILogger<UserDialogService> logger, LocalDiagnostics? diagnostics = null)
     {
         _logger = logger;
+        _diagnostics = diagnostics;
     }
 
     public Task<bool> ConfirmAsync(
@@ -43,6 +45,7 @@ public sealed class UserDialogService : IUserDialogService
 
     public async Task ShowErrorAsync(string title, string message)
     {
+        if (GetMainWindow() is null) return;
         var dialog = new MessageDialogWindow(
             title,
             message,
@@ -61,7 +64,7 @@ public sealed class UserDialogService : IUserDialogService
     {
         _logger.LogError(exception, "User operation failed: {ErrorTitle}", title);
 
-        return ShowErrorAsync(title, message);
+        return ShowErrorAsync(title, _diagnostics is null ? message : $"{message}\n\n{_diagnostics.LocationMessage}");
     }
 
     private static Task<bool> ShowDialogAsync(Window dialog, bool defaultResult)

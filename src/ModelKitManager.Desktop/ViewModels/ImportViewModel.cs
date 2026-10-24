@@ -142,7 +142,7 @@ public sealed partial class ImportViewModel : PageViewModelBase
             if (!validationOnly && result.HasChanges) ImportCompleted?.Invoke(this, EventArgs.Empty);
             if (result.Failure is not null)
                 await _dialogs.ShowErrorAsync(validationOnly ? "CSV validation stopped" : "Scalemates import stopped",
-                    result.Errors.Last().Message + " Review the counts and export the error report.", result.Failure);
+                    "Processing stopped before completion. Review the counts and export the error report. Committed data is kept.", result.Failure);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -12,16 +12,19 @@ namespace ModelKitManager.Desktop;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddDesktop(this IServiceCollection services)
+    public static IServiceCollection AddDesktop(this IServiceCollection services,
+        DesktopStartupPaths? paths = null, Action? databaseRegistrationStarting = null)
     {
-        services.AddSingleton(DesktopBackupConfiguration.Load());
-        var desktopSettings = new DesktopSettingsStore();
+        paths ??= DesktopStartupPaths.Default;
+        services.AddSingleton(DesktopBackupConfiguration.Load(paths.ConfigurationPath));
+        var desktopSettings = new DesktopSettingsStore(paths.SettingsPath);
         services.AddSingleton(desktopSettings);
-        services.AddSingleton(DesktopCurrencyConfiguration.Load(desktopSettings));
-        services.AddSingleton(DesktopConsumablePhotoConfiguration.Load());
+        services.AddSingleton(DesktopCurrencyConfiguration.Load(desktopSettings, paths.ConfigurationPath));
+        services.AddSingleton(DesktopConsumablePhotoConfiguration.Load(paths.ConfigurationPath));
         services.AddLogging();
         services.AddApplication();
-        services.AddInfrastructure(ModelKitManagerDatabase.GetDefaultDatabasePath());
+        databaseRegistrationStarting?.Invoke();
+        services.AddInfrastructure(paths.DatabasePath);
 
         services.AddSingleton<IUserDialogService, UserDialogService>();
         services.AddSingleton<IExternalLinkService, ExternalLinkService>();
