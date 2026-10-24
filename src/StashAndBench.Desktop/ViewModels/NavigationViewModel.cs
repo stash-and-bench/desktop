@@ -55,9 +55,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
     [ObservableProperty]
     private NavigationItemViewModel? selectedSettingsItem;
 
-    [ObservableProperty]
-    private bool isSettingsExpanded;
-
     public NavigationViewModel(
         KitsListViewModel kits,
         SummaryViewModel summary,
@@ -183,9 +180,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
         SettingsItems = new ObservableCollection<NavigationItemViewModel>
         {
-            new("Themes", FluentIconData.Settings, NavigationPageKey.Settings, settings),
-            new("Local currency", FluentIconData.Currency, NavigationPageKey.SettingsCurrency, settings),
-            new("Preference storage", FluentIconData.Backup, NavigationPageKey.SettingsStorage, settings)
+            new("Settings", FluentIconData.Settings, NavigationPageKey.Settings, settings)
         };
 
         SelectedPrimaryItem = PrimaryItems[0];
@@ -325,7 +320,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
             SelectedWorkshopItem = WorkshopItems.Contains(SelectedItem!) ? SelectedItem : null;
             SelectedToolItem = ToolItems.Contains(SelectedItem!) ? SelectedItem : null;
             SelectedSettingsItem = SettingsItems.Contains(SelectedItem!) ? SelectedItem : null;
-            if (SelectedSettingsItem is not null) IsSettingsExpanded = true;
         }
         finally
         {
@@ -338,7 +332,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         if (key == NavigationPageKey.StorageLocations) return await OpenStorageLocationsAsync();
         var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).Concat(SettingsItems)
             .First(x => x.PageKey == key);
-        var opened = await TransitionAsync(item.Page, item,
+        return await TransitionAsync(item.Page, item,
             key switch
             {
                 NavigationPageKey.AddKit => () => _addKit.StartNewAsync(),
@@ -349,16 +343,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
                 NavigationPageKey.Tools => async () => { await _tools.ReloadAsync(); return true; },
                 _ => null
             });
-        if (opened && item.Page is SettingsViewModel settings)
-        {
-            settings.RequestedSection = key switch
-            {
-                NavigationPageKey.SettingsCurrency => SettingsSection.LocalCurrency,
-                NavigationPageKey.SettingsStorage => SettingsSection.PreferenceStorage,
-                _ => SettingsSection.Themes
-            };
-        }
-        return opened;
     }
 
     public Task<bool> OpenKitAsync(int? kitId = null) => OpenEditorAsync(_addKit,

@@ -2,13 +2,13 @@
 
 [Back to the manual](README.md)
 
-Expand **Settings** at the bottom of the navigation pane, then select **Themes**, **Local currency**, or **Preference storage** to open that section. In a compact window, select the Settings gear to reveal these links. Theme and local-currency changes apply immediately and are saved automatically. **Preference storage** shows whether they were saved successfully or are active only for this session.
+Select **Settings** at the bottom-left of the navigation pane to open the Settings page. In a compact window, the Settings gear opens the same page directly. Theme and local-currency changes apply immediately and are saved automatically. **Preference storage** shows whether they were saved successfully or are active only for this session.
 
 ![Settings with themes, local currencies, and preference storage status](images/settings.png)
 
 ## Change the theme
 
-1. Expand **Settings** and select **Themes**.
+1. Select **Settings**.
 2. Open the **Theme** dropdown.
 3. Choose one of the available palettes.
 
@@ -34,7 +34,7 @@ The choice affects the shell, forms, grids, dialogs, focus and validation colors
 
 ## Change the local currency
 
-1. Expand **Settings** and select **Local currency**.
+1. Select **Settings**.
 2. Open the **Local currency** dropdown.
 3. Choose the required currency.
 

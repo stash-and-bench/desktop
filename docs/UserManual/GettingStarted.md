@@ -24,7 +24,7 @@ application. The left navigation is divided into three groups:
 | **WORKSHOP** | **Tools**, **Consumables**, **Maintenance Due**, **Low Stock**, **Storage Locations** | Maintain tools, supplies, maintenance, stock, relationships, and shared locations. |
 | **UTILITIES** | **Import**, **Export**, **Backup** | Exchange and protect local data. |
 
-**Settings** stays at the bottom of the navigation pane. Expand it to reveal **Themes**, **Local currency**, and **Preference storage**. Each link opens and focuses its section on the Settings page.
+**Settings** stays at the bottom-left of the navigation pane. Select it to open the Settings page, where you can change the theme and local currency and check preference storage. In compact navigation, the Settings gear opens the same page directly.
 
 The current page title and a short description appear above the main content. The footer shows **Ready** and the active **Database** path.
 
