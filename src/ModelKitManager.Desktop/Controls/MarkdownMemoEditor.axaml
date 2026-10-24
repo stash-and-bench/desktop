@@ -5,53 +5,55 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
-  <StackPanel Spacing="8">
-    <Border Classes="command-bar" Padding="6">
-      <WrapPanel x:Name="MemoToolbar" Orientation="Horizontal">
-        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Bold" AutomationProperties.Name="Bold" Click="Bold_OnClick">
-          <PathIcon Data="{StaticResource IconBold}" />
-        </Button>
-        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Italic" AutomationProperties.Name="Italic" Click="Italic_OnClick">
-          <PathIcon Data="{StaticResource IconItalic}" />
-        </Button>
-        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Heading" AutomationProperties.Name="Heading" Click="Heading_OnClick">
-          <PathIcon Data="{StaticResource IconHeading}" />
-        </Button>
-        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Bulleted list" AutomationProperties.Name="Bulleted list" Click="Bullets_OnClick">
-          <PathIcon Data="{StaticResource IconBullets}" />
-        </Button>
-        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Numbered list" AutomationProperties.Name="Numbered list" Click="Numbering_OnClick">
-          <PathIcon Data="{StaticResource IconNumbering}" />
-        </Button>
-        <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Link" AutomationProperties.Name="Insert link" Click="Link_OnClick">
-          <PathIcon Data="{StaticResource IconLink}" />
-        </Button>
-        <Button Focusable="False" Classes="compact icon" ToolTip.Tip="Inline code" AutomationProperties.Name="Inline code" Click="Code_OnClick">
-          <PathIcon Data="{StaticResource IconCode}" />
-        </Button>
-      </WrapPanel>
-    </Border>
+  <StackPanel Spacing="5">
+    <TabControl x:Name="MemoTabs" SelectedIndex="0">
+      <TabItem Header="Write">
+        <StackPanel Spacing="5">
+          <Border Classes="command-bar" Padding="4">
+            <WrapPanel x:Name="MemoToolbar" Orientation="Horizontal">
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Bold (Ctrl+B)" AutomationProperties.Name="Bold" Click="Bold_OnClick">
+                <PathIcon Data="{StaticResource IconBold}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Italic (Ctrl+I)" AutomationProperties.Name="Italic" Click="Italic_OnClick">
+                <PathIcon Data="{StaticResource IconItalic}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Heading (Ctrl+Alt+2)" AutomationProperties.Name="Heading" Click="Heading_OnClick">
+                <PathIcon Data="{StaticResource IconHeading}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Bulleted list (Ctrl+Shift+8)" AutomationProperties.Name="Bulleted list" Click="Bullets_OnClick">
+                <PathIcon Data="{StaticResource IconBullets}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Numbered list (Ctrl+Shift+7)" AutomationProperties.Name="Numbered list" Click="Numbering_OnClick">
+                <PathIcon Data="{StaticResource IconNumbering}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Link (Ctrl+K)" AutomationProperties.Name="Insert link" Click="Link_OnClick">
+                <PathIcon Data="{StaticResource IconLink}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" ToolTip.Tip="Inline code (Ctrl+`)" AutomationProperties.Name="Inline code" Click="Code_OnClick">
+                <PathIcon Data="{StaticResource IconCode}" />
+              </Button>
+            </WrapPanel>
+          </Border>
 
-    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-      <StackPanel Spacing="5">
-        <TextBlock Text="Write" Classes="field-label" />
-        <TextBox
-            x:Name="MemoTextBox"
-            Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
-            AcceptsReturn="True"
-            AcceptsTab="False"
-            Classes="form-input"
-            IsInactiveSelectionHighlightEnabled="True"
-            TextWrapping="Wrap"
-            MinHeight="180"
-            MaxLength="4000"
-            VerticalContentAlignment="Top" />
-      </StackPanel>
+          <TextBox
+              x:Name="MemoTextBox"
+              Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
+              AcceptsReturn="True"
+              AcceptsTab="False"
+              Classes="form-input"
+              AutomationProperties.Name="Memo Markdown source"
+              ClearSelectionOnLostFocus="False"
+              IsInactiveSelectionHighlightEnabled="True"
+              TextWrapping="Wrap"
+              Height="150"
+              MaxLength="4000"
+              VerticalContentAlignment="Top" />
+        </StackPanel>
+      </TabItem>
 
-      <StackPanel Grid.Column="1" Spacing="5">
-        <TextBlock Text="Preview" Classes="field-label" />
+      <TabItem Header="Preview">
         <Border
-            MinHeight="180"
+            Height="197"
             Padding="10"
             Background="{DynamicResource SubtleSurfaceBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
@@ -59,11 +61,15 @@
             CornerRadius="{DynamicResource ControlCornerRadius}">
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <controls:MarkdownMemoViewer
+                x:Name="MemoPreview"
                 Markdown="{Binding Text, ElementName=MemoTextBox}"
                 EmptyText="Nothing to preview." />
           </ScrollViewer>
         </Border>
-      </StackPanel>
-    </Grid>
+      </TabItem>
+    </TabControl>
+
+    <TextBlock x:Name="MemoCharacterCount" Classes="caption" HorizontalAlignment="Right" />
+    <TextBlock x:Name="FormattingFeedback" Classes="validation" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
   </StackPanel>
 </UserControl>

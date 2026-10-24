@@ -146,6 +146,7 @@ public sealed partial class EditorLifecycleTests
             {
                 AppBuilder.Configure<RelationshipLayoutApplication>().UsePlatformDetect().SetupWithoutStarting();
                 VerifyPhotoPreviewWindows();
+                VerifyMemoEditorControls();
                 using var fixture = new Fixture();
                 var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
                 var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();

@@ -435,9 +435,15 @@ the desktop UI presents them as a formatted Memo.
 - `Notes` stays out of `ModelKitListItemDto` and the DataGrid. It is loaded by
   the details DTO and rendered only in the selected-kit detail pane. That pane
   is scrollable for long content and shows `No memo.` when the value is empty.
-- `MarkdownMemoEditor` provides a two-column Write/Preview UI and toolbar actions
-  for bold, italic, heading, bulleted list, numbered list, HTTP/HTTPS link, and
-  inline code formatting.
+- `MarkdownMemoEditor` provides compact full-width Write/Preview tabs, a live
+  character count, and toolbar actions for bold, italic, heading, bulleted list,
+  numbered list, HTTP/HTTPS link, and inline code formatting. The corresponding
+  shortcuts are Ctrl+B, Ctrl+I, Ctrl+Alt+2, Ctrl+Shift+8, Ctrl+Shift+7, Ctrl+K,
+  and Ctrl+backtick, scoped to the source TextBox. Preserve its native undo/redo
+  history across formatting and tab changes. Reject formatting above 4,000
+  characters atomically with inline feedback, retaining the original selection.
+  Line actions preserve LF/CRLF/CR separators and exclude a following line when
+  the selection ends at its start.
 - The shared `KitEditForm` places Memo after every other data-entry section and
   immediately before the Save/Reset/Cancel action bar. Keep it available for
   both new and existing kits.
@@ -452,7 +458,8 @@ the desktop UI presents them as a formatted Memo.
   inline code. Unsupported blocks, raw HTML, images, tables, and task lists are
   non-active/plain content.
 - `MarkdownMemoViewer` resolves its inline-code background from semantic
-  resources and rebuilds generated runs when `ActualThemeVariant` changes.
+  resources through the resource ancestry and rebuilds generated runs when
+  `ActualThemeVariant` changes.
   Keep non-XAML rendering theme-aware when adding cached brushes or visuals.
 - Bold and italic preview styling is applied directly to generated Avalonia
   `Run` instances through the viewer's inline-style context. Do not replace
@@ -685,7 +692,10 @@ These timings exclude visual rendering and are observations, not CI thresholds.
 For memo-editor changes, explicitly verify both paths: formatting with no
 selection inserts and selects a placeholder, while formatting existing selected
 text wraps that exact text. Confirm the preview renders `**bold**`, `*italic*`,
-and `***bold italic***` with the expected run-level font properties.
+and `***bold italic***` with the expected run-level font properties. The shared
+STA layout test calls `EditorLifecycleTests.Memo.cs` to verify toolbar selection
+capture, keyboard shortcuts, undo/redo, line formatting, length boundaries,
+preview safety/theme resources, and compact layout without opening a catalog.
 
 Running the app uses the real database under `%LOCALAPPDATA%` and may apply
 migrations or seed data. Do not use `dotnet run` as a throwaway smoke test when

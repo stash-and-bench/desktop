@@ -344,7 +344,7 @@ public sealed class MarkdownMemoViewer : UserControl
 
     private IBrush? FindBrush(string resourceKey)
     {
-        return TryGetResource(resourceKey, ActualThemeVariant, out var resource)
+        return this.TryFindResource(resourceKey, ActualThemeVariant, out var resource)
             && resource is IBrush brush
                 ? brush
                 : null;

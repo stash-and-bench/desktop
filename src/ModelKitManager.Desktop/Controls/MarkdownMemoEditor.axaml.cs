@@ -31,6 +31,17 @@ public sealed partial class MarkdownMemoEditor : UserControl
             Toolbar_OnPointerPressed,
             RoutingStrategies.Tunnel,
             handledEventsToo: true);
+        MemoTextBox.AddHandler(InputElement.KeyDownEvent, MemoTextBox_OnKeyDown, RoutingStrategies.Tunnel);
+        MemoTextBox.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == TextBox.TextProperty)
+            {
+                _hasSavedToolbarSelection = false;
+                UpdateCharacterCount();
+                FormattingFeedback.IsVisible = false;
+            }
+        };
+        UpdateCharacterCount();
     }
 
     public string? Text
@@ -39,7 +50,50 @@ public sealed partial class MarkdownMemoEditor : UserControl
         set => SetValue(TextProperty, value);
     }
 
-    private void Bold_OnClick(object? sender, RoutedEventArgs e)
+    private void MemoTextBox_OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        // Keyboard commands always use the live selection, including after a canceled toolbar press.
+        _hasSavedToolbarSelection = false;
+        if (e.Handled || MemoTextBox.IsReadOnly || !MemoTextBox.IsEffectivelyEnabled)
+        {
+            return;
+        }
+
+        Action? format = (e.KeyModifiers, e.Key) switch
+        {
+            (KeyModifiers.Control, Key.B) => ApplyBold,
+            (KeyModifiers.Control, Key.I) => ApplyItalic,
+            (KeyModifiers.Control, Key.K) => InsertLink,
+            (KeyModifiers.Control, Key.Oem3) => ApplyCode,
+            (KeyModifiers.Control | KeyModifiers.Alt, Key.D2) => ToggleHeading,
+            (KeyModifiers.Control | KeyModifiers.Shift, Key.D8) => ToggleBullets,
+            (KeyModifiers.Control | KeyModifiers.Shift, Key.D7) => ToggleNumbering,
+            _ => null
+        };
+
+        if (format is not null)
+        {
+            format();
+            e.Handled = true;
+        }
+    }
+
+    private void UpdateCharacterCount()
+    {
+        var length = MemoTextBox.Text?.Length ?? 0;
+        MemoCharacterCount.Text = $"{length:N0} / {MaxMemoLength:N0} characters"
+            + (length == MaxMemoLength ? " · Limit reached" : string.Empty);
+    }
+
+    private void Bold_OnClick(object? sender, RoutedEventArgs e) => ApplyBold();
+    private void Italic_OnClick(object? sender, RoutedEventArgs e) => ApplyItalic();
+    private void Code_OnClick(object? sender, RoutedEventArgs e) => ApplyCode();
+    private void Heading_OnClick(object? sender, RoutedEventArgs e) => ToggleHeading();
+    private void Bullets_OnClick(object? sender, RoutedEventArgs e) => ToggleBullets();
+    private void Numbering_OnClick(object? sender, RoutedEventArgs e) => ToggleNumbering();
+    private void Link_OnClick(object? sender, RoutedEventArgs e) => InsertLink();
+
+    private void ApplyBold()
     {
         WrapSelection("**", "**", "bold text");
     }
@@ -50,17 +104,17 @@ public sealed partial class MarkdownMemoEditor : UserControl
         _hasSavedToolbarSelection = true;
     }
 
-    private void Italic_OnClick(object? sender, RoutedEventArgs e)
+    private void ApplyItalic()
     {
         WrapSelection("*", "*", "italic text");
     }
 
-    private void Code_OnClick(object? sender, RoutedEventArgs e)
+    private void ApplyCode()
     {
         WrapSelection("`", "`", "code");
     }
 
-    private void Heading_OnClick(object? sender, RoutedEventArgs e)
+    private void ToggleHeading()
     {
         TransformSelectedLines(
             line => line.TrimStart().StartsWith("## ", StringComparison.Ordinal),
@@ -68,7 +122,7 @@ public sealed partial class MarkdownMemoEditor : UserControl
             (line, _) => $"## {RemoveHeadingPrefix(line)}");
     }
 
-    private void Bullets_OnClick(object? sender, RoutedEventArgs e)
+    private void ToggleBullets()
     {
         TransformSelectedLines(
             line => GetContentAfterIndent(line).StartsWith("- ", StringComparison.Ordinal),
@@ -76,7 +130,7 @@ public sealed partial class MarkdownMemoEditor : UserControl
             (line, _) => AddPrefixAfterIndent(RemoveListPrefix(line), "- "));
     }
 
-    private void Numbering_OnClick(object? sender, RoutedEventArgs e)
+    private void ToggleNumbering()
     {
         TransformSelectedLines(
             line => NumberedListPrefix.IsMatch(line),
@@ -84,7 +138,7 @@ public sealed partial class MarkdownMemoEditor : UserControl
             (line, index) => AddPrefixAfterIndent(RemoveListPrefix(line), $"{index + 1}. "));
     }
 
-    private void Link_OnClick(object? sender, RoutedEventArgs e)
+    private void InsertLink()
     {
         var selection = GetOrderedSelection();
         var selectedText = GetSelectedText(selection);
@@ -94,6 +148,7 @@ public sealed partial class MarkdownMemoEditor : UserControl
 
         if (!ReplaceSelection(selection, replacement))
         {
+            SelectAndFocus(selection.Start, selection.Length);
             return;
         }
 
@@ -116,6 +171,7 @@ public sealed partial class MarkdownMemoEditor : UserControl
 
         if (!ReplaceSelection(selection, replacement))
         {
+            SelectAndFocus(selection.Start, selection.Length);
             return;
         }
 
@@ -153,6 +209,7 @@ public sealed partial class MarkdownMemoEditor : UserControl
         var replacement = string.Concat(segments);
         if (!ReplaceRange(lineRange, replacement))
         {
+            SelectAndFocus(selection.Start, selection.Length);
             return;
         }
 
@@ -167,11 +224,17 @@ public sealed partial class MarkdownMemoEditor : UserControl
     private bool ReplaceRange(TextRange range, string replacement)
     {
         var textLength = MemoTextBox.Text?.Length ?? 0;
-        if (textLength - range.Length + replacement.Length > MaxMemoLength)
+        var excess = textLength - range.Length + replacement.Length - MaxMemoLength;
+        if (excess > 0)
         {
+            FormattingFeedback.Text = $"Formatting would exceed the {MaxMemoLength:N0}-character limit by {excess:N0}"
+                + (excess == 1 ? " character. " : " characters. ")
+                + "Shorten the memo and try again.";
+            FormattingFeedback.IsVisible = true;
             return false;
         }
 
+        FormattingFeedback.IsVisible = false;
         MemoTextBox.SelectionStart = range.Start;
         MemoTextBox.SelectionEnd = range.End;
         MemoTextBox.SelectedText = replacement;
@@ -210,22 +273,28 @@ public sealed partial class MarkdownMemoEditor : UserControl
 
     private static TextRange GetLineRange(string text, TextRange selection)
     {
-        var lineStart = selection.Start <= 0
-            ? 0
-            : text.LastIndexOf('\n', Math.Min(selection.Start - 1, text.Length - 1)) + 1;
+        var lineStart = selection.Start;
+        while (lineStart > 0 && text[lineStart - 1] is not ('\r' or '\n'))
+        {
+            lineStart--;
+        }
 
-        var endSearchIndex = selection.End > selection.Start
-            && selection.End > 0
-            && selection.End <= text.Length
-            && text[selection.End - 1] == '\n'
-                ? selection.End - 1
-                : Math.Min(selection.End, text.Length);
-
-        var nextLineBreak = endSearchIndex >= text.Length ? -1 : text.IndexOf('\n', endSearchIndex);
-        var lineEnd = nextLineBreak < 0 ? text.Length : nextLineBreak;
-        if (lineEnd > lineStart && text[lineEnd - 1] == '\r')
+        var lineEnd = selection.End;
+        // A selection ending at the next line's start must not format that next line.
+        if (lineEnd > selection.Start && text[lineEnd - 1] is '\r' or '\n')
         {
             lineEnd--;
+            if (lineEnd > lineStart && text[lineEnd] == '\n' && text[lineEnd - 1] == '\r')
+            {
+                lineEnd--;
+            }
+        }
+        else
+        {
+            while (lineEnd < text.Length && text[lineEnd] is not ('\r' or '\n'))
+            {
+                lineEnd++;
+            }
         }
 
         return new TextRange(lineStart, lineEnd);
