@@ -15,7 +15,7 @@ Each consumable can have one primary photo.
 
 While processing, **Cancel photo processing** keeps the previous photo choice, including a pending replacement or removal. The form shows when cancellation is in progress. If processing fails, choose another file to retry; the previous choice remains available.
 
-<!-- SCREENSHOT: SS-019 | Consumable editor Photo section showing a processed preview, Replace photo, Open preview, Remove photo, and pending-state text -->
+![Consumable Photo section with a saved sample image and photo controls](images/consumable-photo.png)
 
 The selected image is normalized for orientation, reduced when necessary without being enlarged, and stored in the catalog with a thumbnail. The original file and its metadata are not retained as an archive.
 
@@ -45,6 +45,8 @@ Animated images are rejected. The selected file must also be structurally valid,
 - Press **Tab** to reach every preview control and **Enter** or **Space** to activate the focused button.
 - Select **Close** or press **Escape** to close the preview window. Opening it again starts in Fit to window.
 
+![Photo preview with fit, actual-size, zoom, pan, and Close controls](images/photo-preview.png)
+
 If a stored image cannot be displayed or read, **Retry loading photo** reloads just the photo. Other consumable details and relationships remain available. If retry still fails, edit the consumable to replace or remove the photo. Its database content stays unchanged unless you deliberately replace or remove it and save; other fields can still be saved.
 
 ## Replace or remove a photo safely
@@ -65,7 +67,7 @@ To remove a photo:
 2. Select **Remove photo**. The form reports that the stored photo will be removed when you save.
 3. Select **Save changes**.
 
-Select **Reset** to restore the currently saved edit state. Select **Cancel** to discard a pending replacement or removal. A new consumable's processed image is not written to the catalog unless the consumable saves successfully.
+Select **Reset** to restore the currently saved edit state, or **Cancel** to return. When prompted, **Discard** abandons pending form and photo changes, **Save** saves them before continuing, and **Stay** keeps the draft open. Save waits for pending photo processing; Discard cancels it. A new consumable's processed image is not written to the catalog unless the consumable saves successfully.
 
 Deleting a consumable also permanently deletes its stored photo.
 
@@ -89,7 +91,11 @@ A relationship connects one tool and one consumable for reference. Available typ
 
 Relationships do not reserve stock, add purchases, create a shopping list, or automatically change quantities. A tool's Required group displays a useful stock summary, but remains informational.
 
-<!-- SCREENSHOT: SS-011 | Tool details showing the Required consumables stock summary and relationships grouped as Required, Replacement Parts, Recommended, and Compatible with Open, Edit, and Remove actions -->
+![Tool details with maintenance attention and required-consumable stock summary](images/tool-details.png)
+
+Scroll down in the same details pane to manage the grouped links:
+
+![Tool consumables grouped by relationship type with Open, Edit, and Remove actions](images/tool-relationships.png)
 
 ## Add a relationship from a tool
 
@@ -111,7 +117,7 @@ Relationships do not reserve stock, add purchases, create a shopping list, or au
 6. Enter optional notes.
 7. Select **Add relationship**.
 
-<!-- SCREENSHOT: SS-020 | Add Relationship showing the fixed endpoint, relationship type, candidate search and results, Relationship notes, and Add relationship -->
+![Relationship editor with endpoint, type, candidate search, and notes](images/relationship-editor.png)
 
 Search updates after a short delay. Select **Refresh** to reload candidates immediately. Changing the search or type clears the previous selection and results while the new search runs. Both directions show up to 50 results. Candidates exclude only an already-linked combination of the same tool, consumable, and selected type. The same tool and consumable can therefore be linked again under a different type. If there are no matches, try a different search or type.
 

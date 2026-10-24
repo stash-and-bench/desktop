@@ -74,6 +74,8 @@ replacement-part, recommended, or compatible.
 
 ## Quick Start
 
+For application workflows and illustrated instructions, see the [user manual](docs/UserManual/README.md).
+
 Restore and build the solution:
 
 ```powershell

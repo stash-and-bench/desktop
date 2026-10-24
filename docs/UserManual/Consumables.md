@@ -6,13 +6,13 @@
 
 1. Open **Consumables** under **WORKSHOP**.
 2. Enter text in **Search** to match a name, manufacturer, product code, description, or notes.
-3. Filter by **Category**, **Manufacturer**, **Tracking mode**, **Stock status**, **Storage**, or **Expiration**.
+3. Expand **More filters and sorting**, then filter by **Category**, **Manufacturer**, **Tracking mode**, **Stock status**, **Storage**, or **Expiration**. Active filter fields remain visible when you collapse the area.
 4. Choose **Sort by** and optionally **Descending**.
 5. Select a row to load its details.
 
 Sort choices are **Name**, **Category**, **Manufacturer**, **Stock status**, **Expiration date**, and **Purchase date**. Select **All Consumables** to return to name order with no filters. The command bar identifies the current preset and whether additional filters are active.
 
-<!-- SCREENSHOT: SS-016 | Consumables showing Low stock and Categories, all filters, Low or out of stock, thumbnails, stock and expiration columns, and row actions -->
+![Consumables with expanded stock filters and the selected item's photo](images/consumables.png)
 
 Details show the primary photo, overview, formatted notes, current stock, quick stock actions, purchase and lifecycle data, and related tools. Select **Open product URL** to open a valid HTTP or HTTPS address.
 
@@ -27,7 +27,7 @@ On a smaller window, use **View consumable details** and **Back to consumables**
 5. Add optional location, seller, cost, lifecycle, photo, and notes information.
 6. Select **Add consumable**.
 
-<!-- SCREENSHOT: SS-018 | Add or Edit Consumable showing Tracking mode, a visible mode-specific stock section, and purchase/opened/expiration dates -->
+![Consumable editor showing exact-quantity stock fields](images/consumable-editor.png)
 
 New consumables default to **Not tracked**, current quantity 0, unit **Pieces**, and approximate level **Unknown**. Values entered in one tracking mode remain preserved when you switch to another mode, but only the selected mode controls current stock status.
 
@@ -110,7 +110,7 @@ Summary's **Low stock** card uses the left-navigation behavior and shows only Lo
 
 ## Change stock quickly
 
-<!-- SCREENSHOT: SS-017 | Consumable details showing the photo, computed stock state, exact or approximate quick actions, expiration status, and related tools -->
+![Consumable details scrolled to stock and quick quantity actions](images/stock-actions.png)
 
 For an exact-quantity item:
 
@@ -147,7 +147,7 @@ Use the **Expiration** filter or Summary's **Expired** and **Expiring soon** car
 2. Make changes.
 3. Select **Save changes**.
 
-Select **Reset** to reload all saved fields and the saved photo state. Select **Cancel** to discard pending form and photo changes.
+Select **Reset** to reload all saved fields and the saved photo state, or **Cancel** to return. If the draft has changed, choose **Save**, **Discard**, or **Stay**. Pending photo replacements and removals count as changes. See [unfinished edits](GettingStarted.md#save-or-discard-an-unfinished-edit).
 
 ## Delete a consumable permanently
 

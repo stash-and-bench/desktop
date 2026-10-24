@@ -10,9 +10,9 @@
 
 **What to do:**
 
-1. Select **Clear all** on the affected list.
-2. For a trashed kit, select **Trashed** under Kits options and choose status **Trashed** if you want to isolate it.
-3. For consumables, remember that **Low Stock** in the navigation means Low stock only, while the page's **Low stock** button means Low or Out of stock.
+1. Select **Clear all** on Kits or Tools, or **All Consumables** on Consumables.
+2. For a trashed kit, expand **More filters and sorting**, then enable **Include trash** or choose status **Trashed** to show only trash.
+3. Both **Low Stock** in the navigation and **Low stock** on the page mean Low stock only. Enable **Low or out of stock** in the expanded filters to include both states.
 4. Select **Refresh**.
 
 ### A value is missing from a form list
@@ -128,7 +128,7 @@ Choose a valid still image, reduce its dimensions or file size outside the appli
 
 ### A stored photo cannot be displayed
 
-Edit the consumable and either replace the photo with a valid file or remove it and save. If the photo is important, create a database backup before changing the record.
+Select **Retry loading photo** to retry the image without reloading the other details or changing the draft. If it still fails, edit the consumable and either replace the photo with a valid file or remove it and save. A failed read does not delete the stored photo. If the photo is important, create a database backup before changing the record.
 
 ## Relationships
 
@@ -148,7 +148,7 @@ The CSV may lack a header row or one of the required Scalemates columns. Compare
 
 ### Import completes with invalid rows
 
-Valid rows have already been added. Use the **CSV row** and **Reason** grid to correct only the invalid source rows, then import the file again. Link-bearing rows already imported are skipped. Rows without links can be added again, so review them before repeating the import.
+Valid rows have already been added. Export the error report and use the **CSV row** and **Reason** grid to correct the source rows, then reselect the changed file, validate, and retry. Link-bearing rows already imported are skipped. Rows without links are skipped by default; explicitly including them can add duplicate copies on every retry. Canceled or failed imports retain earlier commits and partial counts.
 
 ### Export fails or is cancelled
 
@@ -170,7 +170,7 @@ Check that the displayed destination exists or can be created, is writable, and 
 
 ### Restore reports that the database is in use
 
-Close other Model Kit Manager windows and any other program using the active database, then retry. Restore waits for this app's open database operations and blocks new work. A busy checkpoint or a locked replacement is a failure; the app preserves the current catalog and any completed safety backup. Read the reported failure stage and safety-backup path.
+Close other Model Kit Manager windows and any other program using the active database, then retry. Restore waits for this app's open database operations and blocks new work. A busy checkpoint or locked replacement is a failure. Failures before replacement preserve the current catalog; a replacement failure can require recovery and restart. Follow the reported preservation or recovery state and keep any completed safety backup.
 
 ### Restore rejects a database
 
@@ -182,17 +182,28 @@ After successful replacement, the app blocks navigation and database work, inclu
 
 ## Settings are not remembered
 
-Theme and currency changes normally save immediately. If they revert after restart, select them again and confirm that your Windows account can write to `%LOCALAPPDATA%\ModelKitManager`. The application may not show a dedicated settings-file error.
+Open **Settings** and read **Preference storage**. A failed save leaves the choices active for this session and offers **Retry settings storage**. Check access to the displayed settings location and available disk space, then retry. The previous valid settings file is preserved on write failure. If startup could not read the file, retrying restores the saved preferences once access is available. See [Settings](Settings.md#where-preferences-are-stored).
+
+## The application cannot start
+
+The recovery window identifies a configuration, database-access, or upgrade problem and shows selectable configuration, database, and log paths. Use **Open log folder** to inspect local diagnostics. Check the indicated settings, folder access, disk space, and other running copies of the application, then close and restart after correcting the problem.
+
+![Startup recovery with guidance, selectable paths, log-folder action, and Close application](images/startup-recovery.png)
+
+Logs normally live in `%LOCALAPPDATA%\ModelKitManager\Logs`; if that location is unavailable, the application tries `%TEMP%\ModelKitManager\Logs`. Use the location shown by the error or recovery window. It explicitly reports when logging also failed. Logs rotate across five files and omit memo/photo content, CSV rows, SQL text, and exception messages or argument values that might contain personal data.
+
+Keep the failing database and any SQLite sidecar files when investigating an upgrade. An upgrade may have partly completed; do not delete the database to make startup succeed. The application does not recreate a failing catalog automatically. Recover from a known backup when necessary.
 
 ## Destructive-action reference
 
 | Action | Consequence | Recovery |
 | ------ | ----------- | -------- |
-| Move kit to trash | Changes status to Trashed. | Edit the kit and choose another status. |
+| Move kit to trash | Changes status to Trashed. | Use **Restore to Stash**, or edit and choose another status. |
 | Delete tool | Permanently removes the tool, its maintenance, and its links; keeps consumables. | Restore a suitable database backup. |
 | Delete consumable | Permanently removes the item, its photo, and its links; keeps tools. | Restore a suitable database backup. |
 | Delete maintenance | Permanently removes one history record. | Restore a suitable database backup. |
 | Delete category | Permanently removes an unused category. | Re-create it, or restore a backup. |
+| Delete storage location | Clears assignments on tools and consumables; keeps inventory records. | Re-create and reassign it, or restore a backup. |
 | Deactivate lookup/category | Retains the value and assignments but omits it from normal new choices. | Reactivate it. |
 | Remove relationship | Removes only the link. | Add the relationship again. |
 | Quick stock update | Replaces the current stock value with no history. | Enter the previous value manually if known, or restore a backup. |
@@ -200,4 +211,4 @@ Theme and currency changes normally save immediately. If they revert after resta
 
 ## Features that are intentionally absent
 
-The current application does not provide cloud sync, accounts, a global search, permanent kit deletion, storage-location management, stock history, shopping lists, automatic stock changes from relationships, recurring reminders, multiple photos, tool or maintenance photos, or import of its own exports.
+The current application does not provide cloud sync, accounts, a global search, permanent kit deletion, stock history, shopping lists, automatic stock changes from relationships, recurring reminders, multiple photos, tool or maintenance photos, or import of its own exports.

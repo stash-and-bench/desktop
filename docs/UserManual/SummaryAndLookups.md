@@ -9,7 +9,7 @@
 3. Review kit counts, saved cost totals, and the status, kind, and scale breakdowns.
 4. Select a kit status, kind, or scale breakdown row, or a Workshop card, to open the related filtered list.
 
-<!-- SCREENSHOT: SS-007 | Summary showing active-kit metrics, Cost summary, status/kind/scale breakdowns, original cost totals, and all Workshop overview cards -->
+![Summary with kit metrics, cost coverage, breakdowns, and Workshop shortcuts](images/summary.png)
 
 ### Kit figures
 
@@ -68,7 +68,7 @@ Manufacturers and sellers are also shared with tools and consumables. Changes re
 
 Use **Search lookup values** to filter the selected type by name. Search ignores letter case and works together with **Show inactive**. The shown/total count describes the current results; the type list keeps separate active/inactive totals. Search preserves the normal scale ordering.
 
-<!-- SCREENSHOT: SS-008 | Lookups showing the type list, Show inactive, active/inactive counts, values grid, New value field, and Selected value editor -->
+![Lookups with type selection, search, values, and selected-value editor](images/lookups.png)
 
 ## Add a lookup value
 
@@ -135,6 +135,10 @@ Kit lookups are separate from Workshop categories. Tool and consumable category 
 4. If opened from an editor, select **Return to editor**. Your draft, including an unsaved consumable photo, is preserved and the selected active location is applied. A newly saved location is selected automatically.
 
 Locations are shared between tools and consumables and included in filters and Excel export. Names are required, unique without regard to case, and limited to 100 characters; descriptions allow 1,000 characters. Lower sort-order values appear first, with ties ordered by name. Negative sort orders are accepted.
+
+![Storage Locations with existing values and location editor](images/storage-locations.png)
+
+In a narrow window, switch between **Existing values** and **Editor**. Enter or F2 edits the selected location; Ctrl+N starts a new one. The manager waits for a pending save/delete and its inventory refreshes before allowing you to leave.
 
 Renaming a location updates its displayed name on assigned inventory. Deactivating it hides it from new assignments; existing assignments remain selectable and are marked **inactive**. Inactive locations remain available in inventory filters.
 
