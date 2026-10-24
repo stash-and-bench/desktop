@@ -109,7 +109,7 @@ public sealed partial class ConsumableListItemViewModel : ObservableObject
             return EmptyValue;
         }
 
-        var amount = quantity.Value.ToString("0.##", CultureInfo.CurrentCulture);
+        var amount = quantity.Value.ToString("0.############################", CultureInfo.CurrentCulture);
         return unit.HasValue ? $"{amount} {unit.Value.ToDisplayName()}" : amount;
     }
 

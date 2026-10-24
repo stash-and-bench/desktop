@@ -875,6 +875,53 @@ public sealed class EfWorkshopStore : IWorkshopStore
         return true;
     }
 
+    public async Task<bool> TryUpdateConsumableStockAsync(
+        Consumable expected,
+        Consumable updated,
+        CancellationToken cancellationToken = default)
+    {
+        await using var dbContext =
+            await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Include every scalar from the validated snapshot, even with a fixed clock.
+        // Decimal arithmetic stays in .NET: quantities are stored as SQLite TEXT.
+        var affected = await dbContext.Consumables.Where(item =>
+                item.Id == expected.Id
+                && item.Name == expected.Name
+                && item.ManufacturerId == expected.ManufacturerId
+                && item.ProductCode == expected.ProductCode
+                && item.ConsumableCategoryId == expected.ConsumableCategoryId
+                && item.Description == expected.Description
+                && item.TrackingMode == expected.TrackingMode
+                && item.CurrentQuantity == expected.CurrentQuantity
+                && item.QuantityUnit == expected.QuantityUnit
+                && item.ApproximateLevel == expected.ApproximateLevel
+                && item.MinimumQuantity == expected.MinimumQuantity
+                && item.TargetQuantity == expected.TargetQuantity
+                && item.PackageSize == expected.PackageSize
+                && item.StorageLocationId == expected.StorageLocationId
+                && item.SellerId == expected.SellerId
+                && item.OriginalCostAmount == expected.OriginalCostAmount
+                && item.OriginalCostCurrency == expected.OriginalCostCurrency
+                && item.CostUsd == expected.CostUsd
+                && item.CostEur == expected.CostEur
+                && item.CostLocal == expected.CostLocal
+                && item.LocalCurrencyCode == expected.LocalCurrencyCode
+                && item.ExchangeRateUpdatedAt == expected.ExchangeRateUpdatedAt
+                && item.ProductUrl == expected.ProductUrl
+                && item.PurchaseDate == expected.PurchaseDate
+                && item.OpenedDate == expected.OpenedDate
+                && item.ExpirationDate == expected.ExpirationDate
+                && item.Notes == expected.Notes
+                && item.CreatedAt == expected.CreatedAt
+                && item.UpdatedAt == expected.UpdatedAt)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.CurrentQuantity, updated.CurrentQuantity)
+                .SetProperty(item => item.ApproximateLevel, updated.ApproximateLevel)
+                .SetProperty(item => item.UpdatedAt, updated.UpdatedAt), cancellationToken);
+        return affected == 1;
+    }
+
     public async Task<bool> DeleteConsumableAsync(
         int id,
         CancellationToken cancellationToken = default)

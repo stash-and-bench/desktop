@@ -459,10 +459,18 @@ public sealed class WorkshopService : IWorkshopService
                 "Current quantity is required for exact-quantity tracking.");
         }
 
-        return await SetConsumableQuantityAsync(
-            id,
-            consumable.CurrentQuantity.Value + adjustment,
-            cancellationToken);
+        decimal quantity;
+        try
+        {
+            quantity = checked(consumable.CurrentQuantity.Value + adjustment);
+        }
+        catch (OverflowException)
+        {
+            return InvalidConsumableQuickAction(
+                nameof(Consumable.CurrentQuantity), "The resulting quantity is too large.");
+        }
+
+        return await SaveConsumableStockAsync(consumable, quantity, consumable.ApproximateLevel, cancellationToken);
     }
 
     public async Task<WorkshopSaveResult<Consumable>> SetConsumableQuantityAsync(
@@ -490,8 +498,7 @@ public sealed class WorkshopService : IWorkshopService
                 "Current quantity cannot be negative.");
         }
 
-        consumable.CurrentQuantity = quantity;
-        return await UpdateConsumableAsync(id, consumable, cancellationToken);
+        return await SaveConsumableStockAsync(consumable, quantity, consumable.ApproximateLevel, cancellationToken);
     }
 
     public async Task<WorkshopSaveResult<Consumable>>
@@ -520,8 +527,40 @@ public sealed class WorkshopService : IWorkshopService
                 "Approximate level is not valid.");
         }
 
-        consumable.ApproximateLevel = level;
-        return await UpdateConsumableAsync(id, consumable, cancellationToken);
+        return await SaveConsumableStockAsync(consumable, consumable.CurrentQuantity, level, cancellationToken);
+    }
+
+    private async Task<WorkshopSaveResult<Consumable>> SaveConsumableStockAsync(
+        Consumable expected,
+        decimal? quantity,
+        ConsumableApproximateLevel? level,
+        CancellationToken cancellationToken)
+    {
+        var updated = CreateConsumable(expected);
+        updated.Id = expected.Id;
+        updated.CreatedAt = expected.CreatedAt;
+        updated.LocalCurrencyCode = expected.LocalCurrencyCode;
+        updated.CurrentQuantity = quantity;
+        updated.ApproximateLevel = level;
+        var validation = await ValidateConsumableAsync(updated, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return WorkshopSaveResult<Consumable>.Invalid(validation);
+        }
+
+        updated.UpdatedAt = _timeProvider.GetUtcNow();
+        if (!await _workshop.TryUpdateConsumableStockAsync(expected, updated, cancellationToken))
+        {
+            return await _workshop.ConsumableExistsAsync(expected.Id, cancellationToken)
+                ? InvalidConsumableQuickAction(nameof(Consumable.CurrentQuantity),
+                    "The consumable changed while stock was being updated. Refresh and retry the action.")
+                : WorkshopSaveResult<Consumable>.Missing();
+        }
+
+        expected.CurrentQuantity = updated.CurrentQuantity;
+        expected.ApproximateLevel = updated.ApproximateLevel;
+        expected.UpdatedAt = updated.UpdatedAt;
+        return WorkshopSaveResult<Consumable>.Success(expected);
     }
 
     public Task<IReadOnlyList<ToolConsumable>> ListToolConsumablesAsync(

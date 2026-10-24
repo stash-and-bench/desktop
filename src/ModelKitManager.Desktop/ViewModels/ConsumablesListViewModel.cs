@@ -40,6 +40,14 @@ public sealed partial class ConsumablesListViewModel
     private long _lookupLoadVersion;
     private long _refreshVersion;
     private byte[]? _selectedPhotoContent;
+    private int? _externalConsumableId;
+    private bool _isLoadingDetails;
+
+    [ObservableProperty]
+    private bool isMutating;
+
+    [ObservableProperty]
+    private ObservableCollection<ConsumableListItemViewModel> consumables = new();
 
     [ObservableProperty]
     private bool isBusy;
@@ -178,9 +186,6 @@ public sealed partial class ConsumablesListViewModel
 
     public event EventHandler<int>? OpenToolRequested;
 
-    public ObservableCollection<ConsumableListItemViewModel> Consumables { get; } =
-        new();
-
     public ObservableCollection<ToolConsumableRelationshipViewModel>
         RelatedTools
     { get; } = new();
@@ -214,9 +219,35 @@ public sealed partial class ConsumablesListViewModel
         ? "1 consumable shown"
         : $"{Consumables.Count} consumables shown";
 
-    public string FilterSummaryText => HasActiveFilters
-        ? "Filtered inventory"
-        : "All consumables";
+    public string FilterSummaryText
+    {
+        get
+        {
+            var preset = NeedsRestockOnly ? "Low or Out of Stock"
+                : SelectedStockStateFilter?.StockState == ConsumableStockState.LowStock
+                    ? "Low Stock (excludes out of stock)"
+                : SelectedStockStateFilter?.DisplayName
+                    ?? SelectedExpirationStateFilter?.DisplayName
+                    ?? "All Consumables";
+            return $"Preset: {preset}" + (HasAdditionalFilters ? " · Additional filters active" : "");
+        }
+    }
+
+    private bool HasAdditionalFilters => !string.IsNullOrWhiteSpace(SearchText)
+        || SelectedCategoryFilter is not null || SelectedManufacturerFilter is not null
+        || SelectedTrackingModeFilter is not null || SelectedStorageLocationFilter is not null
+        || ((NeedsRestockOnly || SelectedStockStateFilter is not null) && SelectedExpirationStateFilter is not null);
+
+    public bool CanChangeInventory => !IsBusy && !IsMutating && !_isLoadingDetails;
+    public bool CanChangeQuantity => CanChangeInventory && IsExactQuantity;
+    public bool CanSubtractOne => CanChangeQuantity && SelectedConsumableDetails?.CurrentQuantity >= 1;
+    public bool CanChangeLevel => CanChangeInventory && IsApproximateLevel;
+    public string QuantityRestrictionText => SelectedConsumableDetails?.CurrentQuantity switch
+    {
+        0 => "Stock is zero. Add stock with +1 or Set before using -1 or Use one. Quantity cannot go below zero.",
+        < 1 => "-1 and Use one require at least 1 unit. For fractional stock, use Set. Quantity cannot go below zero.",
+        _ => "-1 and Use one subtract 1 in the displayed unit. Quantity cannot go below zero."
+    };
 
     public bool HasConsumables => Consumables.Count > 0;
 
@@ -238,16 +269,6 @@ public sealed partial class ConsumablesListViewModel
 
     public bool IsNotTracked =>
         SelectedConsumableDetails?.IsNotTracked == true;
-
-    private bool HasActiveFilters =>
-        !string.IsNullOrWhiteSpace(SearchText)
-        || SelectedCategoryFilter is not null
-        || SelectedManufacturerFilter is not null
-        || SelectedTrackingModeFilter is not null
-        || SelectedStockStateFilter is not null
-        || NeedsRestockOnly
-        || SelectedStorageLocationFilter is not null
-        || SelectedExpirationStateFilter is not null;
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -331,6 +352,7 @@ public sealed partial class ConsumablesListViewModel
         {
             SelectedConsumable = Consumables.FirstOrDefault(
                 consumable => consumable.Id == consumableId);
+            _externalConsumableId = SelectedConsumable is null ? consumableId : null;
         }
         finally
         {
@@ -426,27 +448,27 @@ public sealed partial class ConsumablesListViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeInventory))]
     private void NewConsumable() =>
-        NewConsumableRequested?.Invoke(this, EventArgs.Empty);
+        RunIfAvailable(() => NewConsumableRequested?.Invoke(this, EventArgs.Empty));
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeInventory))]
     private void ManageCategories() =>
-        ManageCategoriesRequested?.Invoke(this, EventArgs.Empty);
+        RunIfAvailable(() => ManageCategoriesRequested?.Invoke(this, EventArgs.Empty));
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeInventory))]
     private void Edit(ConsumableListItemViewModel? consumable)
     {
-        if (consumable is not null)
+        if (CanChangeInventory && consumable is not null)
         {
             EditConsumableRequested?.Invoke(this, consumable.Id);
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeInventory))]
     private void AddToolRelationship()
     {
-        if (SelectedConsumableDetails is not null)
+        if (CanChangeInventory && SelectedConsumableDetails is not null)
         {
             AddToolRelationshipRequested?.Invoke(
                 this,
@@ -454,11 +476,11 @@ public sealed partial class ConsumablesListViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeInventory))]
     private void EditToolRelationship(
         ToolConsumableRelationshipViewModel? relationship)
     {
-        if (relationship is not null)
+        if (CanChangeInventory && relationship is not null)
         {
             EditToolRelationshipRequested?.Invoke(
                 this,
@@ -476,8 +498,13 @@ public sealed partial class ConsumablesListViewModel
         }
     }
 
-    [RelayCommand]
-    private async Task RemoveToolRelationshipAsync(
+    [RelayCommand(CanExecute = nameof(CanChangeInventory))]
+    private Task RemoveToolRelationshipAsync(
+        ToolConsumableRelationshipViewModel? relationship,
+        CancellationToken cancellationToken) =>
+        RunExclusiveMutationAsync(() => RemoveToolRelationshipCoreAsync(relationship, cancellationToken));
+
+    private async Task RemoveToolRelationshipCoreAsync(
         ToolConsumableRelationshipViewModel? relationship,
         CancellationToken cancellationToken)
     {
@@ -546,6 +573,7 @@ public sealed partial class ConsumablesListViewModel
         try
         {
             SelectedConsumable = consumable;
+            _externalConsumableId = null;
         }
         finally
         {
@@ -555,8 +583,13 @@ public sealed partial class ConsumablesListViewModel
         await LoadDetailsCoreAsync(consumable.Id, cancellationToken);
     }
 
-    [RelayCommand]
-    private async Task DeleteAsync(
+    [RelayCommand(CanExecute = nameof(CanChangeInventory))]
+    private Task DeleteAsync(
+        ConsumableListItemViewModel? consumable,
+        CancellationToken cancellationToken) =>
+        RunExclusiveMutationAsync(() => DeleteCoreAsync(consumable, cancellationToken));
+
+    private async Task DeleteCoreAsync(
         ConsumableListItemViewModel? consumable,
         CancellationToken cancellationToken)
     {
@@ -636,14 +669,12 @@ public sealed partial class ConsumablesListViewModel
     }
 
     [RelayCommand]
-    private void ShowLowStock()
-    {
-        _suppressRefresh = true;
-        SelectedStockStateFilter = null;
-        NeedsRestockOnly = true;
-        _suppressRefresh = false;
-        RequestRefresh();
-    }
+    private Task ShowLowStockAsync(CancellationToken cancellationToken) =>
+        ShowLowStockViewAsync(cancellationToken);
+
+    [RelayCommand]
+    private Task ShowAllConsumablesAsync(CancellationToken cancellationToken) =>
+        ShowStockPresetAsync(null, false, null, cancellationToken);
 
     private Task ShowStockPresetAsync(
         ConsumableStockState? stockState,
@@ -651,6 +682,7 @@ public sealed partial class ConsumablesListViewModel
         ConsumableExpirationState? expirationState,
         CancellationToken cancellationToken)
     {
+        _refreshDebounce?.Cancel();
         _suppressRefresh = true;
         try
         {
@@ -689,49 +721,51 @@ public sealed partial class ConsumablesListViewModel
         SelectedSortOption = SortOptions.FirstOrDefault();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeQuantity))]
     private Task IncreaseQuantityAsync(CancellationToken cancellationToken) =>
-        RunQuickActionAsync(
-            () => _workshop.AdjustConsumableQuantityAsync(
-                SelectedConsumableDetails!.Id,
+        !CanChangeQuantity ? Task.CompletedTask : RunQuickActionAsync(
+            id => _workshop.AdjustConsumableQuantityAsync(
+                id,
                 1,
                 cancellationToken),
             "Quantity increased",
             cancellationToken);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSubtractOne))]
     private Task DecreaseQuantityAsync(CancellationToken cancellationToken) =>
-        RunQuickActionAsync(
-            () => _workshop.AdjustConsumableQuantityAsync(
-                SelectedConsumableDetails!.Id,
+        !CanSubtractOne ? Task.CompletedTask : RunQuickActionAsync(
+            id => _workshop.AdjustConsumableQuantityAsync(
+                id,
                 -1,
                 cancellationToken),
             "Quantity decreased",
             cancellationToken);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSubtractOne))]
     private Task UseOneAsync(CancellationToken cancellationToken) =>
-        RunQuickActionAsync(
-            () => _workshop.AdjustConsumableQuantityAsync(
-                SelectedConsumableDetails!.Id,
+        !CanSubtractOne ? Task.CompletedTask : RunQuickActionAsync(
+            id => _workshop.AdjustConsumableQuantityAsync(
+                id,
                 -1,
                 cancellationToken),
             "One unit used",
             cancellationToken);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeQuantity))]
     private async Task SetQuantityAsync(CancellationToken cancellationToken)
     {
+        if (!CanChangeQuantity) return;
         if (!decimal.TryParse(
                 SetQuantityText,
-                NumberStyles.Number,
+                NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite | NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
                 CultureInfo.CurrentCulture,
                 out var quantity)
             && !decimal.TryParse(
                 SetQuantityText,
-                NumberStyles.Number,
+                NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite | NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture,
-                out quantity))
+                out quantity)
+            || quantity < 0)
         {
             await _dialogs.ShowErrorAsync(
                 "Could not set quantity",
@@ -740,26 +774,27 @@ public sealed partial class ConsumablesListViewModel
         }
 
         await RunQuickActionAsync(
-            () => _workshop.SetConsumableQuantityAsync(
-                SelectedConsumableDetails!.Id,
+            id => _workshop.SetConsumableQuantityAsync(
+                id,
                 quantity,
                 cancellationToken),
             "Quantity updated",
             cancellationToken);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChangeLevel))]
     private Task SetApproximateLevelAsync(CancellationToken cancellationToken)
     {
-        if (SelectedQuickApproximateLevel is null)
+        var level = SelectedQuickApproximateLevel?.ApproximateLevel;
+        if (!CanChangeLevel || level is null)
         {
             return Task.CompletedTask;
         }
 
         return RunQuickActionAsync(
-            () => _workshop.SetConsumableApproximateLevelAsync(
-                SelectedConsumableDetails!.Id,
-                SelectedQuickApproximateLevel.ApproximateLevel,
+            id => _workshop.SetConsumableApproximateLevelAsync(
+                id,
+                level.Value,
                 cancellationToken),
             "Stock level updated",
             cancellationToken);
@@ -781,22 +816,36 @@ public sealed partial class ConsumablesListViewModel
         }
     }
 
+    private async Task RunExclusiveMutationAsync(Func<Task> action)
+    {
+        if (!CanChangeInventory) return;
+        IsMutating = true;
+        try { await action(); }
+        finally { IsMutating = false; }
+    }
+
+    private void RunIfAvailable(Action action)
+    {
+        if (CanChangeInventory) action();
+    }
+
     private async Task RunQuickActionAsync(
-        Func<Task<WorkshopSaveResult<Consumable>>> action,
+        Func<int, Task<WorkshopSaveResult<Consumable>>> action,
         string successMessage,
         CancellationToken cancellationToken)
     {
-        if (SelectedConsumableDetails is null)
+        if (!CanChangeInventory || SelectedConsumableDetails is null)
         {
             return;
         }
 
         var consumableId = SelectedConsumableDetails.Id;
+        IsMutating = true;
         IsBusy = true;
         StatusText = "Updating stock";
         try
         {
-            var result = await action();
+            var result = await action(consumableId);
             if (!result.IsSuccess)
             {
                 var message = result.IsMissing
@@ -810,7 +859,6 @@ public sealed partial class ConsumablesListViewModel
             }
 
             await RefreshCoreAsync(cancellationToken);
-            await OpenConsumableDetailsAsync(consumableId, cancellationToken);
             StatusText = successMessage;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -824,6 +872,7 @@ public sealed partial class ConsumablesListViewModel
         finally
         {
             IsBusy = false;
+            IsMutating = false;
         }
     }
 
@@ -832,6 +881,7 @@ public sealed partial class ConsumablesListViewModel
         CancellationToken cancellationToken)
     {
         var loadVersion = ++_detailsLoadVersion;
+        _isLoadingDetails = true;
         IsBusy = true;
         StatusText = "Loading consumable";
         try
@@ -852,7 +902,7 @@ public sealed partial class ConsumablesListViewModel
             var details = await detailsTask;
             var relationships = await relationshipsTask;
             var photo = await photoTask;
-            if (loadVersion != _detailsLoadVersion)
+            if (loadVersion != _detailsLoadVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
             }
@@ -882,7 +932,7 @@ public sealed partial class ConsumablesListViewModel
                     photoUnavailable));
             ReplaceRelatedTools(relationships);
             SetQuantityText = details.CurrentQuantity?.ToString(
-                "0.##",
+                "0.############################",
                 CultureInfo.CurrentCulture);
             SelectedQuickApproximateLevel = ApproximateLevels.FirstOrDefault(
                 level => level.ApproximateLevel == details.ApproximateLevel);
@@ -903,7 +953,9 @@ public sealed partial class ConsumablesListViewModel
         {
             if (loadVersion == _detailsLoadVersion)
             {
+                _isLoadingDetails = false;
                 IsBusy = false;
+                NotifyStateChanged();
             }
         }
     }
@@ -916,7 +968,8 @@ public sealed partial class ConsumablesListViewModel
             await _workshop.ListToolConsumableRelationshipsForConsumableAsync(
                 consumableId,
                 cancellationToken);
-        ReplaceRelatedTools(relationships);
+        if (SelectedConsumableDetails?.Id == consumableId && !cancellationToken.IsCancellationRequested)
+            ReplaceRelatedTools(relationships);
     }
 
     private void ReplaceRelatedTools(
@@ -968,7 +1021,6 @@ public sealed partial class ConsumablesListViewModel
         var version = ++_refreshVersion;
         IsBusy = true;
         StatusText = "Loading consumables";
-        var selectedId = SelectedConsumable?.Id;
         try
         {
             var consumables = await _workshop.ListConsumableItemsAsync(
@@ -993,16 +1045,21 @@ public sealed partial class ConsumablesListViewModel
             if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
             ReleaseAllThumbnails();
             _thumbnailCache?.Clear();
-            Consumables.Clear();
-            foreach (var consumable in consumables)
+            var selectedId = SelectedConsumable?.Id ?? _externalConsumableId;
+            _suppressSelectedDetailsLoad = true;
+            try
             {
-                Consumables.Add(new ConsumableListItemViewModel(consumable));
+                Consumables = new ObservableCollection<ConsumableListItemViewModel>(
+                    consumables.Select(item => new ConsumableListItemViewModel(item)));
+                SelectedConsumable = Consumables.FirstOrDefault(item => item.Id == selectedId);
+                if (SelectedConsumable is not null) _externalConsumableId = null;
             }
-
-            SelectedConsumable = selectedId.HasValue
-                ? Consumables.FirstOrDefault(
-                    consumable => consumable.Id == selectedId.Value)
-                : null;
+            finally { _suppressSelectedDetailsLoad = false; }
+            if (SelectedConsumable is not null || _externalConsumableId.HasValue)
+                await LoadDetailsCoreAsync(selectedId!.Value, cancellationToken);
+            else
+                ClearSelectedDetails();
+            if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
             StatusText = "Ready";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1026,9 +1083,9 @@ public sealed partial class ConsumablesListViewModel
 
     private void RequestRefresh()
     {
+        NotifyStateChanged();
         if (!_isInitialized || _suppressRefresh)
         {
-            NotifyStateChanged();
             return;
         }
 
@@ -1062,6 +1119,23 @@ public sealed partial class ConsumablesListViewModel
         OnPropertyChanged(nameof(IsNotTracked));
         OnPropertyChanged(nameof(HasRelatedTools));
         OnPropertyChanged(nameof(HasNoRelatedTools));
+        OnPropertyChanged(nameof(CanChangeInventory));
+        OnPropertyChanged(nameof(CanChangeQuantity));
+        OnPropertyChanged(nameof(CanSubtractOne));
+        OnPropertyChanged(nameof(CanChangeLevel));
+        OnPropertyChanged(nameof(QuantityRestrictionText));
+        IncreaseQuantityCommand.NotifyCanExecuteChanged();
+        DecreaseQuantityCommand.NotifyCanExecuteChanged();
+        UseOneCommand.NotifyCanExecuteChanged();
+        SetQuantityCommand.NotifyCanExecuteChanged();
+        SetApproximateLevelCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
+        EditCommand.NotifyCanExecuteChanged();
+        NewConsumableCommand.NotifyCanExecuteChanged();
+        ManageCategoriesCommand.NotifyCanExecuteChanged();
+        AddToolRelationshipCommand.NotifyCanExecuteChanged();
+        EditToolRelationshipCommand.NotifyCanExecuteChanged();
+        RemoveToolRelationshipCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnSearchTextChanged(string? value) => RequestRefresh();
@@ -1086,7 +1160,11 @@ public sealed partial class ConsumablesListViewModel
         RequestRefresh();
     }
 
-    partial void OnNeedsRestockOnlyChanged(bool value) => RequestRefresh();
+    partial void OnNeedsRestockOnlyChanged(bool value)
+    {
+        if (value) SelectedStockStateFilter = null;
+        RequestRefresh();
+    }
 
     partial void OnSelectedStorageLocationFilterChanged(
         WorkshopLookupValueDto? value) => RequestRefresh();
@@ -1106,12 +1184,11 @@ public sealed partial class ConsumablesListViewModel
             return;
         }
 
+        _externalConsumableId = null;
+        ClearSelectedDetails();
+
         if (value is null)
         {
-            _detailsLoadVersion++;
-            ReplaceSelectedDetails(null);
-            _selectedPhotoContent = null;
-            ReplaceRelatedTools([]);
             IsBusy = false;
             StatusText = "Ready";
             return;
@@ -1124,6 +1201,17 @@ public sealed partial class ConsumablesListViewModel
         ConsumableDetailsSummaryViewModel? value) => NotifyStateChanged();
 
     partial void OnIsBusyChanged(bool value) => NotifyStateChanged();
+
+    partial void OnIsMutatingChanged(bool value) => NotifyStateChanged();
+
+    private void ClearSelectedDetails()
+    {
+        ++_detailsLoadVersion;
+        _isLoadingDetails = false;
+        ReplaceSelectedDetails(null);
+        _selectedPhotoContent = null;
+        ReplaceRelatedTools([]);
+    }
 
     private void OnLocalCurrencyChanged(
         object? sender,

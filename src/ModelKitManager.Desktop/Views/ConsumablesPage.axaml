@@ -133,7 +133,7 @@
         </StackPanel>
         <StackPanel Classes="filter-cell">
           <TextBlock Text="Filters" Classes="field-label" />
-          <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
+          <Button Content="All Consumables" Command="{Binding ShowAllConsumablesCommand}" HorizontalAlignment="Stretch" />
         </StackPanel>
       </UniformGrid>
     </Border>
@@ -312,15 +312,18 @@
                     <Button Content="+1" Command="{Binding IncreaseQuantityCommand}" Margin="0,0,6,0" />
                     <Button Content="-1" Command="{Binding DecreaseQuantityCommand}" Margin="0,0,6,0" />
                     <Button Content="Use one" Command="{Binding UseOneCommand}" />
+                    <TextBlock Text="{Binding SelectedConsumableDetails.QuantityUnit}" Classes="muted" Margin="8,0,0,0" VerticalAlignment="Center" />
                   </WrapPanel>
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                    <TextBox Text="{Binding SetQuantityText}" PlaceholderText="Set quantity" Classes="form-input" />
-                    <Button Grid.Column="1" Content="Set" Command="{Binding SetQuantityCommand}" />
+                  <TextBlock Text="{Binding QuantityRestrictionText}" Classes="caption" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                    <TextBox Text="{Binding SetQuantityText}" PlaceholderText="Set quantity" Classes="form-input" IsEnabled="{Binding CanChangeQuantity}" />
+                    <TextBlock Grid.Column="1" Text="{Binding SelectedConsumableDetails.QuantityUnit}" Classes="muted" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Content="Set" Command="{Binding SetQuantityCommand}" />
                   </Grid>
                 </StackPanel>
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding IsApproximateLevel}">
-                  <controls:WheelComboBox ItemsSource="{Binding ApproximateLevels}" SelectedItem="{Binding SelectedQuickApproximateLevel}" Classes="form-input">
+                  <controls:WheelComboBox ItemsSource="{Binding ApproximateLevels}" SelectedItem="{Binding SelectedQuickApproximateLevel}" Classes="form-input" IsEnabled="{Binding CanChangeLevel}">
                     <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
                   </controls:WheelComboBox>
                   <Button Grid.Column="1" Content="Set level" Command="{Binding SetApproximateLevelCommand}" />

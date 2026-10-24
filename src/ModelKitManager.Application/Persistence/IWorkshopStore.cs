@@ -116,6 +116,14 @@ public interface IWorkshopStore
         Consumable consumable,
         CancellationToken cancellationToken = default);
 
+    // Compare the complete validated snapshot and change only stock and its timestamp.
+    // Stores must never fall back to an unconditional entity update.
+    Task<bool> TryUpdateConsumableStockAsync(
+        Consumable expected,
+        Consumable updated,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This Workshop store does not support conditional stock updates.");
+
     async Task<bool> UpdateConsumableAsync(
         Consumable consumable,
         ConsumablePhotoChange photoChange,

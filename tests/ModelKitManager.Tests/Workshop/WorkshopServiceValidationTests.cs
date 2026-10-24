@@ -576,7 +576,7 @@ public sealed class WorkshopServiceValidationTests
     }
 
     [Fact]
-    public async Task QuickApproximateLevelAction_UsesNormalUpdatePath()
+    public async Task QuickApproximateLevelAction_UsesValidatedStockUpdate()
     {
         var store = new FakeWorkshopStore
         {
@@ -897,6 +897,14 @@ public sealed class WorkshopServiceValidationTests
 
             StoredConsumable = consumable;
             return Task.FromResult(true);
+        }
+
+        public Task<bool> TryUpdateConsumableStockAsync(
+            Consumable expected,
+            Consumable updated,
+            CancellationToken cancellationToken = default)
+        {
+            return UpdateConsumableAsync(updated, cancellationToken);
         }
 
         public Task<bool> DeleteConsumableAsync(
