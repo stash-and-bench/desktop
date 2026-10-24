@@ -65,6 +65,8 @@ public sealed partial class MaintenanceDueViewModel : PageViewModelBase
 
     public event EventHandler<int>? OpenToolRequested;
 
+    public event EventHandler<int>? AddMaintenanceRequested;
+
     public ObservableCollection<MaintenanceDueItemViewModel> Items { get; } = new();
 
     public ObservableCollection<MaintenanceStateOption> States { get; } = new();
@@ -81,16 +83,8 @@ public sealed partial class MaintenanceDueViewModel : PageViewModelBase
         ? "1 tool needs attention"
         : $"{Items.Count} tools need attention";
 
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
-    {
-        if (!_isInitialized)
-        {
-            await LoadCategoriesAsync(cancellationToken);
-            _isInitialized = true;
-        }
-
-        await RefreshCoreAsync(cancellationToken);
-    }
+    public Task InitializeAsync(CancellationToken cancellationToken = default) =>
+        RefreshCoreAsync(cancellationToken);
 
     public Task ReloadAsync(CancellationToken cancellationToken = default) =>
         InitializeAsync(cancellationToken);
@@ -109,6 +103,15 @@ public sealed partial class MaintenanceDueViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private void AddMaintenance(MaintenanceDueItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            AddMaintenanceRequested?.Invoke(this, item.ToolId);
+        }
+    }
+
+    [RelayCommand]
     private void ClearFilters()
     {
         _suppressRefresh = true;
@@ -119,17 +122,27 @@ public sealed partial class MaintenanceDueViewModel : PageViewModelBase
         RequestRefresh();
     }
 
-    private async Task LoadCategoriesAsync(CancellationToken cancellationToken)
+    private void ReplaceCategories(IReadOnlyList<WorkshopLookupValueDto> categories)
     {
-        var categories = await _workshopLookups.ListAsync(
-            WorkshopLookupType.ToolCategory,
-            activeOnly: true,
-            cancellationToken);
-
-        Categories.Clear();
-        foreach (var category in categories)
+        // Capture at publication time: the user may change filters during the read.
+        var selectedId = SelectedCategoryFilter?.Id;
+        var previous = Categories.ToDictionary(category => category.Id);
+        _suppressRefresh = true;
+        try
         {
-            Categories.Add(category);
+            Categories.Clear();
+            foreach (var category in categories)
+            {
+                Categories.Add(previous.TryGetValue(category.Id, out var existing)
+                    && existing == category ? existing : category);
+            }
+
+            // Inactive categories remain filterable; deleted categories clear the filter.
+            SelectedCategoryFilter = Categories.FirstOrDefault(category => category.Id == selectedId);
+        }
+        finally
+        {
+            _suppressRefresh = false;
         }
     }
 
@@ -141,6 +154,18 @@ public sealed partial class MaintenanceDueViewModel : PageViewModelBase
 
         try
         {
+            var categories = await _workshopLookups.ListAsync(
+                WorkshopLookupType.ToolCategory,
+                activeOnly: false,
+                cancellationToken);
+            if (refreshVersion != _refreshVersion || cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            ReplaceCategories(categories);
+            _isInitialized = true;
+
             var items = await _workshop.ListMaintenanceDueAsync(
                 new MaintenanceDueQuery
                 {
@@ -151,7 +176,7 @@ public sealed partial class MaintenanceDueViewModel : PageViewModelBase
                 },
                 cancellationToken);
 
-            if (refreshVersion != _refreshVersion)
+            if (refreshVersion != _refreshVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
             }

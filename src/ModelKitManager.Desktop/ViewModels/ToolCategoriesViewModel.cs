@@ -59,6 +59,8 @@ public sealed partial class ToolCategoriesViewModel : PageViewModelBase
 
     public event EventHandler? CloseRequested;
 
+    public event Func<Task>? CategoriesChanged;
+
     public ObservableCollection<WorkshopLookupValueDto> Categories { get; } = new();
 
     public bool IsEditMode => SelectedCategory is not null;
@@ -126,6 +128,7 @@ public sealed partial class ToolCategoriesViewModel : PageViewModelBase
 
             var savedId = result.Value!.Id;
             await ReloadAsync(cancellationToken, savedId);
+            await NotifyCategoriesChangedAsync();
             StatusText = $"Saved {result.Value.Name}";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -188,6 +191,7 @@ public sealed partial class ToolCategoriesViewModel : PageViewModelBase
 
             ClearEditor();
             await ReloadAsync(cancellationToken);
+            await NotifyCategoriesChangedAsync();
             StatusText = $"Deleted {category.Name}";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -210,6 +214,17 @@ public sealed partial class ToolCategoriesViewModel : PageViewModelBase
     {
         SelectedCategory = null;
         ClearEditor();
+    }
+
+    private async Task NotifyCategoriesChangedAsync()
+    {
+        if (CategoriesChanged is { } handlers)
+        {
+            foreach (Func<Task> handler in handlers.GetInvocationList())
+            {
+                await handler();
+            }
+        }
     }
 
     [RelayCommand]

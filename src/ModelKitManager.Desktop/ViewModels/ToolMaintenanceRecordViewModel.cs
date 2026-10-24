@@ -8,8 +8,9 @@ public sealed class ToolMaintenanceRecordViewModel
 {
     private const string EmptyValue = "-";
 
-    public ToolMaintenanceRecordViewModel(ToolMaintenanceRecordDto record)
+    public ToolMaintenanceRecordViewModel(ToolMaintenanceRecordDto record, bool isActive = false)
     {
+        IsActive = isActive;
         Id = record.Id;
         ToolId = record.ToolId;
         ToolName = record.ToolName;
@@ -31,6 +32,8 @@ public sealed class ToolMaintenanceRecordViewModel
     }
 
     public int Id { get; }
+
+    public bool IsActive { get; }
 
     public int ToolId { get; }
 

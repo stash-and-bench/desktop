@@ -67,8 +67,8 @@ internal static class WorkshopDisplayNames
     {
         return value switch
         {
-            ToolMaintenanceState.NotTracked => "Not tracked",
-            ToolMaintenanceState.NoSchedule => "No schedule",
+            ToolMaintenanceState.NotTracked => "Tracking Disabled",
+            ToolMaintenanceState.NoSchedule => "No Schedule",
             ToolMaintenanceState.DueToday => "Due today",
             _ => SplitPascalCase(value.ToString())
         };

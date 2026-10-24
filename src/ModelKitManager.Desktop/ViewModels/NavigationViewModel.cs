@@ -108,9 +108,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _toolEditor.Saved += OnToolSaved;
         _toolEditor.CancelRequested += OnToolEditCanceled;
         _toolCategories.CloseRequested += OnToolCategoriesClosed;
+        _toolCategories.CategoriesChanged += () => _maintenanceDue.ReloadAsync();
         _maintenanceEditor.Saved += OnMaintenanceSaved;
         _maintenanceEditor.CancelRequested += OnMaintenanceEditCanceled;
         _maintenanceDue.OpenToolRequested += OnMaintenanceDueToolRequested;
+        _maintenanceDue.AddMaintenanceRequested += OnAddMaintenanceRequested;
         _consumables.NewConsumableRequested += OnNewConsumableRequested;
         _consumables.EditConsumableRequested += OnEditConsumableRequested;
         _consumables.ManageCategoriesRequested +=
