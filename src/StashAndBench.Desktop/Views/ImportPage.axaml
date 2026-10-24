@@ -1,0 +1,149 @@
+<UserControl
+    x:Class="StashAndBench.Desktop.Views.ImportPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:StashAndBench.Desktop.Controls">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="16">
+    <Border Classes="command-bar">
+      <Grid RowDefinitions="Auto,Auto">
+        <StackPanel>
+          <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
+          <TextBlock
+              Text="Imports keep each committed kit, including when a later row fails or you cancel."
+              TextWrapping="Wrap"
+              Classes="caption"
+              Margin="0,2,0,0" />
+        </StackPanel>
+        <ProgressBar
+            Grid.Row="1"
+            Margin="0,10,0,0"
+            Classes="page-progress"
+            IsIndeterminate="True"
+            IsVisible="{Binding IsBusy}" />
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Spacing="16">
+        <Border Classes="card" Padding="20">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="14">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Select export file" Classes="section-title" />
+              <TextBlock
+                  Text="Use the CSV export from Scalemates My stash. Missing manufacturers, scales, kit kinds, and sellers are created automatically."
+                  TextWrapping="Wrap"
+                  Classes="muted" />
+            </StackPanel>
+
+            <WrapPanel Grid.Row="1" Orientation="Horizontal">
+              <Button Content="Select Scalemates CSV" Command="{Binding SelectFileCommand}" Margin="0,0,8,0" />
+              <Button Content="Validate selected file" Command="{Binding ValidateCommand}" Margin="0,0,8,0" />
+              <Button Content="Import validated rows" Classes="primary" Command="{Binding ImportCommand}" Margin="0,0,8,0" />
+              <Button Content="Cancel" Command="{Binding CancelCommand}" />
+            </WrapPanel>
+
+            <StackPanel Grid.Row="2" Spacing="5">
+              <TextBlock Text="Selected file" Classes="field-label" />
+              <TextBlock Text="{Binding SelectedFileName}" Foreground="{DynamicResource TextBrush}" />
+              <TextBlock Text="{Binding SelectedFileLocation}" TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Spacing="5" Width="280" HorizontalAlignment="Left">
+              <TextBlock Text="Status for imported kits" Classes="field-label" />
+              <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditOptions}" AutomationProperties.Name="Status for imported kits">
+                <controls:WheelComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding DisplayName}" />
+                  </DataTemplate>
+                </controls:WheelComboBox.ItemTemplate>
+              </controls:WheelComboBox>
+            </StackPanel>
+
+            <StackPanel Grid.Row="4" Spacing="8">
+              <CheckBox Content="Include rows without links (retries can add duplicate copies)"
+                  IsChecked="{Binding IncludeRowsWithoutLinks}" IsEnabled="{Binding CanEditOptions}" />
+              <TextBlock Text="Pre-import validation" Classes="section-title" />
+              <TextBlock Text="{Binding ValidationSummary}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="5" Text="{Binding StatusText}" TextWrapping="Wrap" Classes="muted" />
+          </Grid>
+        </Border>
+
+        <Border Classes="subtle-card" Padding="18">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Commit and retry policy" Classes="section-title" />
+            <TextBlock Text="{Binding CommitPolicy}" TextWrapping="Wrap" Classes="muted" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="subtle-card" Padding="18">
+          <StackPanel Spacing="12">
+            <TextBlock Text="Field mapping" Classes="section-title" />
+            <TextBlock
+                Text="Title to Name; Brand to Manufacturer; Number to Manufacturer Code; Scale to Scale; Type to Kit Kind; Price to original and matching currency cost; Bought on to Bought Date; Bought at to Seller; Link to External Link."
+                TextWrapping="Wrap"
+                Classes="muted" />
+            <TextBlock
+                Text="Topic and storage-location fields are preserved in Notes. A Scalemates scale value of No is imported as an empty scale."
+                TextWrapping="Wrap"
+                Classes="muted" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20">
+          <StackPanel Spacing="14">
+            <TextBlock Text="Last validation or import result" Classes="section-title" />
+            <TextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" Classes="muted" />
+            <TextBlock Text="{Binding SkippedMissingLinkRows, StringFormat='Missing-link rows skipped: {0}'}" Classes="muted" />
+            <Button Content="Export error report (CSV)" Command="{Binding ExportErrorsCommand}" HorizontalAlignment="Left" />
+            <SelectableTextBlock Text="{Binding ReportLocation}" TextWrapping="Wrap" />
+
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+              <Border Classes="metric accent">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding TotalRows}" Classes="metric-value" />
+                  <TextBlock Text="Rows read" Classes="muted" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="1" Classes="metric">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding ImportedRows}" Classes="metric-value" />
+                  <TextBlock Text="Imported" Classes="muted" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="2" Classes="metric">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding SkippedExistingRows}" Classes="metric-value" />
+                  <TextBlock Text="Already imported" Classes="muted" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="3" Classes="metric">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding InvalidRows}" Classes="metric-value" />
+                  <TextBlock Text="Invalid" Classes="muted" />
+                </StackPanel>
+              </Border>
+            </Grid>
+
+            <DataGrid
+                Classes="modern-grid"
+                ItemsSource="{Binding Errors}"
+                IsVisible="{Binding HasErrors}"
+                AutoGenerateColumns="False"
+                IsReadOnly="True"
+                Height="180">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="CSV row" Binding="{Binding RowNumber}" Width="90" />
+                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="110" />
+                <DataGridTextColumn Header="Reason" Binding="{Binding Message}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

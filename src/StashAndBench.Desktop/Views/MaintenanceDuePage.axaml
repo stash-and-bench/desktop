@@ -1,0 +1,123 @@
+<UserControl
+    x:Class="StashAndBench.Desktop.Views.MaintenanceDuePage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:StashAndBench.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True">
+
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+    <Border Classes="command-bar">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
+        </StackPanel>
+        <Button Grid.Column="1" Command="{Binding RefreshCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Width="16" Height="16" Data="{StaticResource IconRefresh}" />
+            <TextBlock Text="Refresh" />
+          </StackPanel>
+        </Button>
+      </controls:ResponsiveFormGrid>
+    </Border>
+
+    <Border Grid.Row="1" Classes="card" Padding="16,16,4,4">
+      <Grid x:Name="FiltersLayout" RowDefinitions="Auto,*" RowSpacing="8" MaxHeight="200">
+        <ToggleButton Content="More filters and sorting" HorizontalAlignment="Left"
+            IsChecked="{Binding #FilterGrid.IsExpanded, Mode=TwoWay}"
+            AutomationProperties.Name="Show or hide secondary filters and sorting" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="8">
+            <controls:FilterPanel x:Name="FilterGrid" Columns="4">
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Due status" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding States}" SelectedItem="{Binding SelectedStateFilter}" Classes="form-input" HorizontalAlignment="Stretch" AutomationProperties.Name="Due status">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedCategoryFilter}">
+                <TextBlock Text="Tool category" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" Classes="form-input" HorizontalAlignment="Stretch" AutomationProperties.Name="Tool category">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedMaintenanceTypeFilter}">
+                <TextBlock Text="Maintenance type" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding MaintenanceTypes}" SelectedItem="{Binding SelectedMaintenanceTypeFilter}" Classes="form-input" HorizontalAlignment="Stretch" AutomationProperties.Name="Maintenance type">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Filters" Classes="field-label" />
+                <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </controls:FilterPanel>
+
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="2" Classes="card">
+      <Grid RowDefinitions="Auto,*">
+        <ProgressBar Classes="page-progress" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+        <Grid Grid.Row="1">
+          <DataGrid
+              Classes="modern-grid"
+              ItemsSource="{Binding Items}"
+              AutoGenerateColumns="False"
+              IsReadOnly="True"
+              HeadersVisibility="Column"
+              BorderThickness="0"
+              Margin="1"
+              IsVisible="{Binding HasItems}"
+              ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Tool" Binding="{Binding ToolName}" Width="*" />
+              <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="160" />
+              <DataGridTextColumn Header="Tool status" Binding="{Binding ToolStatus}" Width="120" />
+              <DataGridTextColumn Header="Last maintenance" Binding="{Binding LastMaintenanceDate}" Width="130" />
+              <DataGridTextColumn Header="Type" Binding="{Binding LastMaintenanceType}" Width="130" />
+              <DataGridTextColumn Header="Next maintenance" Binding="{Binding NextMaintenanceDate}" Width="135" />
+              <DataGridTextColumn Header="Due status" Binding="{Binding MaintenanceState}" Width="110" />
+              <DataGridTextColumn Header="Timing" Binding="{Binding Timing}" Width="130" />
+              <DataGridTemplateColumn Header="Actions" Width="240">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button
+                          Content="Open"
+                          Classes="compact"
+                          Command="{Binding DataContext.OpenToolCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                          CommandParameter="{Binding}" />
+                      <Button
+                          Content="Add Maintenance"
+                          Classes="compact"
+                          Command="{Binding DataContext.AddMaintenanceCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                          CommandParameter="{Binding}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <Border IsVisible="{Binding HasNoItems}" Margin="18" Classes="empty-state">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+              <PathIcon Width="28" Height="28" Data="{StaticResource IconView}" Foreground="{DynamicResource MutedTextBrush}" />
+              <TextBlock Text="Nothing due" Classes="section-title" HorizontalAlignment="Center" />
+              <TextBlock Text="No tracked tools match the current 30-day maintenance window and filters." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+              <TextBlock Text="No Schedule and Tracking Disabled tools are excluded. Open Tools to set a next date or enable tracking." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

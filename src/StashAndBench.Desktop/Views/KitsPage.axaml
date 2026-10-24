@@ -1,0 +1,416 @@
+<UserControl
+    x:Class="StashAndBench.Desktop.Views.KitsPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:StashAndBench.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.NewCommand="{Binding NewKitCommand}"
+    controls:PageKeyboard.EditCommand="{Binding EditCommand}"
+    controls:PageKeyboard.EditParameter="{Binding SelectedKit}">
+
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+    <Border Classes="command-bar">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
+        </StackPanel>
+
+        <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Command="{Binding RefreshCommand}" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Width="16" Height="16" Data="{StaticResource IconRefresh}" />
+              <TextBlock Text="Refresh" />
+            </StackPanel>
+          </Button>
+          <Button Classes="primary" ToolTip.Tip="New (Ctrl+N)" AutomationProperties.AcceleratorKey="Ctrl+N" Command="{Binding NewKitCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Width="16" Height="16" Data="{StaticResource IconAdd}" />
+              <TextBlock Text="Add kit" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+      </controls:ResponsiveFormGrid>
+    </Border>
+
+    <Border Grid.Row="1" Classes="card" Padding="16,16,4,4">
+      <Grid x:Name="FiltersLayout" RowDefinitions="Auto,*" RowSpacing="8" MaxHeight="200">
+        <ToggleButton Content="More filters and sorting" HorizontalAlignment="Left"
+            IsChecked="{Binding #FilterGrid.IsExpanded, Mode=TwoWay}"
+            AutomationProperties.Name="Show or hide secondary filters and sorting" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="8">
+            <controls:FilterPanel x:Name="FilterGrid" Columns="4">
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Search kits" Classes="field-label" />
+                <TextBox Text="{Binding SearchText}" Classes="form-input search-input initial-focus" PlaceholderText="Name, code, or manufacturer" AutomationProperties.Name="Search" />
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedManufacturerFilter}">
+                <TextBlock Text="Manufacturer" Classes="field-label" />
+                <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Manufacturer">
+                  <controls:LookupTypeSearchComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:LookupTypeSearchComboBox.ItemTemplate>
+                </controls:LookupTypeSearchComboBox>
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedStatusFilter}">
+                <TextBlock Text="Status" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatusFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Status">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedScaleFilter}">
+                <TextBlock Text="Scale" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScaleFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Scale">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedKitKindFilter}">
+                <TextBlock Text="Kit type / kind" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding KitKinds}" SelectedItem="{Binding SelectedKitKindFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Kit type / kind">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedSellerFilter}">
+                <TextBlock Text="Seller" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSellerFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Seller">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedExternalLinkFilter.HasExternalUrl}">
+                <TextBlock Text="External link" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding ExternalLinkFilters}" SelectedItem="{Binding SelectedExternalLinkFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="External link">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell">
+                <TextBlock Text="Sort by" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" HorizontalAlignment="Stretch" AutomationProperties.Name="Sort by">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsActive="{Binding IncludeTrashed}">
+                <TextBlock Text="Options" Classes="field-label" />
+                <StackPanel Orientation="Horizontal" Spacing="12" MinHeight="34">
+                  <CheckBox Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Center" />
+                  <CheckBox Content="Include trash" IsChecked="{Binding IncludeTrashed}" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Filters" Classes="field-label" />
+                <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </controls:FilterPanel>
+            <ItemsControl ItemsSource="{Binding ActiveFilters}" IsVisible="{Binding HasActiveFilters}" Margin="0,4,12,12">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="compact" Command="{Binding RemoveCommand}" Margin="0,0,8,8" ToolTip.Tip="Remove this filter">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBlock Text="{Binding Label}" TextWrapping="Wrap" MaxWidth="360" />
+                      <TextBlock Grid.Column="1" Text="×" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Grid
+        x:Name="CollectionContentGrid"
+        Grid.Row="2"
+        ColumnDefinitions="3*,1.15*"
+        ColumnSpacing="14">
+      <Border x:Name="CollectionPanel" Classes="card">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Grid x:Name="CollectionMetrics" ColumnDefinitions="*,*,*" Margin="16,16,16,12" ColumnSpacing="12">
+            <Border Classes="metric accent">
+              <StackPanel>
+                <TextBlock Text="{Binding FilterSummaryText}" Classes="muted" />
+                <TextBlock Text="{Binding TotalKits}" Classes="metric-value" />
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Classes="metric">
+              <StackPanel>
+                <TextBlock Text="In progress" Classes="muted" />
+                <TextBlock Text="{Binding InProgressCount}" Classes="metric-value" />
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="metric">
+              <StackPanel>
+                <TextBlock Text="Completed" Classes="muted" />
+                <TextBlock Text="{Binding CompletedCount}" Classes="metric-value" />
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <ProgressBar
+              Grid.Row="1"
+              Classes="page-progress"
+              IsIndeterminate="True"
+              IsVisible="{Binding IsBusy}" />
+
+          <Grid Grid.Row="2">
+            <DataGrid
+                x:Name="KitsGrid"
+                AutomationProperties.HelpText="Enter opens selected details; F2 edits; F6 moves between inventory and details."
+                Classes="modern-grid"
+                ItemsSource="{Binding Kits}"
+                SelectedItem="{Binding SelectedKit}"
+                AutoGenerateColumns="False"
+                CanUserResizeColumns="True"
+                IsReadOnly="True"
+                Sorting="KitsGrid_OnSorting"
+                HeadersVisibility="Column"
+                BorderThickness="0"
+                Margin="1,0,1,1"
+                IsVisible="{Binding HasKits}"
+                DoubleTapped="KitsGrid_OnDoubleTapped"
+                ScrollViewer.HorizontalScrollBarVisibility="Auto">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" SortMemberPath="Name" Width="220" MinWidth="100" CanUserResize="True" />
+                <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" SortMemberPath="Manufacturer" Width="150" />
+                <DataGridTextColumn Header="Code" Binding="{Binding ManufacturerCode}" CanUserSort="False" Width="110" />
+                <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" SortMemberPath="Scale" Width="90" />
+                <DataGridTextColumn Header="Kind" Binding="{Binding KitKind}" SortMemberPath="KitKind" Width="130" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" SortMemberPath="Status" Width="120" />
+                <DataGridTextColumn Header="Bought" Binding="{Binding BoughtDateText}" SortMemberPath="BoughtDate" Width="105" />
+                <DataGridTextColumn Header="Seller" Binding="{Binding Seller}" SortMemberPath="Seller" Width="130" />
+                <DataGridTemplateColumn Header="Original Cost" SortMemberPath="Cost" Width="120">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding OriginalCostText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="USD" Width="80">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding CostUsdText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="EUR" Width="80">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding CostEurText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="140">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="{Binding DataContext.LocalCurrencyColumnHeader, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding CostLocalText}" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="8,0" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="External" Width="90">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <Button
+                          Content="{Binding ExternalLinkText}"
+                          Classes="compact"
+                          IsEnabled="{Binding HasExternalUrl}"
+                          Command="{Binding DataContext.OpenExternalLinkCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                          CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Actions" Width="116">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button
+                            Classes="compact icon"
+                            ToolTip.Tip="View details"
+                            AutomationProperties.Name="View kit details"
+                            Click="ViewDetailsButton_OnClick"
+                            Command="{Binding DataContext.ViewDetailsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource IconView}" />
+                        </Button>
+                        <Button
+                            Classes="compact icon"
+                            ToolTip.Tip="Edit kit"
+                            AutomationProperties.Name="Edit kit"
+                            Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource IconEdit}" />
+                        </Button>
+                        <Button
+                            Classes="compact icon danger"
+                            ToolTip.Tip="Move to trash"
+                            IsVisible="{Binding CanMoveToTrash}"
+                            AutomationProperties.Name="Move kit to trash"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource IconDelete}" />
+                        </Button>
+                        <Button
+                            Classes="compact icon"
+                            ToolTip.Tip="Restore to Stash"
+                            AutomationProperties.Name="Restore kit to Stash"
+                            IsVisible="{Binding IsTrashed}"
+                            Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource IconRefresh}" />
+                        </Button>
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <Border IsVisible="{Binding IsEmptyCollection}" Margin="18" Classes="empty-state">
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                <PathIcon Width="28" Height="28" Data="{StaticResource IconAdd}" Foreground="{DynamicResource MutedTextBrush}" />
+                <TextBlock Text="Your collection is empty" Classes="section-title" HorizontalAlignment="Center" />
+                <TextBlock Text="Add your first kit to start your collection." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+                <Button Content="Add kit" Command="{Binding NewKitCommand}" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+            <Border IsVisible="{Binding HasNoMatches}" Margin="18" Classes="empty-state">
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                <PathIcon Width="28" Height="28" Data="{StaticResource IconSearch}" Foreground="{DynamicResource MutedTextBrush}" />
+                <TextBlock Text="No matching kits" Classes="section-title" HorizontalAlignment="Center" />
+                <TextBlock Text="Change or clear filters. Include trash to find trashed kits." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                <Button Content="Clear filters" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Center" />
+                <CheckBox Content="Include trash" IsChecked="{Binding IncludeTrashed}" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <Border x:Name="DetailsPanel" Grid.Column="1" Classes="card" Padding="18">
+        <Grid>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelectedKitDetails}">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <StackPanel>
+                  <TextBlock Text="{Binding SelectedKitDetails.Name}" Classes="section-title" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding SelectedKitDetails.Status}" Classes="muted" Margin="0,3,0,0" />
+                </StackPanel>
+                <Button
+                    x:Name="CloseDetailsButton"
+                    Grid.Column="1"
+                    Classes="icon"
+                    ToolTip.Tip="Back to collection"
+                    AutomationProperties.Name="Back to collection"
+                    IsVisible="False"
+                    Click="CloseDetailsButton_OnClick">
+                  <PathIcon Data="{StaticResource IconBack}" />
+                </Button>
+              </Grid>
+
+              <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+              <Button Content="Restore to Stash" Command="{Binding RestoreCommand}" CommandParameter="{Binding SelectedKit}"
+                  IsVisible="{Binding SelectedKit.IsTrashed}" HorizontalAlignment="Left" />
+
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="7">
+                <TextBlock Text="Manufacturer" Classes="field-label" />
+                <TextBlock Grid.Column="1" Text="{Binding SelectedKitDetails.Manufacturer}" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="1" Text="Code" Classes="field-label" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedKitDetails.ManufacturerCode}" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="2" Text="Scale" Classes="field-label" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedKitDetails.Scale}" />
+
+                <TextBlock Grid.Row="3" Text="Kind" Classes="field-label" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedKitDetails.KitKind}" />
+
+                <TextBlock Grid.Row="4" Text="Bought" Classes="field-label" />
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedKitDetails.BoughtDate}" />
+
+                <TextBlock Grid.Row="5" Text="Seller" Classes="field-label" />
+                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SelectedKitDetails.Seller}" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="6" Text="Original" Classes="field-label" />
+                <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedKitDetails.OriginalCost}" />
+
+                <TextBlock Grid.Row="7" Text="USD" Classes="field-label" />
+                <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedKitDetails.CostUsd}" />
+
+                <TextBlock Grid.Row="8" Text="EUR" Classes="field-label" />
+                <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding SelectedKitDetails.CostEur}" />
+
+                <TextBlock Grid.Row="9" Text="{Binding SelectedKitDetails.LocalCurrencyLabel}" Classes="field-label" />
+                <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding SelectedKitDetails.CostLocal}" />
+
+                <TextBlock Grid.Row="10" Text="Rates" Classes="field-label" />
+                <TextBlock Grid.Row="10" Grid.Column="1" Text="{Binding SelectedKitDetails.ExchangeRateUpdatedAt}" />
+
+                <TextBlock Grid.Row="11" Text="Updated" Classes="field-label" />
+                <TextBlock Grid.Row="11" Grid.Column="1" Text="{Binding SelectedKitDetails.UpdatedAt}" />
+              </Grid>
+
+              <StackPanel Spacing="5">
+                <TextBlock Text="External Link" Classes="field-label" />
+                <TextBlock Text="{Binding SelectedKitDetails.ExternalUrl}" TextWrapping="Wrap" Classes="muted" />
+              </StackPanel>
+
+              <StackPanel Spacing="5">
+                <TextBlock Text="Memo" Classes="field-label" />
+                <controls:MarkdownMemoViewer Markdown="{Binding SelectedKitDetails.Notes}" EmptyText="No memo." />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding HasNoSelectedKitDetails}">
+            <PathIcon Width="28" Height="28" Data="{StaticResource IconView}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+            <TextBlock Text="Select a kit" Classes="section-title" HorizontalAlignment="Center" />
+            <TextBlock Text="Select a row to show details here." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

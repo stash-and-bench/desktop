@@ -170,11 +170,11 @@ Check that the displayed destination exists or can be created, is writable, and 
 
 ### Restore reports that the database is in use
 
-Close other Model Kit Manager windows and any other program using the active database, then retry. Restore waits for this app's open database operations and blocks new work. A busy checkpoint or locked replacement is a failure. Failures before replacement preserve the current catalog; a replacement failure can require recovery and restart. Follow the reported preservation or recovery state and keep any completed safety backup.
+Close other Stash & Bench windows and any other program using the active database, then retry. Restore waits for this app's open database operations and blocks new work. A busy checkpoint or locked replacement is a failure. Failures before replacement preserve the current catalog; a replacement failure can require recovery and restart. Follow the reported preservation or recovery state and keep any completed safety backup.
 
 ### Restore rejects a database
 
-The source may be the active database itself, have the wrong extension, be corrupt, fail integrity checks, or not be a compatible Model Kit Manager catalog. Select a known database backup from the displayed folder. Do not rename an unrelated file to `.db`.
+The source may be the active database itself, have the wrong extension, be corrupt, fail integrity checks, or not be a compatible Stash & Bench catalog. Select a known database backup from the displayed folder. Do not rename an unrelated file to `.db`.
 
 ### Restore requires restart or recovery
 

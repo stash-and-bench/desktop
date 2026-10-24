@@ -1,7 +1,13 @@
-# Model Kit Manager
+# Stash & Bench
 
-Model Kit Manager is a Windows desktop app for cataloging a scale model kit
-collection. It is built with Avalonia, .NET 10, EF Core, and SQLite.
+**Scale-model collection and workshop organizer**
+
+<img src="src/StashAndBench.Desktop/Assets/app-icon.png" width="96" alt="Stash &amp; Bench: stacked boxes and workbench" />
+
+Stash & Bench is a local-first Windows desktop app for cataloging scale-model
+collections and organizing the workshop. It tracks kit build statuses and
+formatted memos, tools, consumables, maintenance, and shared storage locations.
+It is built with Avalonia, .NET 10, EF Core, and SQLite.
 
 The app focuses on practical collection management: tracking kits, normalizing
 lookup values, importing existing Scalemates stash data, exporting the catalog,
@@ -58,11 +64,11 @@ replacement-part, recommended, or compatible.
 
 | Path | Purpose |
 | --- | --- |
-| `ModelKitManager.slnx` | Solution entry point. |
-| `src/ModelKitManager.Domain` | Domain entities, value objects, and enums. |
-| `src/ModelKitManager.Application` | Application services for kits, Workshop data, lookups, import, export, backup, and currency conversion. |
-| `src/ModelKitManager.Infrastructure` | EF Core SQLite persistence and migrations for kits and Workshop data, plus database backup/restore implementations. |
-| `src/ModelKitManager.Desktop` | Avalonia desktop app, views, view models, configuration, and desktop services. |
+| `StashAndBench.slnx` | Solution entry point. |
+| `src/StashAndBench.Domain` | Domain entities, value objects, and enums. |
+| `src/StashAndBench.Application` | Application services for kits, Workshop data, lookups, import, export, backup, and currency conversion. |
+| `src/StashAndBench.Infrastructure` | EF Core SQLite persistence and migrations for kits and Workshop data, plus database backup/restore implementations. |
+| `src/StashAndBench.Desktop` | Avalonia desktop app, views, view models, configuration, and desktop services. |
 | `docs/ef-core-migrations.md` | Migration creation and manual update commands. |
 | `docs/windows-publishing.md` | Windows publish commands and publish output details. |
 
@@ -79,20 +85,25 @@ For application workflows and illustrated instructions, see the [user manual](do
 Restore and build the solution:
 
 ```powershell
-dotnet restore ModelKitManager.slnx
-dotnet build ModelKitManager.slnx
+dotnet restore StashAndBench.slnx
+dotnet build StashAndBench.slnx
 ```
 
 Run the desktop app:
 
 ```powershell
-dotnet run --project src/ModelKitManager.Desktop/ModelKitManager.Desktop.csproj
+dotnet run --project src/StashAndBench.Desktop/StashAndBench.Desktop.csproj
 ```
 
 On first startup, the app creates the SQLite database, applies pending
 migrations, and seeds missing lookup rows.
 
 ## Local Data
+
+Stash & Bench retains the storage identity of the former Model Kit Manager.
+Existing catalogs, preferences, backups, exports, and diagnostics stay in their
+original locations; do not rename or move them for this update. See
+[branding and compatibility](docs/BRANDING.md) for the intentional legacy names.
 
 The desktop app stores its SQLite database at:
 
@@ -201,7 +212,7 @@ only those relationship rows plus data owned by the deleted endpoint.
 Desktop configuration lives in:
 
 ```text
-src/ModelKitManager.Desktop/appsettings.json
+src/StashAndBench.Desktop/appsettings.json
 ```
 
 The file is copied to the app output folder during builds. Current settings
@@ -270,7 +281,7 @@ jobs and does not automatically change stock from relationships.
 Migrations live under:
 
 ```text
-src/ModelKitManager.Infrastructure/Persistence/Migrations
+src/StashAndBench.Infrastructure/Persistence/Migrations
 ```
 
 See [docs/ef-core-migrations.md](docs/ef-core-migrations.md) for the exact
@@ -288,18 +299,18 @@ publish by default.
 
 ## Development Notes
 
-- Keep domain model changes in `ModelKitManager.Domain`.
-- Put workflow and validation logic in `ModelKitManager.Application`.
-- Keep storage details in `ModelKitManager.Infrastructure`.
+- Keep domain model changes in `StashAndBench.Domain`.
+- Put workflow and validation logic in `StashAndBench.Application`.
+- Keep storage details in `StashAndBench.Infrastructure`.
 - Keep Avalonia views, view models, dialogs, and file picker services in
-  `ModelKitManager.Desktop`.
+  `StashAndBench.Desktop`.
 - Prefer adding migrations through the infrastructure project so startup
   initialization and manual EF commands stay aligned.
 
 Run the complete automated suite with:
 
 ```powershell
-dotnet test ModelKitManager.slnx -v minimal
+dotnet test StashAndBench.slnx -v minimal
 ```
 
 Use a successful full solution test run and build as the baseline verification

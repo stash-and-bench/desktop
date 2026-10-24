@@ -1,0 +1,143 @@
+<UserControl
+    x:Class="StashAndBench.Desktop.Views.MaintenanceEditPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:StashAndBench.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.SaveCommand="{Binding SaveCommand}">
+
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="IsEnabled" Value="{Binding IsEditingEnabled}" />
+    </Style>
+    <Style Selector="Button.save-editor">
+      <Setter Property="IsEnabled" Value="{Binding IsEditingEnabled}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+    <Border Classes="command-bar">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding ToolName}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
+        </StackPanel>
+        <ProgressBar Grid.Column="1" Width="120" Classes="page-progress" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+      </controls:ResponsiveFormGrid>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="14" MaxWidth="980" HorizontalAlignment="Stretch">
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="14">
+            <TextBlock Text="Maintenance work" Classes="section-title" />
+            <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Maintenance date *" Classes="field-label" />
+                <DatePicker SelectedDate="{Binding MaintenanceDate}" HorizontalAlignment="Stretch"  Classes="initial-focus" AutomationProperties.Name="Maintenance date *" AutomationProperties.HelpText="{Binding MaintenanceDateValidationMessage}" />
+                <TextBlock Text="{Binding MaintenanceDateValidationMessage}" Classes="validation" IsVisible="{Binding HasMaintenanceDateValidationMessage}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="Maintenance type *" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding MaintenanceTypes}" SelectedItem="{Binding SelectedMaintenanceType}" Classes="form-input" HorizontalAlignment="Stretch" AutomationProperties.Name="Maintenance type *" AutomationProperties.HelpText="{Binding MaintenanceTypeValidationMessage}">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+                <TextBlock Text="{Binding MaintenanceTypeValidationMessage}" Classes="validation" IsVisible="{Binding HasMaintenanceTypeValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="5">
+                <TextBlock Text="Description *" Classes="field-label" />
+                <TextBox Text="{Binding Description}" Classes="form-input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxLength="2000" AutomationProperties.Name="Description *" AutomationProperties.HelpText="{Binding DescriptionValidationMessage}" />
+                <TextBlock Text="{Binding DescriptionValidationMessage}" Classes="validation" IsVisible="{Binding HasDescriptionValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="5">
+                <TextBlock Text="Parts replaced" Classes="field-label" />
+                <TextBox Text="{Binding PartsReplaced}" Classes="form-input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxLength="2000" AutomationProperties.Name="Parts replaced" AutomationProperties.HelpText="{Binding PartsReplacedValidationMessage}" />
+                <TextBlock Text="{Binding PartsReplacedValidationMessage}" Classes="validation" IsVisible="{Binding HasPartsReplacedValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="3" Spacing="5">
+                <TextBlock Text="Performed by" Classes="field-label" />
+                <TextBox Text="{Binding PerformedBy}" Classes="form-input" MaxLength="200" AutomationProperties.Name="Performed by" AutomationProperties.HelpText="{Binding PerformedByValidationMessage}" />
+                <TextBlock Text="{Binding PerformedByValidationMessage}" Classes="validation" IsVisible="{Binding HasPerformedByValidationMessage}" />
+              </StackPanel>
+              <StackPanel Grid.Row="3" Grid.Column="1" Spacing="5">
+                <TextBlock Text="Next maintenance date" Classes="field-label" />
+                <DatePicker SelectedDate="{Binding NextMaintenanceDate}" HorizontalAlignment="Stretch" AutomationProperties.Name="Next maintenance date" AutomationProperties.HelpText="{Binding NextMaintenanceDateValidationMessage}" />
+                <TextBlock Text="{Binding NextMaintenanceDateValidationMessage}" Classes="validation" IsVisible="{Binding HasNextMaintenanceDateValidationMessage}" />
+              </StackPanel>
+            </controls:ResponsiveFormGrid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="14">
+            <TextBlock Text="Cost" Classes="section-title" />
+            <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Original cost" Classes="field-label" />
+                <TextBox Text="{Binding OriginalCostAmountText}" Classes="form-input" AutomationProperties.Name="Original cost" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="Original currency" Classes="field-label" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <controls:WheelComboBox ItemsSource="{Binding Currencies}" SelectedItem="{Binding SelectedOriginalCostCurrency}" Classes="form-input" HorizontalAlignment="Stretch" AutomationProperties.Name="Original currency">
+                    <controls:WheelComboBox.ItemTemplate>
+                      <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                    </controls:WheelComboBox.ItemTemplate>
+                  </controls:WheelComboBox>
+                  <Button Grid.Column="1" Content="Clear" Command="{Binding ClearOriginalCostCurrencyCommand}" />
+                </Grid>
+              </StackPanel>
+              <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding HasOriginalCostValidationMessage}" />
+
+              <controls:ResponsiveFormGrid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <StackPanel Spacing="5">
+                  <TextBlock Text="Cost USD" Classes="field-label" />
+                  <TextBox Text="{Binding CostUsdText}" Classes="form-input" AutomationProperties.Name="Cost USD" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="5">
+                  <TextBlock Text="Cost EUR" Classes="field-label" />
+                  <TextBox Text="{Binding CostEurText}" Classes="form-input" AutomationProperties.Name="Cost EUR" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="5">
+                  <TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" />
+                  <TextBox Text="{Binding CostLocalText}" Classes="form-input" AutomationProperties.Name="{Binding LocalCurrencyCostLabel}" />
+                </StackPanel>
+              </controls:ResponsiveFormGrid>
+              <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="6">
+                <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
+                <Button Content="Recalculate using preferred currency" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
+              </StackPanel>
+            </controls:ResponsiveFormGrid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Notes" Classes="section-title" />
+            <TextBox Text="{Binding Notes}" Classes="form-input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxLength="4000" AutomationProperties.Name="Notes" AutomationProperties.HelpText="{Binding NotesValidationMessage}" />
+            <TextBlock Text="{Binding NotesValidationMessage}" Classes="validation" IsVisible="{Binding HasNotesValidationMessage}" />
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="2" Classes="form-actions">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding FormValidationMessage}" Classes="validation" TextWrapping="Wrap"
+            IsVisible="{Binding HasFormValidationMessage}" AutomationProperties.LiveSetting="Polite" />
+        <WrapPanel HorizontalAlignment="Right">
+          <Button Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,0" />
+          <Button Content="Reset" Command="{Binding ResetCommand}" Margin="0,0,8,0" />
+          <Button Content="{Binding SaveButtonText}" Classes="primary save-editor" Command="{Binding SaveCommand}"
+              ToolTip.Tip="Save (Ctrl+S)" AutomationProperties.AcceleratorKey="Ctrl+S" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -87,9 +87,9 @@ input surfaces isolate dense content from the gentle shell gradients.
 ## Reproduce the verification
 
 ```powershell
-dotnet restore ModelKitManager.slnx --configfile NuGet.Config
-dotnet build ModelKitManager.slnx --no-restore -v minimal
-dotnet test ModelKitManager.slnx --no-restore -v minimal
+dotnet restore StashAndBench.slnx --configfile NuGet.Config
+dotnet build StashAndBench.slnx --no-restore -v minimal
+dotnet test StashAndBench.slnx --no-restore -v minimal
 git diff --check
 ```
 
@@ -98,7 +98,7 @@ composition root. All records, settings, and SQLite databases are temporary and
 synthetic. It does not open the active catalog or personal settings. Its theme
 gallery writes full-size Kits, Consumables, Tools, Summary, editor, Settings,
 interaction-state, dropdown, menu, dialog, and photo-preview PNGs to
-`tests/ModelKitManager.Tests/bin/Debug/net10.0/theme-gallery`. Comparison sheets
+`tests/StashAndBench.Tests/bin/Debug/net10.0/theme-gallery`. Comparison sheets
 are generated there automatically. The responsive fixture covers every theme
 at minimum sizes and 125/150/175/200% rendering scales.
 
@@ -126,10 +126,10 @@ for switching and persistence, not redesigned to meet the new palette targets.
 
 ## Previews
 
-Verification completed on 24 October 2026: restore succeeded; the full solution
-build completed with zero warnings and errors; all **471 tests passed**, with
-none skipped (1m56s); `git diff --check` passed. Existing user changes were
-preserved throughout.
+Previews were refreshed for Stash & Bench on 24 October 2026 using the same
+isolated fixture. The full solution build completed with zero warnings and
+errors; all **473 tests passed**, with none skipped (2m55s). The new product
+name, wrapping collection/workshop subtitle, and icon appear in all shell views.
 
 The committed [comparison sheet](theme-previews/comparison-kits.png) and
 [Settings sheet](theme-previews/comparison-settings.png) are rendered from real

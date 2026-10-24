@@ -1,0 +1,55 @@
+<Window
+    x:Class="StashAndBench.Desktop.Views.ConsumablePhotoPreviewWindow"
+    Icon="/Assets/app-icon.ico"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="900"
+    Height="700"
+    MinWidth="540"
+    MinHeight="320"
+    Background="{DynamicResource DialogBackgroundBrush}"
+    Foreground="{DynamicResource TextBrush}"
+    WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <Style Selector="Border.photo-viewport:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="18" RowSpacing="12"
+      Background="{DynamicResource DialogBackgroundBrush}">
+    <WrapPanel>
+      <Button Content="Fit to window" Command="{Binding FitToWindowCommand}" ToolTip.Tip="Fit to window (F)" Margin="0,0,8,4" />
+      <Button Content="Actual size" Command="{Binding ActualSizeCommand}" ToolTip.Tip="One image pixel per screen pixel (0)" Margin="0,0,8,4" />
+      <Button Content="Zoom out" Command="{Binding ZoomOutCommand}" ToolTip.Tip="Zoom out (-)" Margin="0,0,8,4" />
+      <Button Content="Zoom in" Command="{Binding ZoomInCommand}" ToolTip.Tip="Zoom in (+)" Margin="0,0,8,4" />
+      <TextBlock Text="{Binding ZoomText}" VerticalAlignment="Center" Margin="0,0,0,4" />
+    </WrapPanel>
+    <Border x:Name="Viewport" Classes="photo-viewport" Grid.Row="1" ClipToBounds="True" Focusable="True"
+        Background="{DynamicResource SubtleSurfaceBrush}"
+        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+        AutomationProperties.Name="Photo viewport. Use plus and minus to zoom, arrow keys to pan, F to fit, and 0 for actual size."
+        PointerPressed="Viewport_OnPointerPressed" PointerMoved="Viewport_OnPointerMoved"
+        PointerReleased="Viewport_OnPointerReleased" PointerCaptureLost="Viewport_OnPointerCaptureLost"
+        PointerWheelChanged="Viewport_OnPointerWheelChanged">
+      <Canvas x:Name="PhotoCanvas" ClipToBounds="True" SizeChanged="Viewport_OnSizeChanged">
+        <Image x:Name="PhotoImage" Stretch="Fill"
+            Width="{Binding ImageWidth}" Height="{Binding ImageHeight}"
+            Canvas.Left="{Binding ImageLeft}" Canvas.Top="{Binding ImageTop}" />
+      </Canvas>
+    </Border>
+    <WrapPanel Grid.Row="2">
+      <Button Content="Pan left" Command="{Binding PanLeftCommand}" IsEnabled="{Binding CanPanHorizontally}" Margin="0,0,8,4" />
+      <Button Content="Pan right" Command="{Binding PanRightCommand}" IsEnabled="{Binding CanPanHorizontally}" Margin="0,0,8,4" />
+      <Button Content="Pan up" Command="{Binding PanUpCommand}" IsEnabled="{Binding CanPanVertically}" Margin="0,0,8,4" />
+      <Button Content="Pan down" Command="{Binding PanDownCommand}" IsEnabled="{Binding CanPanVertically}" Margin="0,0,8,4" />
+    </WrapPanel>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <StackPanel Spacing="4">
+        <TextBlock Text="{Binding DimensionsText}" Classes="caption" />
+        <TextBlock Text="Wheel or +/-: zoom · Drag or arrows: pan · F: fit · 0: actual size · Esc: close"
+            Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+      <Button Grid.Column="1" Content="Close" IsCancel="True" Click="CloseButton_OnClick" />
+    </Grid>
+  </Grid>
+</Window>

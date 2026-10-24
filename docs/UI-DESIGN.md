@@ -2,7 +2,7 @@
 
 ## Visual goals
 
-Model Kit Manager remains a native Avalonia desktop application. Its visual
+Stash & Bench remains a native Avalonia desktop application. Its visual
 language follows Windows 11 and WinUI 3 Fluent principles without depending on
 the Windows App SDK or attempting API or pixel compatibility with WinUI.
 
@@ -17,6 +17,13 @@ The design emphasizes:
 - responsive navigation and wrapping command/filter areas;
 - complete semantic palettes rather than view-specific light/dark colors.
 
+Shell branding uses **Stash & Bench** with the wrapping subtitle **Scale-model
+collection and workshop organizer**. The original stacked-boxes/workbench mark
+has a fixed teal/ivory palette and an outline for both light and dark surfaces;
+it is not placed on an additional theme-colored tile. See
+[branding assets and compatibility](BRANDING.md) for its editable SVG and ICO
+generation workflow.
+
 ## Theme architecture
 
 `App.axaml` loads Avalonia's official `FluentTheme` first, followed by the
@@ -24,7 +31,7 @@ DataGrid Fluent theme and application-specific resources. Application
 overrides are intentionally class-scoped where a broad selector could affect a
 complex control.
 
-The files under `src/ModelKitManager.Desktop/UI/Themes` are:
+The files under `src/StashAndBench.Desktop/UI/Themes` are:
 
 | File | Responsibility |
 | --- | --- |
@@ -335,10 +342,10 @@ validation, import/export schemas, and navigation events were not rewritten.
 
 ## Verification
 
-- `dotnet restore ModelKitManager.slnx --configfile NuGet.Config` succeeds.
-- `dotnet build ModelKitManager.slnx -v minimal --no-restore` succeeds.
-- `dotnet test ModelKitManager.slnx -v minimal --no-restore --no-build`
-  runs the full `ModelKitManager.Tests` suite, including the isolated STA
+- `dotnet restore StashAndBench.slnx --configfile NuGet.Config` succeeds.
+- `dotnet build StashAndBench.slnx -v minimal --no-restore` succeeds.
+- `dotnet test StashAndBench.slnx -v minimal --no-restore --no-build`
+  runs the full `StashAndBench.Tests` suite, including the isolated STA
   layout, persistence, theme-transition, and contrast checks.
 - `git diff --check` is part of the final source verification.
 - Runtime inspection covered the expanded light shell and editor, compact dark

@@ -1,0 +1,75 @@
+<UserControl
+    x:Class="StashAndBench.Desktop.Controls.MarkdownMemoEditor"
+    x:Name="Root"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:StashAndBench.Desktop.Controls">
+
+  <StackPanel Spacing="5">
+    <TabControl x:Name="MemoTabs" SelectedIndex="0">
+      <TabItem Header="Write">
+        <StackPanel Spacing="5">
+          <Border Classes="command-bar" Padding="4">
+            <WrapPanel x:Name="MemoToolbar" Orientation="Horizontal">
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Bold (Ctrl+B)" AutomationProperties.Name="Bold" Click="Bold_OnClick">
+                <PathIcon Data="{StaticResource IconBold}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Italic (Ctrl+I)" AutomationProperties.Name="Italic" Click="Italic_OnClick">
+                <PathIcon Data="{StaticResource IconItalic}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Heading (Ctrl+Alt+2)" AutomationProperties.Name="Heading" Click="Heading_OnClick">
+                <PathIcon Data="{StaticResource IconHeading}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Bulleted list (Ctrl+Shift+8)" AutomationProperties.Name="Bulleted list" Click="Bullets_OnClick">
+                <PathIcon Data="{StaticResource IconBullets}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Numbered list (Ctrl+Shift+7)" AutomationProperties.Name="Numbered list" Click="Numbering_OnClick">
+                <PathIcon Data="{StaticResource IconNumbering}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" Margin="0,0,4,0" ToolTip.Tip="Link (Ctrl+K)" AutomationProperties.Name="Insert link" Click="Link_OnClick">
+                <PathIcon Data="{StaticResource IconLink}" />
+              </Button>
+              <Button Focusable="False" Classes="compact icon" ToolTip.Tip="Inline code (Ctrl+`)" AutomationProperties.Name="Inline code" Click="Code_OnClick">
+                <PathIcon Data="{StaticResource IconCode}" />
+              </Button>
+            </WrapPanel>
+          </Border>
+
+          <TextBox
+              x:Name="MemoTextBox"
+              Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
+              AcceptsReturn="True"
+              AcceptsTab="False"
+              Classes="form-input"
+              AutomationProperties.Name="Memo Markdown source"
+              ClearSelectionOnLostFocus="False"
+              IsInactiveSelectionHighlightEnabled="True"
+              TextWrapping="Wrap"
+              Height="150"
+              MaxLength="4000"
+              VerticalContentAlignment="Top" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="Preview">
+        <Border
+            Height="197"
+            Padding="10"
+            Background="{DynamicResource SubtleSurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource ControlCornerRadius}">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <controls:MarkdownMemoViewer
+                x:Name="MemoPreview"
+                Markdown="{Binding Text, ElementName=MemoTextBox}"
+                EmptyText="Nothing to preview." />
+          </ScrollViewer>
+        </Border>
+      </TabItem>
+    </TabControl>
+
+    <TextBlock x:Name="MemoCharacterCount" Classes="caption" HorizontalAlignment="Right" />
+    <TextBlock x:Name="FormattingFeedback" Classes="validation" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+  </StackPanel>
+</UserControl>

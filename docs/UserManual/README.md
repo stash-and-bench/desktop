@@ -1,6 +1,8 @@
-# Model Kit Manager user manual
+# Stash & Bench user manual
 
-Model Kit Manager is a Windows desktop application for organizing a scale-model kit collection and a workshop inventory. It keeps its catalog on this device. There is no account, cloud database, or automatic synchronization.
+**Scale-model collection and workshop organizer**
+
+Stash & Bench is a Windows desktop application for organizing a scale-model kit collection and a workshop inventory. It keeps its catalog on this device. There is no account, cloud database, or automatic synchronization.
 
 Use this manual to add and find kits, track tools and consumables, plan maintenance, protect photos, exchange data, and back up the complete catalog.
 
@@ -32,6 +34,11 @@ Editor examples show saved records. Creating a record uses the same fields, with
 - Scalemates kit imports, CSV and Excel exports, database backups, and database restore.
 
 ## Where your data is kept
+
+Stash & Bench was previously called Model Kit Manager. The update keeps the
+original data and settings folders so your collection and workshop open as
+before. Do not move or rename those folders. Existing database backups remain
+compatible; the new executable is `StashAndBench.exe`.
 
 The active catalog is normally stored at:
 

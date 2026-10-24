@@ -2,9 +2,9 @@
 
 [Back to the manual](README.md)
 
-## Start Model Kit Manager
+## Start Stash & Bench
 
-1. Open **Model Kit Manager** from Windows.
+1. Open **Stash & Bench** (`StashAndBench.exe`) from Windows.
 2. Wait for the main window to appear. On first use, startup can take a little longer while the local catalog and suggested reference values are prepared.
 3. Check the database path at the bottom-right of the window if you need to confirm which catalog is open.
 
@@ -14,7 +14,9 @@ The application opens on **Kits**. A new catalog may already contain suggested m
 
 ## Understand the main window
 
-The left navigation is divided into three groups:
+The stacked-boxes and workbench icon identifies Stash & Bench. Its subtitle,
+**Scale-model collection and workshop organizer**, describes both parts of the
+application. The left navigation is divided into three groups:
 
 | Group | Pages | Use |
 | ----- | ----- | --- |
