@@ -1939,6 +1939,7 @@ public sealed partial class EditorLifecycleTests
             services.AddSingleton<TimeProvider>(timeProvider ?? Clock);
             services.AddSingleton(new DatabaseBackupOptions { UseOneDriveWhenAvailable = false, FallbackBackupFolder = Path.Combine(_root, "Backups") });
             services.AddApplication();
+            services.AddSingleton<IExchangeRateProvider, MockExchangeRateProvider>();
             services.AddInfrastructure(Path.Combine(_root, "test.db"));
             var photoServiceType = services.Last(item => item.ServiceType == typeof(IConsumablePhotoService)).ImplementationType!;
             services.AddSingleton<IConsumablePhotoService>(sp => ServiceProxy.Wrap(

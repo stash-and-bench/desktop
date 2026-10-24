@@ -138,7 +138,7 @@ The workbook contains eight sheets:
 7. **Consumable Categories**
 8. **Storage Locations**
 
-Workshop sheets include stable identifiers so maintenance rows and relationship endpoints can be understood alongside the main inventory sheets. Tools, maintenance, and consumables include original purchase amounts/currencies and saved USD, EUR, and local amounts with the local currency code and calculation timestamp. Consumables also include tracking inputs, computed stock, lifecycle and computed expiration, notes, and photo metadata.
+Workshop sheets include stable identifiers so maintenance rows and relationship endpoints can be understood alongside the main inventory sheets. Tools, maintenance, and consumables include original purchase amounts/currencies and saved USD, EUR, and local amounts with the local currency code and rate update timestamp. Consumables also include tracking inputs, computed stock, lifecycle and computed expiration, notes, and photo metadata.
 
 ### Photo and recovery limits of export
 

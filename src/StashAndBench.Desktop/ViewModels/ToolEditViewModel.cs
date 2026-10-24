@@ -262,7 +262,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
 
     public bool HasFormValidationMessage => HasMessage(FormValidationMessage);
 
-    public string ConversionRateDescription => MockExchangeRateProvider.Description;
+    public string ConversionRateDescription => ExchangeRateSource.Description;
 
     public async Task<bool> StartNewAsync(CancellationToken cancellationToken = default)
     {

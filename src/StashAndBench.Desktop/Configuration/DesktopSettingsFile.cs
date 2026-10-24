@@ -37,7 +37,7 @@ internal static class DesktopSettingsFile
             var currency = ReadString(document.RootElement, ConfigurationNames.Values.LocalCurrency, ref invalid);
             if (currency is not null)
             {
-                if (CurrencyCode.TryCreate(currency, out var parsed) && MockExchangeRateProvider.KnownRates.ContainsKey(parsed.Value))
+                if (CurrencyCode.TryCreate(currency, out var parsed) && ExchangeRateSource.SupportedCurrencyCodes.Contains(parsed.Value))
                     currency = parsed.Value;
                 else { currency = null; invalid = true; }
             }
@@ -54,7 +54,19 @@ internal static class DesktopSettingsFile
                 else invalid = true;
             }
 
-            var settings = new DesktopSettings { Theme = theme, LocalCurrency = currency, KitNameColumnWidth = nameColumnWidth };
+            ExchangeRates? exchangeRates = null;
+            if (document.RootElement.TryGetProperty(ConfigurationNames.Values.ExchangeRates, out var cache)
+                && cache.ValueKind != JsonValueKind.Null)
+            {
+                try
+                {
+                    exchangeRates = cache.Deserialize<ExchangeRates>();
+                    if (exchangeRates is null || !exchangeRates.IsValid()) { exchangeRates = null; invalid = true; }
+                }
+                catch (JsonException) { invalid = true; }
+            }
+
+            var settings = new DesktopSettings { Theme = theme, LocalCurrency = currency, KitNameColumnWidth = nameColumnWidth, ExchangeRates = exchangeRates };
             return invalid ? Recovered(settings) : new(settings,
                 new(SettingsPersistenceStatus.Loaded, "Saved preferences loaded."));
         }
@@ -148,6 +160,8 @@ internal sealed record DesktopSettings
     public string? LocalCurrency { get; init; }
 
     public double? KitNameColumnWidth { get; init; }
+
+    public ExchangeRates? ExchangeRates { get; init; }
 }
 
 internal sealed record DesktopSettingsReadResult(DesktopSettings Settings, SettingsPersistenceResult Result);

@@ -20,7 +20,6 @@ public static class DependencyInjection
         {
             services.AddOptions(configuration ?? new ConfigurationBuilder().Build());
             services.TryAddSingleton(TimeProvider.System);
-            services.TryAddSingleton<IExchangeRateProvider, MockExchangeRateProvider>();
             services.TryAddSingleton<ICurrencyConversionService, CurrencyConversionService>();
             services.AddSingleton<IModelKitService, ModelKitService>();
             services.AddSingleton<IModelKitSummaryService, ModelKitSummaryService>();

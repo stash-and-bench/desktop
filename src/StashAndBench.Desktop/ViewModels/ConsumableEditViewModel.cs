@@ -285,7 +285,7 @@ public sealed partial class ConsumableEditViewModel
     public string SaveButtonText =>
         IsEditMode ? "Save changes" : "Add consumable";
 
-    public string ConversionRateDescription => MockExchangeRateProvider.Description;
+    public string ConversionRateDescription => ExchangeRateSource.Description;
 
     public string LocalCurrencyCostLabel => $"Cost {(_currentLocalCurrencyCode.Length > 0 ? _currentLocalCurrencyCode : "(currency unspecified)")}";
 

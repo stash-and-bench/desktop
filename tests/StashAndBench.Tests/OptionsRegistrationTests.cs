@@ -21,6 +21,7 @@ public sealed class OptionsRegistrationTests
         var registrations = new ServiceCollection();
         registrations.AddSingleton<TimeProvider>(clock);
         registrations.AddDesktop(files.Paths);
+        registrations.AddSingleton<IExchangeRateProvider, MockExchangeRateProvider>();
         using var services = registrations.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
         services.GetRequiredService<IStartupValidator>().Validate();
 
@@ -73,6 +74,8 @@ public sealed class OptionsRegistrationTests
     [InlineData("""{"Currency":{"BaseCurrencies":["USD"]}}""")]
     [InlineData("""{"Currency":{"LocalCurrency":"CHF"}}""")]
     [InlineData("""{"Currency":{"DefaultOriginalCurrency":"CHF"}}""")]
+    [InlineData("""{"Currency":{"ExchangeRateApiBaseUrl":"http://example.com/v6/"}}""")]
+    [InlineData("""{"Currency":{"ExchangeRateApiBaseUrl":"https://example.com/v6/?key=value"}}""")]
     [InlineData("""{"ConsumablePhotos":{"MaximumStoredImageDimension":100}}""")]
     [InlineData("""{"ConsumablePhotos":{"MaximumThumbnailSizeBytes":6000000}}""")]
     [InlineData("""{"ConsumablePhotos":{"MaximumSourcePixelCount":0}}""")]

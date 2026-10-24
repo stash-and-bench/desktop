@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using StashAndBench.Application.Currencies;
 using StashAndBench.Desktop.Configuration;
 using StashAndBench.Desktop.Controls;
 using StashAndBench.Desktop.Services;
@@ -158,6 +159,23 @@ public sealed partial class EditorLifecycleTests
             Assert.False(settings.HasUnsavedPreferences);
             Assert.False(retry.IsVisible);
             Assert.Equal(ApplicationTheme.BootstrapDark, new DesktopSettingsStore(location.Path).ConfiguredTheme);
+
+            Assert.Contains("No cached rates", settings.CachedRatesDescription);
+            var rateClock = new TestTimeProvider();
+            var rateSnapshot = new ExchangeRates
+            {
+                BaseCurrencyCode = "USD", Rates = MockExchangeRateProvider.KnownRates,
+                RetrievedAt = rateClock.GetUtcNow(), UpdatedAt = rateClock.GetUtcNow().AddHours(-12)
+            };
+            Assert.True(store.SaveExchangeRates(rateSnapshot).IsSaved);
+            Layout();
+            Assert.Contains("Cache expires:", settings.CachedRatesDescription);
+            Assert.Contains("41 UAH", settings.CachedRateValues);
+            Assert.Contains(page.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == settings.CachedRateValues);
+            var sourceLink = page.GetVisualDescendants().OfType<HyperlinkButton>()
+                .Single(link => Equals(link.Content, "Rates By Exchange Rate API"));
+            Assert.Equal(new Uri(ExchangeRateSource.ProviderUrl), sourceLink.NavigateUri);
+            RenderPreview("settings-cached-rates.png");
 
             foreach (var theme in Enum.GetValues<ApplicationTheme>())
             {

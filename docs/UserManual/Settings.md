@@ -51,13 +51,17 @@ Built-in choices are:
 | USD | US dollar |
 | EUR | Euro |
 
-The selection is the default for new entries and the target of future explicit recalculations. Existing records and populated drafts keep their saved amount and currency together, including after restart. Their labels continue to show that saved currency. Unsupported currencies cannot be selected or converted with the current fixed mock rates.
+The selection is the default for new entries and the target of future explicit recalculations. Existing records and populated drafts keep their saved amount and currency together, including after restart. Their labels continue to show that saved currency. Currency choices remain limited to the supported codes listed above.
 
 > **Existing saved costs are not recalculated or relabeled.** To store a new local-currency amount on an existing kit, tool, maintenance record, or consumable, edit that record, select **Recalculate using preferred currency**, and save it. Original purchase amounts and currencies are preserved.
 
+## Exchange rates
+
+The **Exchange rates** section shows the cached rates, source update time, and cache fetch/expiry times. Recalculation fetches from the free [ExchangeRate-API](https://www.exchangerate-api.com) when no valid cache exists. Rates are reused for six hours; the source updates daily. Fetch failures keep existing converted amounts. Rates cannot be edited manually.
+
 ## Where preferences are stored
 
-Theme, local currency, and the Kits **Name** column width are saved separately from the catalog at:
+Theme, local currency, the Kits **Name** column width, and cached exchange rates are saved separately from the catalog at:
 
 ```text
 %LOCALAPPDATA%\ModelKitManager\desktop-settings.json
@@ -67,5 +71,5 @@ Database backup and restore do not include or replace this file. Settings are wr
 
 If the file cannot be read at startup, defaults are used with retry feedback in Settings. Retrying restores the saved preferences when access is available again. Corrupt or unsupported preferences fall back to defaults, while valid preferences in the same file are recovered. Startup does not rewrite the file; choosing a preference saves corrected settings.
 
-For conversion behavior and current fixed rates, see [Build and manage the kit collection](ManagingKits.md).
+For conversion behavior and caching, see [Build and manage the kit collection](ManagingKits.md).
 

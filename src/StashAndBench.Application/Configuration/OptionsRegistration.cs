@@ -27,8 +27,8 @@ public static class OptionsRegistration
                 .Validate(options =>
                 {
                     CurrencyOptionsValidator.ValidateAndNormalize(options);
-                    if (!MockExchangeRateProvider.KnownRates.ContainsKey(options.LocalCurrency))
-                        throw new InvalidOperationException("Local currency is unsupported by the fixed mock rates.");
+                    if (!ExchangeRateSource.SupportedCurrencyCodes.Contains(options.LocalCurrency))
+                        throw new InvalidOperationException("Local currency is not a supported currency.");
                     return true;
                 })
                 .ValidateOnStart();

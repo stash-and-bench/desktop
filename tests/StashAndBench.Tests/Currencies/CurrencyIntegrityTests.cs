@@ -446,6 +446,7 @@ public sealed class CurrencyIntegrityTests
             services.AddSingleton(settings);
             services.AddSingleton<ILocalCurrencySettingsService>(new LocalCurrencySettingsService(options, settings));
             services.AddApplication();
+            services.AddSingleton<IExchangeRateProvider, MockExchangeRateProvider>();
             services.AddInfrastructure(Path.Combine(_root, "currency.db"));
             var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
             provider.GetRequiredService<StashAndBenchDatabaseInitializer>().Initialize();

@@ -35,7 +35,7 @@ Kit counts and percentages cover the **whole collection outside trash**, indepen
 - Missing amounts are excluded from totals. **Not recorded** means there are no saved amounts in that valuation; a saved zero displays **0.00** and counts as valued. USD and EUR show how many kits have that saved valuation and how many are missing it. Original and local groups show their contributing kit counts, so totals may represent only part of the collection.
 - A legacy local amount without a valid saved currency code appears under **Currency unspecified**. It is never assigned the current preferred currency.
 
-See [Build and manage the kit collection](ManagingKits.md) for the fixed conversion rates and recalculation procedure.
+See [Build and manage the kit collection](ManagingKits.md) for exchange-rate caching and the recalculation procedure.
 
 ### Workshop shortcuts
 
