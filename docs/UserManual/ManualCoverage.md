@@ -105,9 +105,9 @@ The future manual should introduce the shell, local-storage model, and backup re
 
 - **Location:** kit Memo; tool and consumable Notes.
 - **User-visible terms:** Write, Preview, Bold, Italic, Heading, Bulleted list, Numbered list, Link, Inline code, Nothing to preview.
-- **Capabilities:** format a current selection or insert a selected placeholder; show a native Avalonia preview; render headings, paragraphs, preserved line breaks, emphasis, lists, safe links, and inline code.
+- **Capabilities:** format a current selection or insert a selected placeholder using the toolbar or keyboard shortcuts; switch between compact full-width Write/Preview tabs; show a live character counter and native Avalonia preview; render headings, paragraphs, preserved line breaks, emphasis, lists, safe links, and inline code.
 - **Interaction details:** Bold, Italic, and Inline code wrap selected text. With no selection they insert and select a placeholder. Heading and list actions operate on selected lines. Link inserts a Markdown label and an HTTP placeholder, selecting the part the user is expected to edit.
-- **Constraints:** content is limited to 4,000 characters. A toolbar operation that would exceed the limit is ignored without an additional message. Raw HTML, active images, tables, task lists, and other unsupported constructs are not interactive rich content.
+- **Constraints:** content is limited to 4,000 characters. Toolbar or keyboard formatting that would exceed the limit leaves text/selection unchanged and shows inline feedback with the excess character count. Raw HTML, active images, tables, task lists, and other unsupported constructs are not interactive rich content.
 - **Related features:** details panes render saved content; CSV/Excel export writes the raw Markdown source.
 
 ### 3.5 Summary and actionable counts
@@ -276,7 +276,7 @@ The future manual should introduce the shell, local-storage model, and backup re
 - **Entry point:** Kit Memo or Tool/Consumable Notes in an editor.
 - **Steps:** select existing text and choose a toolbar action, or place the caret and choose an action to insert a placeholder; edit in **Write** and inspect **Preview**.
 - **Result:** Markdown source is saved with the record and rendered in its details pane.
-- **Special conditions:** formatting is capped by the 4,000-character field limit; an insertion that would exceed it does nothing. Safe HTTP/HTTPS links can be opened from rendered content.
+- **Special conditions:** formatting is capped by the 4,000-character field limit; an insertion that would exceed it preserves text/selection and explains the excess inline. Formatting and Write/Preview tab changes preserve native undo/redo. Safe HTTP/HTTPS links can be opened from rendered content.
 - **Related features:** export preserves source Markdown.
 
 ### 4.6 Manage kit reference data
@@ -808,7 +808,7 @@ General capture rules:
 | SS-003 | 03-kits-filters-and-grid.png | Kits | Full | Command bar, all filters, Trashed option, sort controls, representative grid, row actions | Finding kits | Shows the primary collection workspace and filter scope |
 | SS-004 | 04-kit-details.png | Kits selected details | Cropped | Details metadata, cost/rate timestamp, External Link, rendered Memo | Viewing a kit | Shows information not present in the grid |
 | SS-005 | 05-add-kit-basic-purchase.png | Add Kit | Cropped | Basic information and Purchase sections, required labels, Recalculate using preferred currency | Adding a kit | Makes required data and saved conversion workflow concrete |
-| SS-006 | 06-markdown-editor.png | Kit Memo editor | Cropped | Write/Preview columns, all toolbar actions, source and visibly formatted preview | Writing memos and notes | Explains a nonstandard editor more clearly than prose |
+| SS-006 | 06-markdown-editor.png | Kit Memo editor | Cropped | Write/Preview tabs, toolbar shortcuts, character counter, source and visibly formatted preview | Writing memos and notes | Explains a nonstandard editor more clearly than prose |
 | SS-007 | 07-summary.png | Summary | Full | Collection totals, cost summary, breakdowns, all actionable Workshop cards | Reviewing the collection | Connects summary information to filtered actions |
 | SS-008 | 08-lookups.png | Lookups | Full | Type selector, Show inactive, active/inactive counts, grid, New/Selected value editor | Managing kit reference data | Shows the shared management pattern and inactive state |
 | SS-009 | 09-tools-list.png | Tools | Full | command bar, filters, Favorites/Descending, grid, actions | Finding tools | Establishes the Workshop list pattern |

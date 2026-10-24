@@ -80,18 +80,20 @@ Changing the local currency in **Settings** affects new empty entries and future
 
 ## Write and preview a memo
 
-The **Memo** editor keeps editable Markdown source on the left and a native preview on the right.
+The **Memo** editor has compact **Write** and **Preview** tabs. Each tab uses the full editor width, and a character counter remains visible below it.
 
 1. Enter text under **Write**.
 2. To format existing text, select it and choose **Bold**, **Italic**, **Inline code**, or another toolbar action.
 3. With no selection, **Bold**, **Italic**, and **Inline code** insert and select placeholder text for you to replace.
 4. **Heading**, **Bulleted list**, and **Numbered list** apply to the selected or current lines. Select the same action again to remove that line formatting.
 5. **Link** inserts editable link text and an `https://` target. Only HTTP and HTTPS links are active in the saved preview.
-6. Check the result under **Preview**, then save the kit.
+6. Switch to **Preview** to check the result, then save the kit. Returning to **Write** preserves your text, selection, and undo history.
 
-<!-- SCREENSHOT: SS-006 | Kit Memo editor showing the Write and Preview columns, all formatting buttons, Markdown source, and formatted preview -->
+While editing in **Write**, use **Ctrl+B** for bold, **Ctrl+I** for italic, **Ctrl+K** for a link, and **Ctrl+`** for inline code. Use **Ctrl+Alt+2** for a heading, **Ctrl+Shift+8** for bullets, and **Ctrl+Shift+7** for numbering. **Ctrl+Z** undoes edits; **Ctrl+Y** or **Ctrl+Shift+Z** redoes them. Toolbar tooltips also show the formatting shortcuts.
 
-Supported preview content includes paragraphs, line breaks, headings, bold, italic, lists, safe links, and inline code. Raw HTML, images, tables, and task lists do not become active rich content. If a toolbar insertion would exceed the 4,000-character limit, the action makes no change.
+<!-- SCREENSHOT: SS-006 | Kit Memo editor showing the Write and Preview tabs, formatting buttons, character counter, Markdown source, and formatted preview -->
+
+Supported preview content includes paragraphs, line breaks, headings, bold, italic, lists, safe links, and inline code. Raw HTML, images, tables, and task lists do not become active rich content. The counter includes Markdown markers and line breaks. At 4,000 characters it shows **Limit reached**. If toolbar or keyboard formatting would exceed the limit, an inline message explains how many characters over the limit it would be; the text and selection are kept so you can shorten the memo and retry.
 
 Existing plain notes are still valid memo text. Export writes the Markdown source rather than the formatted appearance.
 

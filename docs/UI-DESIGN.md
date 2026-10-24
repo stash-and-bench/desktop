@@ -177,7 +177,11 @@ as a substitute for hierarchy.
 
 Icon-only controls require both `AutomationProperties.Name` and a tooltip.
 Toolbar buttons in `MarkdownMemoEditor` must remain non-focusable so pointer
-press preserves the editor selection before formatting.
+press preserves the editor selection before formatting. Keep its tunneled
+pointer-press selection capture. Compact Write/Preview tabs share the full input
+width and retain the same TextBox and undo history. Formatting shortcuts are
+scoped to that TextBox, toolbar tooltips expose them, and the character counter
+and inline length-limit feedback remain below the tabs.
 
 ## Shell and navigation
 
