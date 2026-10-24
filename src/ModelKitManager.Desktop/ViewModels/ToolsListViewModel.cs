@@ -760,9 +760,11 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         IReadOnlyList<ToolMaintenanceRecordDto> records)
     {
         MaintenanceHistory.Clear();
+        var activeId = records.OrderByDescending(record => record.MaintenanceDate)
+            .ThenByDescending(record => record.Id).FirstOrDefault()?.Id;
         foreach (var record in records)
         {
-            MaintenanceHistory.Add(new ToolMaintenanceRecordViewModel(record));
+            MaintenanceHistory.Add(new ToolMaintenanceRecordViewModel(record, record.Id == activeId));
         }
 
         MaintenanceCostSummaryText =

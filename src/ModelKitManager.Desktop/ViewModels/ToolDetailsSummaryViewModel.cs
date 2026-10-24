@@ -52,8 +52,21 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
         MaintenanceTracking = tool.IsMaintenanceTrackingEnabled ? "Enabled" : "Disabled";
         LastMaintenanceDate = FormatDate(tool.LastMaintenanceDate);
         LastMaintenanceType = tool.LastMaintenanceType?.ToDisplayName() ?? EmptyValue;
-        NextMaintenanceDate = FormatDate(tool.NextMaintenanceDate);
+        NextMaintenanceDate = tool.MaintenanceState switch
+        {
+            ToolMaintenanceState.NotTracked => "Tracking Disabled",
+            ToolMaintenanceState.NoSchedule => "No Schedule",
+            _ => FormatDate(tool.NextMaintenanceDate)
+        };
         MaintenanceState = tool.MaintenanceState.ToDisplayName();
+        MaintenanceExplanation = tool.MaintenanceState switch
+        {
+            ToolMaintenanceState.NotTracked =>
+                "Enable Track maintenance in Edit tool to include this tool in Maintenance Due. History is kept while tracking is disabled.",
+            ToolMaintenanceState.NoSchedule =>
+                "Tracking is enabled, but there is no next date on the active record. Add or edit maintenance to set a next date.",
+            _ => "The active record supplies the next due date."
+        };
         NeedsMaintenanceAttention = tool.MaintenanceState is
             ToolMaintenanceState.Overdue or ToolMaintenanceState.DueToday;
         UpdatedAt = tool.UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
@@ -122,6 +135,8 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
     public string NextMaintenanceDate { get; }
 
     public string MaintenanceState { get; }
+
+    public string MaintenanceExplanation { get; }
 
     public bool NeedsMaintenanceAttention { get; }
 

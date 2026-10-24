@@ -282,6 +282,7 @@
                   </Grid>
                   <TextBlock Text="{Binding SelectedToolDetails.MaintenanceState}" FontWeight="SemiBold" />
                   <TextBlock Text="{Binding SelectedToolDetails.NextMaintenanceDate, StringFormat='Next maintenance: {0}'}" />
+                  <TextBlock Text="{Binding SelectedToolDetails.MaintenanceExplanation}" TextWrapping="Wrap" />
                 </StackPanel>
               </Border>
 
@@ -389,6 +390,7 @@
                     <TextBlock Grid.Row="4" Text="State" Classes="muted" /><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedToolDetails.MaintenanceState}" />
                   </Grid>
                   <TextBlock Text="{Binding MaintenanceCostSummaryText}" Classes="muted" TextWrapping="Wrap" />
+                  <TextBlock Text="The latest maintenance date is active; the greatest record ID breaks same-date ties. Only its next date controls the schedule, even if that date is empty. Older records do not supply a fallback date. Tracking must be enabled for due calculations." Classes="muted" TextWrapping="Wrap" />
 
                   <ItemsControl ItemsSource="{Binding MaintenanceHistory}" IsVisible="{Binding HasMaintenanceHistory}">
                     <ItemsControl.ItemTemplate>
@@ -401,6 +403,9 @@
                             BorderThickness="1"
                             Background="{DynamicResource SubtleSurfaceBrush}">
                           <StackPanel Spacing="7">
+                            <Border Classes="badge info" IsVisible="{Binding IsActive}" HorizontalAlignment="Left">
+                              <TextBlock Text="Active maintenance record" FontWeight="SemiBold" />
+                            </Border>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                               <StackPanel>
                                 <TextBlock Text="{Binding MaintenanceDateText}" FontWeight="SemiBold" />

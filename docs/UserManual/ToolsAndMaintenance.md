@@ -124,9 +124,9 @@ To delete an unused category, select it, select **Delete**, and confirm. Deletio
 
 ## Understand the active maintenance record
 
-Maintenance history is shown newest first. The record with the latest **Maintenance date** is active. Only that record's **Next maintenance date** supplies the tool's current schedule. If two records have the same maintenance date, the later-added record is treated as active.
+Maintenance history is shown newest first, with an **Active maintenance record** badge on the record that controls the schedule. The record with the latest **Maintenance date** is active. Only that record's **Next maintenance date** supplies the tool's current schedule. If two records have the same maintenance date, the record with the greatest ID is active.
 
-This means adding an older historical record does not replace a newer schedule.
+This means adding an older historical record does not replace a newer schedule. If the active record has no next date, the state is **No Schedule**; an older record's next date is not used as a fallback. Editing a record's maintenance date can change which record is active.
 
 Tool details also summarize recorded maintenance costs by currency. The summary prefers saved USD, EUR, and local converted amounts; when a record has no converted amount, its original amount can be represented instead.
 
@@ -134,8 +134,8 @@ Maintenance state is calculated as follows:
 
 | State | Meaning |
 | ----- | ------- |
-| **Not tracked** | **Track maintenance** is off. |
-| **No schedule** | Tracking is on, but the active record has no next date. |
+| **Tracking Disabled** | **Track maintenance** is off. Enable it in **Edit tool** to participate in due calculations. Existing history is kept. |
+| **No Schedule** | Tracking is on, but there is no active next date. Add or edit maintenance to set a next date. |
 | **Overdue** | The active next date is before the local current date. |
 | **Due today** | The active next date is the local current date. |
 | **Upcoming** | The active next date is after today. |
@@ -164,8 +164,10 @@ Maintenance deletion is permanent. If you delete the active record, the next new
 1. Open **Maintenance Due** under **WORKSHOP**.
 2. Optionally filter by **Due status**, **Tool category**, or **Maintenance type**.
 3. Select **Open** on a row to open that tool's details.
-4. Add or edit maintenance from the tool's details when work is completed or rescheduled.
+4. Select **Add Maintenance** directly on a due row to record completed work, or add or edit maintenance from the tool's details.
 
 <!-- SCREENSHOT: SS-014 | Maintenance Due showing all filters and representative Overdue, Due today, and Upcoming rows with Timing and Open -->
+
+Category choices refresh when you return to the page, select **Refresh**, or save or delete a tool category. Valid selections stay selected by ID, renamed values show their current names, and inactive categories remain available with an **(inactive)** label. Deleting a selected unused category clears that category filter; the other filters are kept.
 
 Select **Clear all** to remove all three due-list filters. Summary's **Maintenance due** card opens this same list.

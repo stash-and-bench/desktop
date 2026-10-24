@@ -26,6 +26,221 @@ namespace ModelKitManager.Tests;
 public sealed class EditorLifecycleTests
 {
     [Fact]
+    public async Task MaintenanceDue_RefreshesCategoryChangesAndRevisitsPreservingValidFilters()
+    {
+        using var fixture = new Fixture();
+        var services = fixture.Services;
+        _ = services.GetRequiredService<NavigationViewModel>();
+        var due = services.GetRequiredService<MaintenanceDueViewModel>();
+        var manager = services.GetRequiredService<ToolCategoriesViewModel>();
+        await due.InitializeAsync();
+        var original = due.Categories.First();
+        due.SelectedCategoryFilter = original;
+        due.SelectedStateFilter = due.States.First();
+        due.SelectedMaintenanceTypeFilter = due.MaintenanceTypes.First();
+        await due.ReloadAsync();
+        Assert.Same(original, due.SelectedCategoryFilter);
+
+        await manager.InitializeAsync();
+        manager.SelectedCategory = manager.Categories.Single(category => category.Id == original.Id);
+        manager.Name = "Renamed maintenance category";
+        manager.IsActive = false;
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(original.Id, due.SelectedCategoryFilter?.Id);
+        Assert.Equal("Renamed maintenance category (inactive)", due.SelectedCategoryFilter?.DisplayName);
+        Assert.Contains(due.SelectedCategoryFilter!, due.Categories);
+        Assert.Same(due.States.First(), due.SelectedStateFilter);
+        Assert.Same(due.MaintenanceTypes.First(), due.SelectedMaintenanceTypeFilter);
+
+        // Simulate a category change outside this singleton page, then revisit it.
+        using (var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext())
+        {
+            db.ToolCategories.Add(new ToolCategory { Name = "New unused category", IsActive = false });
+            db.SaveChanges();
+        }
+        await due.InitializeAsync();
+        due.SelectedCategoryFilter = due.Categories.Single(category => category.Name == "New unused category");
+        await due.ReloadAsync();
+        await manager.InitializeAsync();
+        manager.SelectedCategory = manager.Categories.Single(category => category.Id == due.SelectedCategoryFilter.Id);
+        fixture.Dialogs.Confirm = true;
+        await manager.DeleteCommand.ExecuteAsync(null);
+        Assert.Null(due.SelectedCategoryFilter);
+        Assert.DoesNotContain(due.Categories, category => category.Name == "New unused category");
+        Assert.NotNull(due.SelectedStateFilter);
+        Assert.NotNull(due.SelectedMaintenanceTypeFilter);
+        manager.NewCategoryCommand.Execute(null);
+        manager.Name = "Created category";
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.Contains(due.Categories, category => category.Name == "Created category");
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task MaintenanceDue_RejectsObsoleteCategoryResponsesAndUsesCurrentSelection()
+    {
+        using var fixture = new Fixture();
+        var due = fixture.Services.GetRequiredService<MaintenanceDueViewModel>();
+        await due.InitializeAsync();
+        var original = due.Categories.ToArray();
+        var pending = new TaskCompletionSource<IReadOnlyList<WorkshopLookupValueDto>>();
+        fixture.WorkshopLookups.Overrides["ListAsync"] = (_, _) => pending.Task;
+        var obsolete = due.ReloadAsync();
+        fixture.WorkshopLookups.Overrides.Clear();
+        due.SelectedCategoryFilter = original.Last();
+        await due.ReloadAsync();
+        pending.SetResult([]);
+        await obsolete;
+        Assert.Equal(original.Length, due.Categories.Count);
+        Assert.Equal(original.Last().Id, due.SelectedCategoryFilter?.Id);
+
+        fixture.WorkshopLookups.Overrides["ListAsync"] = (_, _) => pending.Task;
+        pending = new TaskCompletionSource<IReadOnlyList<WorkshopLookupValueDto>>();
+        var refresh = due.ReloadAsync();
+        due.SelectedCategoryFilter = null;
+        pending.SetResult(original);
+        await refresh;
+        Assert.Null(due.SelectedCategoryFilter);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task MaintenanceHistory_IdentifiesActiveRecordAfterSameDateEditsAndDeletion()
+    {
+        var clock = new MaintenanceTimeProvider(new DateTimeOffset(2026, 10, 24, 9, 0, 0, TimeSpan.Zero));
+        using var fixture = new Fixture(timeProvider: clock);
+        var services = fixture.Services;
+        var factory = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>();
+        using (var db = factory.CreateDbContext())
+        {
+            db.Tools.Single().IsMaintenanceTrackingEnabled = true;
+            db.ToolMaintenanceRecords.Single().NextMaintenanceDate = new DateOnly(2026, 10, 24);
+            db.ToolMaintenanceRecords.AddRange(
+                new ToolMaintenanceRecord { Id = 2, ToolId = 1, MaintenanceDate = new DateOnly(2026, 10, 1), MaintenanceType = MaintenanceType.Repair, Description = "Same date, greater ID", NextMaintenanceDate = new DateOnly(2026, 10, 25) },
+                new ToolMaintenanceRecord { Id = 3, ToolId = 1, MaintenanceDate = new DateOnly(2026, 9, 1), MaintenanceType = MaintenanceType.Inspection, Description = "Older, greatest ID", NextMaintenanceDate = new DateOnly(2026, 10, 24) });
+            db.SaveChanges();
+        }
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        var due = services.GetRequiredService<MaintenanceDueViewModel>();
+        var workshop = services.GetRequiredService<IWorkshopService>();
+        await tools.InitializeAsync();
+        await tools.OpenToolDetailsAsync(1);
+        Assert.Equal(new[] { 2, 1, 3 }, tools.MaintenanceHistory.Select(record => record.Id));
+        Assert.Equal(2, Assert.Single(tools.MaintenanceHistory, record => record.IsActive).Id);
+        await due.InitializeAsync();
+        Assert.Equal("2026-10-25", Assert.Single(due.Items).NextMaintenanceDate);
+
+        var active = new ToolMaintenanceRecord { ToolId = 1, MaintenanceDate = new DateOnly(2026, 8, 1), MaintenanceType = MaintenanceType.Repair, Description = "Edited active record", NextMaintenanceDate = new DateOnly(2026, 10, 25) };
+        Assert.True((await workshop.UpdateMaintenanceRecordAsync(2, active)).IsSuccess);
+        await tools.ReloadAsync();
+        Assert.Equal(1, Assert.Single(tools.MaintenanceHistory, record => record.IsActive).Id);
+        Assert.Equal("Due today", tools.SelectedToolDetails?.MaintenanceState);
+
+        active.MaintenanceDate = new DateOnly(2026, 10, 1);
+        active.NextMaintenanceDate = null;
+        Assert.True((await workshop.UpdateMaintenanceRecordAsync(2, active)).IsSuccess);
+        await tools.ReloadAsync();
+        await due.ReloadAsync();
+        Assert.Equal(2, Assert.Single(tools.MaintenanceHistory, record => record.IsActive).Id);
+        Assert.Equal("No Schedule", tools.SelectedToolDetails?.MaintenanceState);
+        Assert.Equal("No Schedule", tools.SelectedToolDetails?.NextMaintenanceDate);
+        Assert.Contains("no next date", tools.SelectedToolDetails!.MaintenanceExplanation);
+        Assert.Empty(due.Items);
+
+        fixture.Dialogs.Confirm = true;
+        await tools.DeleteMaintenanceCommand.ExecuteAsync(tools.MaintenanceHistory.Single(record => record.IsActive));
+        await due.ReloadAsync();
+        Assert.Equal(1, Assert.Single(tools.MaintenanceHistory, record => record.IsActive).Id);
+        Assert.Equal(ToolMaintenanceState.DueToday, Assert.Single(due.Items).MaintenanceStateValue);
+
+        using (var db = factory.CreateDbContext())
+        {
+            db.Tools.Single().IsMaintenanceTrackingEnabled = false;
+            db.SaveChanges();
+        }
+        await tools.ReloadAsync();
+        await due.ReloadAsync();
+        Assert.Equal("Tracking Disabled", tools.SelectedToolDetails?.MaintenanceState);
+        Assert.Equal("Tracking Disabled", tools.SelectedToolDetails?.NextMaintenanceDate);
+        Assert.Contains("History is kept", tools.SelectedToolDetails!.MaintenanceExplanation);
+        Assert.Single(tools.MaintenanceHistory, record => record.IsActive);
+        Assert.Empty(due.Items);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(-5)]
+    public async Task MaintenanceDue_LocalMidnightMovesDueStatesAndInclusiveWindow(int offsetHours)
+    {
+        var clock = new MaintenanceTimeProvider(
+            new DateTimeOffset(2026, 10, 24, 23, 59, 59, TimeSpan.FromHours(offsetHours)).ToUniversalTime(), offsetHours);
+        using var fixture = new Fixture(timeProvider: clock);
+        var services = fixture.Services;
+        using (var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext())
+        {
+            db.Tools.Single().IsMaintenanceTrackingEnabled = true;
+            db.ToolMaintenanceRecords.Single().NextMaintenanceDate = new DateOnly(2026, 10, 25);
+            var tool = new Tool { Name = "Boundary", ToolCategoryId = db.Tools.Single().ToolCategoryId, IsMaintenanceTrackingEnabled = true };
+            db.Tools.Add(tool);
+            db.SaveChanges();
+            db.ToolMaintenanceRecords.Add(new ToolMaintenanceRecord { ToolId = tool.Id, MaintenanceDate = new DateOnly(2026, 10, 1), Description = "Boundary", NextMaintenanceDate = new DateOnly(2026, 11, 24) });
+            db.SaveChanges();
+        }
+        var due = services.GetRequiredService<MaintenanceDueViewModel>();
+        var tools = services.GetRequiredService<ToolsListViewModel>();
+        await due.InitializeAsync();
+        Assert.Equal(1, Assert.Single(due.Items).DaysUntilDue);
+        clock.UtcNow = clock.UtcNow.AddSeconds(1);
+        await due.ReloadAsync();
+        Assert.Equal(2, due.Items.Count);
+        Assert.Equal(ToolMaintenanceState.DueToday, due.Items.Single(item => item.ToolId == 1).MaintenanceStateValue);
+        Assert.Equal(30, due.Items.Single(item => item.ToolName == "Boundary").DaysUntilDue);
+        await tools.InitializeAsync();
+        await tools.OpenToolDetailsAsync(1);
+        Assert.Equal("Due today", tools.SelectedToolDetails?.MaintenanceState);
+        clock.UtcNow = clock.UtcNow.AddDays(1);
+        await due.ReloadAsync();
+        await tools.ReloadAsync();
+        Assert.Equal(-1, due.Items.Single(item => item.ToolId == 1).DaysUntilDue);
+        Assert.Equal("Overdue", tools.SelectedToolDetails?.MaintenanceState);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task MaintenanceDue_AddMaintenanceOpensEditorForTheDueTool()
+    {
+        using var fixture = new Fixture(timeProvider: new MaintenanceTimeProvider(new DateTimeOffset(2026, 10, 24, 9, 0, 0, TimeSpan.Zero)));
+        ConfigureToolAttentionData(fixture, ConsumableTrackingMode.NotTracked);
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        await navigation.NavigateToPageAsync(NavigationPageKey.MaintenanceDue);
+        var due = fixture.Services.GetRequiredService<MaintenanceDueViewModel>();
+        await due.InitializeAsync();
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        navigation.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(navigation.CurrentPage) && navigation.CurrentPage is MaintenanceEditViewModel)
+                opened.TrySetResult();
+        };
+        due.AddMaintenanceCommand.Execute(Assert.Single(due.Items));
+        await opened.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var editor = Assert.IsType<MaintenanceEditViewModel>(navigation.CurrentPage);
+        Assert.Equal(1, editor.ToolId);
+        Assert.Null(editor.MaintenanceRecordId);
+        Assert.Equal(new DateTime(2026, 10, 24), editor.MaintenanceDate?.Date);
+        Assert.False(editor.IsDirty);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    private sealed class MaintenanceTimeProvider(DateTimeOffset utcNow, int offsetHours = 0) : TimeProvider
+    {
+        public DateTimeOffset UtcNow { get; set; } = utcNow;
+        public override DateTimeOffset GetUtcNow() => UtcNow;
+        public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone(
+            "Maintenance test zone", TimeSpan.FromHours(offsetHours), "Maintenance test zone", "Maintenance test zone");
+    }
+
+    [Fact]
     public async Task StorageLocations_FreshCatalogSharesRenamesDeactivatesAndSafelyRemovesAssignments()
     {
         using var fixture = new Fixture(seedInventory: false);
@@ -882,7 +1097,7 @@ public sealed class EditorLifecycleTests
         Assert.Equal(1, tools.SelectedTool?.Id);
         Assert.Equal(1, tools.SelectedToolDetails?.Id);
         Assert.False(tools.SelectedToolDetails!.NeedsMaintenanceAttention);
-        Assert.Equal("No schedule", tools.SelectedToolDetails.MaintenanceState);
+        Assert.Equal("No Schedule", tools.SelectedToolDetails.MaintenanceState);
         Assert.Empty(tools.MaintenanceHistory);
         Assert.Empty(fixture.Dialogs.Errors);
     }
@@ -1110,11 +1325,12 @@ public sealed class EditorLifecycleTests
         public ServiceProxy Workshop = null!;
         public ServiceProxy WorkshopLookups = null!;
         public ServiceProxy Conversions = null!;
-        public Fixture(IImportFileOpenService? importPicker = null, bool seedInventory = true)
+        public Fixture(IImportFileOpenService? importPicker = null, bool seedInventory = true, TimeProvider? timeProvider = null)
         {
             Directory.CreateDirectory(_root);
             var services = new ServiceCollection();
             services.AddLogging();
+            if (timeProvider is not null) services.AddSingleton(timeProvider);
             services.AddSingleton(new DatabaseBackupOptions { UseOneDriveWhenAvailable = false, FallbackBackupFolder = Path.Combine(_root, "Backups") });
             services.AddApplication();
             services.AddInfrastructure(Path.Combine(_root, "test.db"));

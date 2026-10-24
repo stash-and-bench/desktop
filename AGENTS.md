@@ -198,12 +198,19 @@ history:
   `WorkshopLookupService`, which explicitly blocks referenced categories.
 - The Tool details pane shows maintenance tracking, the active maintenance
   summary, total costs grouped by representable currency, and complete
-  newest-first history. Add/edit uses `MaintenanceEditViewModel` and
+  newest-first history with an Active maintenance record badge and an explanation
+  of schedule precedence. No Schedule and Tracking Disabled have explicit
+  explanations; disabling tracking preserves history. Add/edit uses `MaintenanceEditViewModel` and
   `MaintenanceEditPage`; delete stays on Tools and requires confirmation.
 - `MaintenanceDueViewModel` and `MaintenanceDuePage` show tracked tools that are
   overdue, due today, or due in the next 30 days. They support status, category,
   and maintenance-type filters and can open a tool directly in the Tools
-  details pane.
+  details pane or add maintenance directly through the shared editor. Category
+  choices refresh on entry, Refresh, and successful tool-category mutations.
+  Preserve valid selections by ID with current metadata, include labeled inactive
+  categories for historical filtering, and clear deleted category selections.
+  Reject obsolete category and due-list responses. Controlled-clock maintenance
+  regression coverage also lives in `EditorLifecycleTests.Maintenance*`.
 - Tool list/details reads use the projected `ListToolItemsAsync` and
   `GetToolDetailsAsync` queries. Do not replace them with entity/history loads;
   maintenance summaries come from the latest maintenance record without
