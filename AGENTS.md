@@ -459,7 +459,8 @@ the desktop UI presents them as a formatted Memo.
   non-active/plain content.
 - `MarkdownMemoViewer` resolves its inline-code background from semantic
   resources through the resource ancestry and rebuilds generated runs when
-  `ActualThemeVariant` changes.
+  `ActualThemeVariant` changes. Resource changes also refresh existing code-run
+  backgrounds when palettes share a variant (Light, Windows, and Bootstrap).
   Keep non-XAML rendering theme-aware when adding cached brushes or visuals.
 - Bold and italic preview styling is applied directly to generated Avalonia
   `Run` instances through the viewer's inline-style context. Do not replace
@@ -502,8 +503,24 @@ User-selected theme and local currency are shared in:
 %LOCALAPPDATA%\ModelKitManager\desktop-settings.json
 ```
 
-`DesktopSettingsFile` is the shared persistence helper. The saved local
-currency overrides the packaged local-currency default at startup.
+`DesktopSettingsStore` is shared by both preference services and Settings.
+`DesktopSettingsFile` validates each saved preference, recovers valid siblings
+from corrupt settings, and stages writes in unique files beside the destination.
+Flush and close the staged file before committing with a same-directory rename;
+never truncate/delete the destination or fall back to copying over it. Preserve
+the previous valid file on failure. Startup reads never rewrite settings and
+ignore orphaned staging files. An unreadable file must not be overwritten with
+defaults: retry reading it before merging pending changes.
+Preference APIs return `SettingsPersistenceResult`. Applied preferences remain
+active for the session after save failures; the store retains both pending
+choices, and Settings shows failure/recovery feedback and a storage retry action.
+A save retry must not raise another currency-change event or recalculate values.
+A read retry restores recovered preferences and synchronizes the selectors.
+`DesktopSettingsTests` covers malformed files, interrupted writes, and Windows
+read-only file/directory access; the shared STA layout test verifies all directed
+theme switches and return paths, isolated startup restoration, UI resources,
+and retry bindings, rendering `settings-<theme>.png` without the active catalog.
+The saved local currency overrides the packaged local-currency default at startup.
 `LocalCurrencySettingsService` updates the shared `CurrencyOptions` instance and
 raises `LocalCurrencyChanged`; affected view models subscribe and refresh their
 labels/values. `ApplicationThemeService` updates the Avalonia theme variant and

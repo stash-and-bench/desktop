@@ -15,7 +15,9 @@ public static class DependencyInjection
     public static IServiceCollection AddDesktop(this IServiceCollection services)
     {
         services.AddSingleton(DesktopBackupConfiguration.Load());
-        services.AddSingleton(DesktopCurrencyConfiguration.Load());
+        var desktopSettings = new DesktopSettingsStore();
+        services.AddSingleton(desktopSettings);
+        services.AddSingleton(DesktopCurrencyConfiguration.Load(desktopSettings));
         services.AddSingleton(DesktopConsumablePhotoConfiguration.Load());
         services.AddLogging();
         services.AddApplication();
@@ -38,8 +40,9 @@ public static class DependencyInjection
         services.AddSingleton<
             IConsumableThumbnailCache,
             ConsumableThumbnailCache>();
-        services.AddSingleton<IApplicationThemeService, ApplicationThemeService>();
-        services.AddSingleton<ILocalCurrencySettingsService, LocalCurrencySettingsService>();
+        services.AddSingleton<IApplicationThemeService>(sp => new ApplicationThemeService(sp.GetRequiredService<DesktopSettingsStore>()));
+        services.AddSingleton<ILocalCurrencySettingsService>(sp => new LocalCurrencySettingsService(
+            sp.GetRequiredService<ModelKitManager.Application.Currencies.CurrencyOptions>(), sp.GetRequiredService<DesktopSettingsStore>()));
 
         services.AddSingleton<KitsListViewModel>();
         services.AddSingleton<SummaryViewModel>();

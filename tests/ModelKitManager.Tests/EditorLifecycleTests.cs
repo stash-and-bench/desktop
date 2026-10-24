@@ -147,6 +147,7 @@ public sealed partial class EditorLifecycleTests
                 AppBuilder.Configure<RelationshipLayoutApplication>().UsePlatformDetect().SetupWithoutStarting();
                 VerifyPhotoPreviewWindows();
                 VerifyMemoEditorControls();
+                VerifySettingsThemeSwitches();
                 using var fixture = new Fixture();
                 var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
                 var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();
@@ -181,7 +182,7 @@ public sealed partial class EditorLifecycleTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.IsBackground = true;
         thread.Start();
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(90));
 
         static void Verify(Avalonia.Controls.UserControl page, object viewModel,
             Func<bool> isOpen, Action<bool> setOpen)
@@ -1855,6 +1856,7 @@ public sealed partial class EditorLifecycleTests
             Directory.CreateDirectory(_root);
             var services = new ServiceCollection();
             services.AddLogging();
+            services.AddSingleton(new ModelKitManager.Desktop.Configuration.DesktopSettingsStore(Path.Combine(_root, "desktop-settings.json")));
             if (timeProvider is not null) services.AddSingleton(timeProvider);
             services.AddSingleton(new DatabaseBackupOptions { UseOneDriveWhenAvailable = false, FallbackBackupFolder = Path.Combine(_root, "Backups") });
             services.AddApplication();
@@ -1960,7 +1962,7 @@ public sealed partial class EditorLifecycleTests
         public IReadOnlyList<ApplicationThemeOption> AvailableThemes => [];
         public ApplicationTheme CurrentTheme => default;
         public void ApplyConfiguredTheme() { }
-        public void ApplyTheme(ApplicationTheme theme) { }
+        public ModelKitManager.Desktop.Configuration.SettingsPersistenceResult ApplyTheme(ApplicationTheme theme) => ModelKitManager.Desktop.Configuration.SettingsPersistenceResult.Saved;
     }
     private sealed class PhotoProcessor : IConsumablePhotoProcessor
     {

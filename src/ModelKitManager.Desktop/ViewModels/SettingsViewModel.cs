@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ModelKitManager.Desktop.Configuration;
 using ModelKitManager.Desktop.Services;
 
 namespace ModelKitManager.Desktop.ViewModels;
@@ -9,6 +11,12 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     public string ConversionRateDescription => ModelKitManager.Application.Currencies.MockExchangeRateProvider.Description;
     private readonly IApplicationThemeService _themeService;
     private readonly ILocalCurrencySettingsService _localCurrencySettings;
+    private readonly DesktopSettingsStore _settings;
+    private bool _synchronizing;
+
+    public string PersistenceMessage => _settings.Result.Message;
+    public bool CanRetryPersistence => _settings.CanRetry;
+    public bool HasUnsavedPreferences => _settings.HasPendingChanges;
 
     [ObservableProperty]
     private ThemeOptionViewModel? selectedTheme;
@@ -18,11 +26,14 @@ public sealed partial class SettingsViewModel : PageViewModelBase
 
     public SettingsViewModel(
         IApplicationThemeService themeService,
-        ILocalCurrencySettingsService localCurrencySettings)
+        ILocalCurrencySettingsService localCurrencySettings,
+        DesktopSettingsStore settings)
         : base("Settings", "Appearance and currency preferences")
     {
         _themeService = themeService;
         _localCurrencySettings = localCurrencySettings;
+        _settings = settings;
+        _settings.Changed += OnSettingsChanged;
         Themes = new ObservableCollection<ThemeOptionViewModel>(
             _themeService.AvailableThemes.Select(option => new ThemeOptionViewModel(option)));
         LocalCurrencies = new ObservableCollection<LocalCurrencyOptionViewModel>(
@@ -40,7 +51,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
 
     partial void OnSelectedThemeChanged(ThemeOptionViewModel? value)
     {
-        if (value is not null)
+        if (value is not null && !_synchronizing)
         {
             _themeService.ApplyTheme(value.Theme);
         }
@@ -48,10 +59,28 @@ public sealed partial class SettingsViewModel : PageViewModelBase
 
     partial void OnSelectedLocalCurrencyChanged(LocalCurrencyOptionViewModel? value)
     {
-        if (value is not null)
+        if (value is not null && !_synchronizing)
         {
             _localCurrencySettings.ApplyLocalCurrency(value.Code);
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRetryPersistence))]
+    private void RetryPersistence() => _settings.Retry();
+
+    private void OnSettingsChanged(object? sender, EventArgs args)
+    {
+        _synchronizing = true;
+        try
+        {
+            SelectedTheme = Themes.FirstOrDefault(theme => theme.Theme == _themeService.CurrentTheme);
+            SelectedLocalCurrency = FindLocalCurrency(_localCurrencySettings.CurrentCurrencyCode);
+        }
+        finally { _synchronizing = false; }
+        OnPropertyChanged(nameof(PersistenceMessage));
+        OnPropertyChanged(nameof(CanRetryPersistence));
+        OnPropertyChanged(nameof(HasUnsavedPreferences));
+        RetryPersistenceCommand.NotifyCanExecuteChanged();
     }
 
     private LocalCurrencyOptionViewModel? FindLocalCurrency(string currencyCode)

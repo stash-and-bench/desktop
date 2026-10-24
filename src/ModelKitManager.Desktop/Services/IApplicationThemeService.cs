@@ -1,3 +1,5 @@
+using ModelKitManager.Desktop.Configuration;
+
 namespace ModelKitManager.Desktop.Services;
 
 public interface IApplicationThemeService
@@ -8,5 +10,5 @@ public interface IApplicationThemeService
 
     void ApplyConfiguredTheme();
 
-    void ApplyTheme(ApplicationTheme theme);
+    SettingsPersistenceResult ApplyTheme(ApplicationTheme theme);
 }

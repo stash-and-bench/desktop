@@ -246,9 +246,15 @@ public sealed class ApplicationThemeService : IApplicationThemeService
             }
         };
 
-    public ApplicationThemeService()
+    private readonly DesktopSettingsStore _settings;
+
+    public ApplicationThemeService(string? settingsPath = null) : this(new DesktopSettingsStore(settingsPath)) { }
+
+    public ApplicationThemeService(DesktopSettingsStore settings)
     {
-        CurrentTheme = LoadTheme();
+        _settings = settings;
+        CurrentTheme = settings.ConfiguredTheme;
+        _settings.Reloaded += (_, _) => ApplyThemeResources(_settings.ConfiguredTheme);
     }
 
     public IReadOnlyList<ApplicationThemeOption> AvailableThemes => ThemeOptions;
@@ -257,15 +263,16 @@ public sealed class ApplicationThemeService : IApplicationThemeService
 
     public void ApplyConfiguredTheme()
     {
-        ApplyTheme(CurrentTheme, save: false);
+        ApplyThemeResources(CurrentTheme);
     }
 
-    public void ApplyTheme(ApplicationTheme theme)
+    public SettingsPersistenceResult ApplyTheme(ApplicationTheme theme)
     {
-        ApplyTheme(theme, save: true);
+        ApplyThemeResources(theme);
+        return _settings.SaveTheme(CurrentTheme);
     }
 
-    private void ApplyTheme(ApplicationTheme theme, bool save)
+    private void ApplyThemeResources(ApplicationTheme theme)
     {
         var palette = Palettes.TryGetValue(theme, out var configuredPalette)
             ? configuredPalette
@@ -290,11 +297,6 @@ public sealed class ApplicationThemeService : IApplicationThemeService
             }
 
             application.RequestedThemeVariant = palette.ThemeVariant;
-        }
-
-        if (save)
-        {
-            SaveTheme(CurrentTheme);
         }
     }
 
@@ -427,22 +429,6 @@ public sealed class ApplicationThemeService : IApplicationThemeService
     private static Color WithAlpha(Color color, byte alpha)
     {
         return Color.FromArgb(alpha, color.R, color.G, color.B);
-    }
-
-    private ApplicationTheme LoadTheme()
-    {
-        var settings = DesktopSettingsFile.Load();
-
-        return Enum.TryParse(settings.Theme, ignoreCase: true, out ApplicationTheme theme)
-            && Palettes.ContainsKey(theme)
-                ? theme
-                : ApplicationTheme.Light;
-    }
-
-    private void SaveTheme(ApplicationTheme theme)
-    {
-        var settings = DesktopSettingsFile.Load();
-        DesktopSettingsFile.Save(settings with { Theme = theme.ToString() });
     }
 
     private sealed class ThemePalette

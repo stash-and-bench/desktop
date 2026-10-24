@@ -24,6 +24,40 @@ namespace ModelKitManager.Tests.Currencies;
 public sealed class CurrencyIntegrityTests
 {
     [Fact]
+    public async Task FailedPreferenceSaveAndRetry_PreserveHistoricalValuationsAndEditorPairs()
+    {
+        using var environment = new CurrencyEnvironment();
+        var files = new DesktopSettingsTests.FaultFiles();
+        await using (var services = environment.Open(files))
+        {
+            var currency = services.GetRequiredService<ILocalCurrencySettingsService>();
+            Assert.True(currency.ApplyLocalCurrency("UAH").IsSaved);
+            await CreateRecordsAsync(services, "UAH");
+            await CreateRecordsAsync(services, "PLN");
+            Assert.True(currency.ApplyLocalCurrency("UAH").IsSaved);
+            var editors = await LoadEditorsAsync(services, "UAH");
+            files.FailureStage = "commit";
+            Assert.False(currency.ApplyLocalCurrency("PLN").IsSaved);
+            AssertEditorPair(editors, "UAH");
+            await SaveAsync(editors);
+            await AssertDisplaysAndExportsAsync(services);
+            await using (var restarted = environment.Open())
+            {
+                Assert.Equal("UAH", restarted.GetRequiredService<CurrencyOptions>().LocalCurrency);
+                await AssertDisplaysAndExportsAsync(restarted);
+            }
+            files.FailureStage = null;
+            Assert.True(services.GetRequiredService<DesktopSettingsStore>().Retry().IsSaved);
+            AssertEditorPair(editors, "UAH");
+            await SaveAsync(editors);
+            await AssertDisplaysAndExportsAsync(services);
+        }
+        await using var savedRestart = environment.Open();
+        Assert.Equal("PLN", savedRestart.GetRequiredService<CurrencyOptions>().LocalCurrency);
+        await AssertDisplaysAndExportsAsync(savedRestart);
+    }
+
+    [Fact]
     public async Task HistoricalAmounts_SurviveSwitchingRestartEditingAndExport()
     {
         using var environment = new CurrencyEnvironment();
@@ -366,15 +400,17 @@ public sealed class CurrencyIntegrityTests
     private sealed class CurrencyEnvironment : IDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "ModelKitManager.CurrencyTests", Guid.NewGuid().ToString("N"));
-        public ServiceProvider Open()
+        public ServiceProvider Open(DesktopSettingsFileOperations? files = null)
         {
             Directory.CreateDirectory(_root);
             var path = Path.Combine(_root, "desktop-settings.json");
-            var options = DesktopCurrencyConfiguration.Load(path);
+            var settings = new DesktopSettingsStore(path, files ?? new DesktopSettingsFileOperations());
+            var options = DesktopCurrencyConfiguration.Load(settings);
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddSingleton(options);
-            services.AddSingleton<ILocalCurrencySettingsService>(new LocalCurrencySettingsService(options, path));
+            services.AddSingleton(settings);
+            services.AddSingleton<ILocalCurrencySettingsService>(new LocalCurrencySettingsService(options, settings));
             services.AddApplication();
             services.AddInfrastructure(Path.Combine(_root, "currency.db"));
             var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });

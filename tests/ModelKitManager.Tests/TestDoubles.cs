@@ -274,11 +274,12 @@ internal sealed class StubLocalCurrencySettingsService : ILocalCurrencySettingsS
 
     public event EventHandler<LocalCurrencyChangedEventArgs>? LocalCurrencyChanged;
 
-    public void ApplyLocalCurrency(string currencyCode)
+    public ModelKitManager.Desktop.Configuration.SettingsPersistenceResult ApplyLocalCurrency(string currencyCode)
     {
         LocalCurrencyChanged?.Invoke(
             this,
             new LocalCurrencyChangedEventArgs(CurrentCurrencyCode, currencyCode));
+        return ModelKitManager.Desktop.Configuration.SettingsPersistenceResult.Saved;
     }
 }
 
