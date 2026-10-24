@@ -5,13 +5,13 @@ namespace ModelKitManager.Desktop.Configuration;
 
 internal static class DesktopBackupConfiguration
 {
-    public static DatabaseBackupOptions Load()
+    public static DatabaseBackupOptions Load(string? settingsPath = null)
     {
         var options = new DatabaseBackupOptions
         {
             FallbackBackupFolder = GetDefaultFallbackBackupFolder()
         };
-        var settingsPath = Path.Combine(
+        settingsPath ??= Path.Combine(
             AppContext.BaseDirectory,
             ConfigurationNames.SettingsFileName);
 

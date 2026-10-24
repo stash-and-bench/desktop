@@ -11,6 +11,28 @@ namespace ModelKitManager.Tests;
 public sealed class ImportViewModelTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnexpectedImportFailure_UsesStableDialog_AndPassesExceptionForLogging(bool throws)
+    {
+        var failure = new IOException("PRIVATE_MEMO_PHOTO_CSV_CONTENT");
+        var services = new Services
+        {
+            // A failure need not have a row error; the dialog must not depend on Last().
+            Result = new(0, 0, 0, []) { Outcome = ScalematesImportOutcome.Failed, Failure = failure }
+        };
+        if (throws) services.Import = (_, _) => throw failure;
+        var viewModel = services.Create();
+        await viewModel.SelectFileCommand.ExecuteAsync(null);
+        await viewModel.ImportCommand.ExecuteAsync(null);
+        Assert.Same(failure, services.ErrorException);
+        Assert.DoesNotContain(failure.Message, services.ErrorMessages.Single());
+        Assert.Contains(throws ? "could not be completed" : "Processing stopped", services.ErrorMessages.Single());
+        Assert.False(viewModel.IsBusy);
+        Assert.False(viewModel.ImportCommand.CanExecute(null));
+    }
+
+    [Theory]
     [InlineData(ScalematesImportOutcome.Completed, 2, 0)]
     [InlineData(ScalematesImportOutcome.Failed, 2, 0)]
     [InlineData(ScalematesImportOutcome.Canceled, 2, 0)]
@@ -150,6 +172,8 @@ public sealed class ImportViewModelTests
         public int ImportCalls { get; private set; }
         public ScalematesImportOptions? Options { get; private set; }
         public byte[]? Report { get; private set; }
+        public Exception? ErrorException { get; private set; }
+        public List<string> ErrorMessages { get; } = [];
         public ImportViewModel Create(IScalematesCsvImporter? importer = null) =>
             new(importer ?? this, this, new MutableKitLookupService(), this, this);
         public async Task<ScalematesImportResult> ImportAsync(Stream csvStream, KitStatus status,
@@ -172,6 +196,12 @@ public sealed class ImportViewModelTests
         }
         public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel") => Task.FromResult(true);
         public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
+        public Task ShowErrorAsync(string title, string message, Exception exception)
+        {
+            ErrorException = exception;
+            ErrorMessages.Add(message);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class QueuedContext : SynchronizationContext

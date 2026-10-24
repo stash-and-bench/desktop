@@ -450,6 +450,7 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
             if (!operation.IsCurrent) return;
             ConvertedCostValidationMessage = "Currency conversion failed. Try again.";
             StatusText = "Currency conversion failed";
+            await _dialogs.ShowErrorAsync("Currency conversion failed", ConvertedCostValidationMessage, ex);
         }
 
     }

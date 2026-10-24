@@ -9,10 +9,10 @@ internal static class DesktopCurrencyConfiguration
     public static CurrencyOptions Load(string? desktopSettingsPath = null)
         => Load(new DesktopSettingsStore(desktopSettingsPath));
 
-    internal static CurrencyOptions Load(DesktopSettingsStore desktopSettings)
+    internal static CurrencyOptions Load(DesktopSettingsStore desktopSettings, string? settingsPath = null)
     {
         var options = new CurrencyOptions();
-        var settingsPath = Path.Combine(
+        settingsPath ??= Path.Combine(
             AppContext.BaseDirectory,
             ConfigurationNames.SettingsFileName);
 

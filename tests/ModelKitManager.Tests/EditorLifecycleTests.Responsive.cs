@@ -19,6 +19,48 @@ namespace ModelKitManager.Tests;
 
 public sealed partial class EditorLifecycleTests
 {
+    private static void VerifyStartupRecoverySurface()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ModelKitManager.Recovery.Layout", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var diagnostics = new LocalDiagnostics(Path.Combine(root, "Logs"));
+            var paths = new DesktopStartupPaths(Path.Combine(root, "appsettings.json"),
+                Path.Combine(root, "settings.json"), Path.Combine(root, "catalog.db"));
+            foreach (var stage in Enum.GetValues<StartupStage>())
+            {
+                var failure = new StartupFailure(stage, paths, diagnostics);
+                var window = new StartupFailureWindow(failure)
+                {
+                    Width = 480, Height = 400, Opacity = 0, ShowActivated = false, ShowInTaskbar = false
+                };
+                try
+                {
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    window.Measure(new Size(480, 400));
+                    window.Arrange(new Rect(0, 0, 480, 400));
+                    Assert.Equal(diagnostics.LogDirectory, window.FindControl<SelectableTextBlock>("LogPath")!.Text);
+                    var close = window.FindControl<Button>("CloseButton")!;
+                    Assert.True(close.IsEffectivelyVisible);
+                    Assert.True(window.FindControl<Button>("OpenLogsButton")!.IsEnabled);
+                    Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == failure.Title);
+                    var content = (Grid)window.Content!;
+                    content.Background = window.Background;
+                    using var bitmap = new RenderTargetBitmap(
+                        new PixelSize((int)content.Bounds.Width, (int)content.Bounds.Height), new Vector(96, 96));
+                    bitmap.Render(content);
+                    bitmap.Save(Path.Combine(AppContext.BaseDirectory, $"startup-recovery-{stage}.png"), PngBitmapEncoderOptions.Default);
+                    close.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Assert.False(window.IsVisible);
+                }
+                finally { window.Close(); }
+            }
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     private static void VerifyResponsiveDesign(Fixture fixture)
     {
         var themes = new ApplicationThemeService(fixture.Services.GetRequiredService<DesktopSettingsStore>());

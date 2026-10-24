@@ -49,9 +49,11 @@ behavior in Desktop.
 ## Startup and composition
 
 - `Program.BuildAvaloniaApp()` configures the platform and Inter font.
-- `App.OnFrameworkInitializationCompleted()` builds the service provider via
-  `AddDesktop()`, validates registrations, initializes the database, applies the
-  configured theme, and resolves `MainWindow`.
+- `Program.Main()` opens `LocalDiagnostics` before loading configuration or
+  starting Avalonia. `App.OnFrameworkInitializationCompleted()` uses
+  `DesktopStartup` to build the service provider via `AddDesktop()`, validate
+  registrations, initialize the database, apply the theme, and resolve
+  `MainWindow`. Failure shows `StartupFailureWindow` instead of the normal shell.
 - `AddDesktop()` loads desktop configuration, then calls `AddApplication()` and
   `AddInfrastructure()` before registering desktop services and view models.
 - View models are currently singletons. Be careful with event subscriptions and
@@ -60,6 +62,36 @@ behavior in Desktop.
   startup. It bootstraps migration history for compatible legacy databases,
   applies EF migrations, normalizes legacy date values, and seeds missing
   lookup rows.
+
+### Local diagnostics and startup recovery
+
+- `LocalDiagnostics` is the shared `ILoggerProvider`. Logs rotate at 1 MiB with
+  five files (current `model-kit-manager.log` plus `.1` through `.4`) in
+  `%LOCALAPPDATA%\ModelKitManager\Logs`. An inaccessible primary folder falls
+  back to `%TEMP%\ModelKitManager\Logs`; surfaces report the actual folder or
+  explicitly report that logging failed. Writes flush synchronously and rotation
+  is coordinated across processes. Keep logging failures from hiding the original
+  application failure.
+- Log constant operation templates, exception types, stack traces, HResults, and
+  SQLite error codes. Argument values, scopes, exception messages/Data, and
+  external message templates/SQL are deliberately omitted because they can carry
+  memo, CSV, or photo content. Never interpolate user data into log templates or
+  enable EF sensitive-data logging.
+- Unexpected operation failures use the exception-aware
+  `IUserDialogService.ShowErrorAsync` overload with stable text. It logs the
+  exception and adds the current diagnostic location. Avalonia dispatcher,
+  unobserved task, and process failures are also logged; a native Windows message
+  provides a last fallback if Avalonia itself cannot run.
+- Startup recovery shows selectable configuration/database/log paths, folder-open
+  and Close actions, and guidance for invalid settings, access problems, and
+  migration failures. Failed startup disposes services and clears only that
+  database's connection pool. Never delete/recreate a failing database or infer
+  that a partially completed migration left it unchanged. Repair/recovery is
+  followed by a restart; there is no automatic destructive reset.
+- `DiagnosticsTests` and `ImportViewModelTests` use isolated paths, real failing
+  migrations/queries/saves, and injected failures to verify retention, privacy,
+  stable dialogs, and preservation. The shared STA fixture renders
+  `startup-recovery-*.png` and checks the recovery controls at minimum size.
 
 The main navigation is owned by `NavigationViewModel`:
 

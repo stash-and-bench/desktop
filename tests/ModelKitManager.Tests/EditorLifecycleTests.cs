@@ -148,6 +148,7 @@ public sealed partial class EditorLifecycleTests
                 VerifyPhotoPreviewWindows();
                 VerifyMemoEditorControls();
                 VerifySettingsThemeSwitches();
+                VerifyStartupRecoverySurface();
                 using var fixture = new Fixture();
                 VerifyResponsiveDesign(fixture);
                 var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();

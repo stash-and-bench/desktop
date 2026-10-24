@@ -427,7 +427,14 @@ public sealed partial class KitsListViewModel : PageViewModelBase
             return;
         }
 
-        var opened = await _externalLinks.OpenAsync(kit.ExternalUrl);
+        bool opened;
+        try { opened = await _externalLinks.OpenAsync(kit.ExternalUrl); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusText = "Could not open external link";
+            await _dialogs.ShowErrorAsync("Could not open link", "The external link could not be opened. Try again.", ex);
+            return;
+        }
         if (!opened)
         {
             StatusText = "Could not open external link";
