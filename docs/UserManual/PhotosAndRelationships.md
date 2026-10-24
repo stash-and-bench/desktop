@@ -13,6 +13,8 @@ Each consumable can have one primary photo.
 5. Optionally select **Open preview**.
 6. Save the consumable.
 
+While processing, **Cancel photo processing** keeps the previous photo choice, including a pending replacement or removal. The form shows when cancellation is in progress. If processing fails, choose another file to retry; the previous choice remains available.
+
 <!-- SCREENSHOT: SS-019 | Consumable editor Photo section showing a processed preview, Replace photo, Open preview, Remove photo, and pending-state text -->
 
 The selected image is normalized for orientation, reduced when necessary without being enlarged, and stored in the catalog with a thumbnail. The original file and its metadata are not retained as an archive.
@@ -36,13 +38,19 @@ Animated images are rejected. The selected file must also be structurally valid,
 
 - In the editor, select **Open preview**.
 - In consumable details, select **Open larger preview**.
-- Select **Close**, or press Enter or Escape, to close the preview window.
+- **Fit to window** (**F**) shows the whole photo without enlarging small images and follows window resizing.
+- **Actual size** (**0**) maps each image pixel to one screen pixel, including on high-DPI displays.
+- Use **Zoom in**, **Zoom out**, **+**, **-**, or the mouse wheel to zoom. Wheel zoom keeps the point under the pointer in place where the image bounds allow it.
+- Drag the image, use the arrow keys, or select the **Pan** buttons to move around a zoomed image.
+- Press **Tab** to reach every preview control and **Enter** or **Space** to activate the focused button.
+- Select **Close** or press **Escape** to close the preview window. Opening it again starts in Fit to window.
 
-If a stored image cannot be displayed, the application leaves its database content unchanged unless you deliberately replace or remove it.
+If a stored image cannot be displayed or read, **Retry loading photo** reloads just the photo. Other consumable details and relationships remain available. If retry still fails, edit the consumable to replace or remove the photo. Its database content stays unchanged unless you deliberately replace or remove it and save; other fields can still be saved.
 
 ## Replace or remove a photo safely
 
 Replacement and removal stay pending until you save the consumable.
+The Photo section explicitly labels pending replacement and removal. A failed or canceled replacement preserves that pending choice as well as the saved photo.
 
 To replace a photo:
 

@@ -239,6 +239,7 @@
             </Border>
 
             <TextBlock Text="{Binding PhotoStatusText}" Classes="caption" />
+            <TextBlock Text="{Binding PhotoChangeStatusText}" Classes="field-label" TextWrapping="Wrap" />
             <TextBlock
                 Text="{Binding PhotoValidationMessage}"
                 Classes="validation"
@@ -254,10 +255,24 @@
                   IsVisible="{Binding HasPhotoPreview}"
                   Margin="0,0,8,0" />
               <Button
+                  Content="Retry loading photo"
+                  Command="{Binding RetryStoredPhotoCommand}"
+                  IsVisible="{Binding CanRetryStoredPhoto}"
+                  Margin="0,0,8,0" />
+              <Button
                   Content="Remove photo"
                   Command="{Binding RemovePhotoCommand}"
                   IsVisible="{Binding CanRemovePhoto}" />
             </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="18" IsEnabled="True" IsVisible="{Binding IsProcessingPhoto}">
+          <StackPanel Spacing="10">
+            <TextBlock Text="{Binding PhotoProcessingText}" TextWrapping="Wrap" />
+            <ProgressBar IsIndeterminate="True" />
+            <Button Content="Cancel photo processing" Command="{Binding CancelPhotoProcessingCommand}"
+                IsEnabled="{Binding !IsPhotoCancellationRequested}" HorizontalAlignment="Left" />
           </StackPanel>
         </Border>
 

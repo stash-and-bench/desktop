@@ -80,12 +80,7 @@ public sealed class ConsumableDetailsSummaryViewModel
             ConsumableListItemViewModel.FormatDate(consumable.ExpirationDate);
         ExpirationState = consumable.ExpirationState.ToDisplayName();
         UpdatedAt = consumable.UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
-        Photo = photo;
-        HasPhoto = photo is not null;
-        HasNoPhoto = photo is null;
-        PhotoStatusText = photoUnavailable
-            ? "The stored photo could not be displayed."
-            : "No photo.";
+        SetPhoto(photo, photoUnavailable);
     }
 
     public int Id { get; }
@@ -152,13 +147,48 @@ public sealed class ConsumableDetailsSummaryViewModel
 
     public string UpdatedAt { get; }
 
-    public IImage? Photo { get; }
+    public IImage? Photo { get; private set; }
 
-    public bool HasPhoto { get; }
+    public bool HasPhoto => Photo is not null;
 
-    public bool HasNoPhoto { get; }
+    public bool HasNoPhoto => Photo is null;
 
-    public string PhotoStatusText { get; }
+    public string PhotoStatusText { get; private set; } = "No photo.";
+
+    public bool CanRetryPhoto { get; private set; }
+
+    public bool IsLoadingPhoto { get; private set; }
+
+    public void BeginPhotoLoad()
+    {
+        IsLoadingPhoto = true;
+        CanRetryPhoto = false;
+        PhotoStatusText = "Loading photo… Other consumable details are available.";
+        NotifyPhotoChanged();
+    }
+
+    public void SetPhoto(IImage? photo, bool unavailable = false)
+    {
+        var previous = Photo;
+        Photo = photo;
+        IsLoadingPhoto = false;
+        CanRetryPhoto = unavailable;
+        PhotoStatusText = unavailable
+            ? "The stored photo could not be read. Retry loading photo. If it still fails, edit this consumable to replace or remove it. Other details are available; the saved photo is unchanged."
+            : "No photo.";
+        NotifyPhotoChanged();
+        if (!ReferenceEquals(previous, photo)) (previous as IDisposable)?.Dispose();
+    }
+
+    private void NotifyPhotoChanged()
+    {
+        OnPropertyChanged(nameof(Photo));
+        OnPropertyChanged(nameof(HasPhoto));
+        OnPropertyChanged(nameof(HasNoPhoto));
+        OnPropertyChanged(nameof(PhotoStatusText));
+        OnPropertyChanged(nameof(CanRetryPhoto));
+        OnPropertyChanged(nameof(IsLoadingPhoto));
+    }
 
     public bool IsExactQuantity =>
         TrackingModeValue == ConsumableTrackingMode.ExactQuantity;
@@ -176,7 +206,9 @@ public sealed class ConsumableDetailsSummaryViewModel
 
     public void Dispose()
     {
-        (Photo as IDisposable)?.Dispose();
+        var photo = Photo;
+        Photo = null;
+        (photo as IDisposable)?.Dispose();
     }
 
     private static string FormatOriginalCost(

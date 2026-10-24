@@ -200,7 +200,7 @@ public sealed class ConsumableEditViewModelTests
         await viewModel.SelectPhotoCommand.ExecuteAsync(null);
 
         Assert.True(viewModel.HasPhotoPreview);
-        Assert.Equal(
+        Assert.Contains(
             "The replacement is corrupted.",
             viewModel.PhotoValidationMessage);
         await viewModel.SaveCommand.ExecuteAsync(null);

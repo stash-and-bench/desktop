@@ -185,6 +185,12 @@ public sealed partial class ConsumableEditViewModel
     [ObservableProperty]
     private bool isProcessingPhoto;
 
+    [ObservableProperty]
+    private bool isPhotoCancellationRequested;
+
+    [ObservableProperty]
+    private bool isStoredPhotoUnavailable;
+
     public ConsumableEditViewModel(
         IWorkshopService workshop,
         IKitLookupService kitLookups,
@@ -302,7 +308,21 @@ public sealed partial class ConsumableEditViewModel
     public bool HasNoPhotoPreview => PhotoPreview is null;
 
     public bool CanRemovePhoto =>
-        _hadStoredPhoto || _pendingPhoto is not null;
+        (_hadStoredPhoto && _photoChangeKind != ConsumablePhotoChangeKind.Remove) || _pendingPhoto is not null;
+
+    public bool CanRetryStoredPhoto => IsStoredPhotoUnavailable
+        && _photoChangeKind == ConsumablePhotoChangeKind.Unchanged;
+
+    public string PhotoChangeStatusText => _photoChangeKind switch
+    {
+        ConsumablePhotoChangeKind.Replace => "Pending photo replacement — saved only when you save the consumable.",
+        ConsumablePhotoChangeKind.Remove => "Pending photo removal — saved only when you save the consumable.",
+        _ => ""
+    };
+
+    public string PhotoProcessingText => IsPhotoCancellationRequested
+        ? "Canceling photo processing… The previous photo choice will be kept."
+        : "Processing photo… You can cancel and keep the previous photo choice.";
 
     public string SelectPhotoButtonText =>
         CanRemovePhoto ? "Replace photo" : "Select photo";
@@ -434,9 +454,14 @@ public sealed partial class ConsumableEditViewModel
             StatusText = "Consumable saved";
             var savedId = result.Value.Id;
             ConsumableId = savedId;
+            if (_photoChangeKind != ConsumablePhotoChangeKind.Unchanged)
+            {
+                _hadStoredPhoto = _photoChangeKind == ConsumablePhotoChangeKind.Replace;
+                PhotoStatusText = _hadStoredPhoto ? "Photo saved." : "No photo selected.";
+            }
             _photoChangeKind = ConsumablePhotoChangeKind.Unchanged;
             _pendingPhoto = null;
-            _hadStoredPhoto = _photoContentForPreview is not null;
+            NotifyPhotoStateChanged();
             CompleteSave(() => Saved?.Invoke(this, savedId));
         }
         catch (OperationCanceledException) { }
@@ -497,11 +522,13 @@ public sealed partial class ConsumableEditViewModel
         var processingCancellation =
             CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _photoProcessingCancellation = processingCancellation;
+        IsPhotoCancellationRequested = false;
 
         try
         {
             await using var selection =
                 await _photoFiles.SelectAsync(processingCancellation.Token);
+            processingCancellation.Token.ThrowIfCancellationRequested();
             if (!operation.IsCurrent) return;
             if (selection is null)
             {
@@ -518,6 +545,7 @@ public sealed partial class ConsumableEditViewModel
                     selection.Content,
                     processingCancellation.Token),
                 processingCancellation.Token);
+            processingCancellation.Token.ThrowIfCancellationRequested();
             if (!operation.IsCurrent) return;
             if (!_photoBitmaps.TryCreate(processed.Content, out var preview)
                 || preview is null)
@@ -531,6 +559,7 @@ public sealed partial class ConsumableEditViewModel
             _pendingPhoto = processed;
             _photoContentForPreview = processed.Content;
             _photoChangeKind = ConsumablePhotoChangeKind.Replace;
+            IsStoredPhotoUnavailable = false;
             PhotoStatusText =
                 $"{selection.FileName} · {processed.Width} × {processed.Height} · "
                 + $"{FormatBytes(processed.Content.Length)}";
@@ -539,7 +568,11 @@ public sealed partial class ConsumableEditViewModel
         }
         catch (OperationCanceledException)
         {
-            if (operation.OwnsSession) StatusText = "Photo selection canceled";
+            if (operation.OwnsSession)
+            {
+                StatusText = "Photo selection canceled";
+                PhotoValidationMessage = "Photo selection canceled. The previous photo choice is unchanged.";
+            }
         }
         catch (ConsumablePhotoProcessingException ex)
         {
@@ -548,7 +581,7 @@ public sealed partial class ConsumableEditViewModel
                 ex,
                 "Consumable photo processing failed with {ProcessingError}.",
                 ex.Error);
-            PhotoValidationMessage = ex.Message;
+            PhotoValidationMessage = ex.Message + " Choose another file to retry. The previous photo choice is unchanged.";
             StatusText = "Photo not changed";
         }
         catch (Exception ex)
@@ -556,7 +589,7 @@ public sealed partial class ConsumableEditViewModel
             if (!operation.IsCurrent) return;
             _logger.LogWarning(ex, "Could not read the selected consumable photo.");
             PhotoValidationMessage =
-                "The selected photo could not be read. It may have become unavailable.";
+                "The selected photo could not be read. Choose another file to retry. The previous photo choice is unchanged.";
             StatusText = "Photo not changed";
         }
         finally
@@ -569,9 +602,31 @@ public sealed partial class ConsumableEditViewModel
             }
 
             processingCancellation.Dispose();
-            if (operation.OwnsSession) IsProcessingPhoto = false;
+            if (operation.OwnsSession)
+            {
+                IsProcessingPhoto = false;
+                IsPhotoCancellationRequested = false;
+            }
 
         }
+    }
+
+    [RelayCommand]
+    private void CancelPhotoProcessing()
+    {
+        if (!IsProcessingPhoto || _photoProcessingCancellation is null) return;
+        IsPhotoCancellationRequested = true;
+        _photoProcessingCancellation.Cancel();
+    }
+
+    [RelayCommand]
+    private async Task RetryStoredPhotoAsync(CancellationToken cancellationToken)
+    {
+        if (!CanRetryStoredPhoto || ConsumableId is not { } id) return;
+        using var operation = BeginOperation("PhotoRetry", cancellationToken);
+        if (operation is null) return;
+        try { await LoadStoredPhotoAsync(id, operation.Token); }
+        catch (OperationCanceledException) { }
     }
 
     [RelayCommand]
@@ -588,6 +643,7 @@ public sealed partial class ConsumableEditViewModel
             ? "The stored photo will be removed when you save."
             : "No photo selected.";
         PhotoValidationMessage = null;
+        IsStoredPhotoUnavailable = false;
         NotifyPhotoStateChanged();
     }
 
@@ -599,14 +655,25 @@ public sealed partial class ConsumableEditViewModel
             return;
         }
 
-        if (!await _photoPreviewService.ShowAsync(
-                string.IsNullOrWhiteSpace(Name)
-                    ? "Consumable photo"
-                    : $"{Name} photo",
-                _photoContentForPreview,
-                cancellationToken))
+        var content = _photoContentForPreview;
+        try
         {
-            PhotoValidationMessage = "The photo preview could not be opened.";
+            if (!await _photoPreviewService.ShowAsync(
+                    string.IsNullOrWhiteSpace(Name)
+                        ? "Consumable photo"
+                        : $"{Name} photo",
+                    content,
+                    cancellationToken) && ReferenceEquals(content, _photoContentForPreview))
+            {
+                PhotoValidationMessage = "The photo preview could not be opened. Try Open preview again or choose another file. Your photo choice is unchanged.";
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not open the consumable photo preview.");
+            if (ReferenceEquals(content, _photoContentForPreview))
+                PhotoValidationMessage = "The photo preview could not be opened. Try Open preview again. Your photo choice is unchanged.";
         }
     }
 
@@ -1022,31 +1089,42 @@ public sealed partial class ConsumableEditViewModel
             return;
         }
 
-        var photo = await _photoService.GetAsync(consumableId, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (photo is null)
+        try
         {
-            return;
+            var photo = await _photoService.GetAsync(consumableId, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (photo is null)
+            {
+                return;
+            }
+
+            _hadStoredPhoto = true;
+            _photoContentForPreview = photo.Content;
+            PhotoStatusText =
+                $"Stored photo · {photo.Width} × {photo.Height} · "
+                + FormatBytes(photo.ContentLength);
+
+            if (_photoBitmaps?.TryCreate(photo.Content, out var preview) == true
+                && preview is not null)
+            {
+                ReplacePhotoPreview(preview);
+            }
+            else
+            {
+                IsStoredPhotoUnavailable = true;
+                PhotoValidationMessage =
+                    "The stored photo cannot be displayed. Retry loading photo, or choose another file. It stays saved unless you replace or remove it.";
+            }
         }
-
-        _hadStoredPhoto = true;
-        _photoContentForPreview = photo.Content;
-        PhotoStatusText =
-            $"Stored photo · {photo.Width} × {photo.Height} · "
-            + FormatBytes(photo.ContentLength);
-
-        if (_photoBitmaps?.TryCreate(photo.Content, out var preview) == true
-            && preview is not null)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ReplacePhotoPreview(preview);
+            cancellationToken.ThrowIfCancellationRequested();
+            _logger.LogWarning(ex, "Could not load the stored photo for consumable {ConsumableId}.", consumableId);
+            _hadStoredPhoto = true;
+            IsStoredPhotoUnavailable = true;
+            PhotoStatusText = "Stored photo unavailable.";
+            PhotoValidationMessage = "The photo could not be loaded. Retry loading photo. You can edit and save other fields; the saved photo stays unchanged.";
         }
-        else
-        {
-            PhotoValidationMessage =
-                "The stored photo cannot be displayed. It will remain unchanged "
-                + "unless you replace or remove it.";
-        }
-
         NotifyPhotoStateChanged();
     }
 
@@ -1065,6 +1143,8 @@ public sealed partial class ConsumableEditViewModel
     {
         _photoProcessingCancellation?.Cancel();
         IsProcessingPhoto = false;
+        IsPhotoCancellationRequested = false;
+        IsStoredPhotoUnavailable = false;
         ReplacePhotoPreview(null);
         _hadStoredPhoto = false;
         _pendingPhoto = null;
@@ -1088,7 +1168,12 @@ public sealed partial class ConsumableEditViewModel
         OnPropertyChanged(nameof(HasNoPhotoPreview));
         OnPropertyChanged(nameof(CanRemovePhoto));
         OnPropertyChanged(nameof(SelectPhotoButtonText));
+        OnPropertyChanged(nameof(PhotoChangeStatusText));
+        OnPropertyChanged(nameof(CanRetryStoredPhoto));
     }
+
+    partial void OnIsStoredPhotoUnavailableChanged(bool value) => NotifyPhotoStateChanged();
+    partial void OnIsPhotoCancellationRequestedChanged(bool value) => OnPropertyChanged(nameof(PhotoProcessingText));
 
     private static string FormatBytes(int bytes)
     {
