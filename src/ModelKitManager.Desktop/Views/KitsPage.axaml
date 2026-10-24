@@ -188,6 +188,7 @@
                 ItemsSource="{Binding Kits}"
                 SelectedItem="{Binding SelectedKit}"
                 AutoGenerateColumns="False"
+                CanUserResizeColumns="True"
                 IsReadOnly="True"
                 Sorting="KitsGrid_OnSorting"
                 HeadersVisibility="Column"
@@ -197,7 +198,7 @@
                 DoubleTapped="KitsGrid_OnDoubleTapped"
                 ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" SortMemberPath="Name" Width="220" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" SortMemberPath="Name" Width="220" MinWidth="100" CanUserResize="True" />
                 <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" SortMemberPath="Manufacturer" Width="150" />
                 <DataGridTextColumn Header="Code" Binding="{Binding ManufacturerCode}" CanUserSort="False" Width="110" />
                 <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" SortMemberPath="Scale" Width="90" />
