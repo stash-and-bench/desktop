@@ -19,16 +19,15 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly LookupsViewModel _lookups;
     private readonly ToolsListViewModel _tools;
     private readonly ToolEditViewModel _toolEditor;
-    private readonly ToolCategoriesViewModel _toolCategories;
     private readonly MaintenanceEditViewModel _maintenanceEditor;
     private readonly MaintenanceDueViewModel _maintenanceDue;
     private readonly ConsumablesListViewModel _consumables;
     private readonly ConsumableEditViewModel _consumableEditor;
-    private readonly ConsumableCategoriesViewModel _consumableCategories;
     private readonly ToolConsumableRelationshipEditViewModel _relationshipEditor;
-    private readonly StorageLocationsViewModel _storageLocations;
+    private readonly WorkshopLookupsViewModel _workshopLookups;
     private EditorViewModelBase? _locationReturnEditor;
     private NavigationItemViewModel? _locationReturnOwner;
+    private NavigationPageKey _lookupReturnPage = NavigationPageKey.Tools;
     private long _navigationVersion;
     private EditorViewModelBase? _openingEditor;
     private bool _confirmingDeparture;
@@ -62,14 +61,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
         LookupsViewModel lookups,
         ToolsListViewModel tools,
         ToolEditViewModel toolEditor,
-        ToolCategoriesViewModel toolCategories,
         MaintenanceEditViewModel maintenanceEditor,
         MaintenanceDueViewModel maintenanceDue,
         ConsumablesListViewModel consumables,
         ConsumableEditViewModel consumableEditor,
-        ConsumableCategoriesViewModel consumableCategories,
         ToolConsumableRelationshipEditViewModel relationshipEditor,
-        StorageLocationsViewModel storageLocations,
+        WorkshopLookupsViewModel workshopLookups,
         ImportViewModel import,
         ExportViewModel export,
         BackupViewModel backup,
@@ -82,19 +79,17 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _addKit = addKit;
         _tools = tools;
         _toolEditor = toolEditor;
-        _toolCategories = toolCategories;
         _maintenanceEditor = maintenanceEditor;
         _maintenanceDue = maintenanceDue;
         _consumables = consumables;
         _consumableEditor = consumableEditor;
-        _consumableCategories = consumableCategories;
         _relationshipEditor = relationshipEditor;
-        _storageLocations = storageLocations;
+        _workshopLookups = workshopLookups;
         _dialogs = dialogs;
 
         _lookups.LookupChanged += RefreshLookupConsumersAsync;
-        _storageLocations.LocationsChanged += RefreshStorageLocationConsumersAsync;
-        _storageLocations.CloseRequested += OnStorageLocationsClosed;
+        _workshopLookups.LookupChanged += RefreshWorkshopLookupConsumersAsync;
+        _workshopLookups.CloseRequested += OnStorageLocationsClosed;
         _toolEditor.ManageStorageLocationsRequested += OnManageStorageLocationsRequested;
         _consumableEditor.ManageStorageLocationsRequested += OnManageStorageLocationsRequested;
 
@@ -114,8 +109,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _tools.OpenConsumableRequested += OnToolConsumableOpenRequested;
         _toolEditor.Saved += OnToolSaved;
         _toolEditor.CancelRequested += OnToolEditCanceled;
-        _toolCategories.CloseRequested += OnToolCategoriesClosed;
-        _toolCategories.CategoriesChanged += () => _maintenanceDue.ReloadAsync();
         _maintenanceEditor.Saved += OnMaintenanceSaved;
         _maintenanceEditor.CancelRequested += OnMaintenanceEditCanceled;
         _maintenanceDue.OpenToolRequested += OnMaintenanceDueToolRequested;
@@ -133,7 +126,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _consumables.RelationshipBackRequested += OnRelationshipBackRequested;
         _consumableEditor.Saved += OnConsumableSaved;
         _consumableEditor.CancelRequested += OnConsumableEditCanceled;
-        _consumableCategories.CloseRequested += OnConsumableCategoriesClosed;
         _relationshipEditor.Saved += OnRelationshipSaved;
         _relationshipEditor.CancelRequested += OnRelationshipCanceled;
         _summary.OpenWorkshopViewRequested +=
@@ -167,8 +159,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
                 FluentIconData.Consumables,
                 NavigationPageKey.LowStock,
                 consumables),
-            new("Storage Locations", FluentIconData.StorageLocations,
-                NavigationPageKey.StorageLocations, storageLocations)
+            new("Lookups", FluentIconData.Lookups,
+                NavigationPageKey.WorkshopLookups, workshopLookups)
         };
 
         ToolItems = new ObservableCollection<NavigationItemViewModel>
@@ -329,7 +321,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     public async Task<bool> NavigateToPageAsync(NavigationPageKey key)
     {
-        if (key == NavigationPageKey.StorageLocations) return await OpenStorageLocationsAsync();
+        if (key == NavigationPageKey.WorkshopLookups) return await OpenWorkshopLookupsAsync();
         var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).Concat(SettingsItems)
             .First(x => x.PageKey == key);
         return await TransitionAsync(item.Page, item,
@@ -369,7 +361,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         bool preserveRelationshipTrail = false)
     {
         if (_confirmingDeparture || DepartureEditor is { IsDecisionPending: true }
-            || CurrentPage == _storageLocations && _storageLocations.IsBusy) return false;
+            || CurrentPage == _workshopLookups && _workshopLookups.IsBusy) return false;
         var version = ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
@@ -498,7 +490,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     public async Task<bool> CanCloseAsync()
     {
         if (_confirmingDeparture || DepartureEditor is { IsDecisionPending: true }
-            || CurrentPage == _storageLocations && _storageLocations.IsBusy) return false;
+            || CurrentPage == _workshopLookups && _workshopLookups.IsBusy) return false;
         ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
@@ -512,20 +504,31 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     private EditorViewModelBase? DepartureEditor => CurrentPage as EditorViewModelBase ?? _locationReturnEditor;
 
+    public async Task<bool> OpenWorkshopLookupsAsync(WorkshopLookupType? lookupType = null,
+        NavigationPageKey returnPage = NavigationPageKey.Tools)
+    {
+        if (CurrentPage == _workshopLookups) return true;
+        var owner = WorkshopItems.First(item => item.PageKey == NavigationPageKey.WorkshopLookups);
+        if (!await TransitionAsync(_workshopLookups, owner,
+                () => _workshopLookups.InitializeAsync(lookupType: lookupType))) return false;
+        _lookupReturnPage = returnPage;
+        return true;
+    }
+
     public async Task<bool> OpenStorageLocationsAsync()
     {
-        if (CurrentPage == _storageLocations) return true;
-        var owner = WorkshopItems.First(item => item.PageKey == NavigationPageKey.StorageLocations);
+        if (CurrentPage == _workshopLookups) return true;
+        var owner = WorkshopItems.First(item => item.PageKey == NavigationPageKey.WorkshopLookups);
         if (CurrentPage is not (ToolEditViewModel or ConsumableEditViewModel))
-            return await TransitionAsync(_storageLocations, owner, () => _storageLocations.InitializeAsync());
+            return await OpenWorkshopLookupsAsync(WorkshopLookupType.StorageLocation);
 
         var editor = (EditorViewModelBase)CurrentPage;
-        if (_confirmingDeparture || !editor.IsEditingEnabled || _storageLocations.IsBusy) return false;
+        if (_confirmingDeparture || !editor.IsEditingEnabled || _workshopLookups.IsBusy) return false;
         var version = ++_navigationVersion;
         var returnOwner = SelectedItem;
         var selectedId = editor == _toolEditor
             ? _toolEditor.SelectedStorageLocation?.Id : _consumableEditor.SelectedStorageLocation?.Id;
-        if (!await _storageLocations.InitializeAsync(true, selectedId)
+        if (!await _workshopLookups.InitializeAsync(true, selectedId, lookupType: WorkshopLookupType.StorageLocation)
             || version != _navigationVersion || CurrentPage != editor || !editor.IsEditingEnabled) return false;
 
         // This reference-data excursion retains the entire session, including its dirty baseline and photo.
@@ -533,18 +536,19 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _locationReturnOwner = returnOwner;
         SelectedItem = owner;
         RestoreSelection();
-        CurrentPage = _storageLocations;
+        CurrentPage = _workshopLookups;
         return true;
     }
 
     public async Task<bool> ReturnFromStorageLocationsAsync()
     {
-        if (CurrentPage != _storageLocations || _storageLocations.IsBusy || _confirmingDeparture
+        if (CurrentPage != _workshopLookups || _workshopLookups.IsBusy || _confirmingDeparture
             || DepartureEditor is { IsDecisionPending: true }) return false;
         if (_locationReturnEditor is not { } editor)
-            return await NavigateToPageAsync(NavigationPageKey.Tools);
+            return await NavigateToPageAsync(_lookupReturnPage);
         var version = ++_navigationVersion;
-        var selectedId = _storageLocations.SelectedLocation is { IsActive: true } selected ? selected.Id : (int?)null;
+        var selectedId = _workshopLookups.SelectedLookupType.LookupType == WorkshopLookupType.StorageLocation
+            && _workshopLookups.SelectedValue is { IsActive: true } selected ? selected.Id : (int?)null;
         if (editor == _toolEditor) await _toolEditor.RefreshStorageLocationsAsync(selectedId);
         else await _consumableEditor.RefreshStorageLocationsAsync(selectedId);
         if (version != _navigationVersion || _locationReturnEditor != editor || !editor.IsSessionReady) return false;
@@ -568,6 +572,15 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private Task RefreshStorageLocationConsumersAsync() => Task.WhenAll(
         _tools.ReloadAsync(), _consumables.ReloadAsync(),
         _toolEditor.RefreshStorageLocationsAsync(), _consumableEditor.RefreshStorageLocationsAsync());
+
+    private Task RefreshWorkshopLookupConsumersAsync(WorkshopLookupType type) => type switch
+    {
+        WorkshopLookupType.ToolCategory => Task.WhenAll(_tools.ReloadAsync(), _maintenanceDue.ReloadAsync(),
+            _toolEditor.RefreshCategoriesAsync()),
+        WorkshopLookupType.ConsumableCategory => Task.WhenAll(_consumables.ReloadAsync(),
+            _consumableEditor.RefreshCategoriesAsync()),
+        _ => RefreshStorageLocationConsumersAsync()
+    };
 
     private void OnPageSelected(NavigationItemViewModel item)
     {
@@ -678,9 +691,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await TransitionAsync(_toolCategories,
-                WorkshopItems.First(x => x.PageKey == NavigationPageKey.Tools),
-                async () => { await _toolCategories.InitializeAsync(); return true; });
+            await OpenWorkshopLookupsAsync(WorkshopLookupType.ToolCategory, NavigationPageKey.Tools);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -940,9 +951,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await TransitionAsync(_consumableCategories,
-                WorkshopItems.First(x => x.PageKey == NavigationPageKey.Consumables),
-                async () => { await _consumableCategories.InitializeAsync(); return true; });
+            await OpenWorkshopLookupsAsync(WorkshopLookupType.ConsumableCategory, NavigationPageKey.Consumables);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -969,31 +978,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void OnConsumableEditCanceled(object? sender, EventArgs e)
     {
         NavigateTo(NavigationPageKey.Consumables);
-    }
-
-    private async void OnConsumableCategoriesClosed(object? sender, EventArgs e)
-    {
-        try
-        {
-            NavigateTo(NavigationPageKey.Consumables);
-            await _consumables.ReloadAsync();
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await ShowNavigationErrorAsync("Could not reload consumables", ex);
-        }
-    }
-
-    private async void OnToolCategoriesClosed(object? sender, EventArgs e)
-    {
-        try
-        {
-            await NavigateToPageAsync(NavigationPageKey.Tools);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await ShowNavigationErrorAsync("Could not reload tools", ex);
-        }
     }
 
     private async void OnNewKitRequested(object? sender, EventArgs e)

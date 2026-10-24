@@ -19,6 +19,55 @@ namespace StashAndBench.Tests;
 
 public sealed partial class EditorLifecycleTests
 {
+    private static void VerifyWorkshopLookupSelection()
+    {
+        using var fixture = new Fixture(seedInventory: false);
+        var manager = fixture.Services.GetRequiredService<WorkshopLookupsViewModel>();
+        manager.InitializeAsync().GetAwaiter().GetResult();
+        manager.NewName = "Selected location";
+        manager.AddCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        var selected = manager.SelectedValue;
+        Assert.NotNull(selected);
+        manager.Name = "Uncommitted location name";
+        var page = new WorkshopLookupsPage { DataContext = manager };
+        Assert.Same(selected, manager.SelectedValue);
+        var window = new Window { Content = page, Width = 556, Height = 660,
+            Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Same(selected, manager.SelectedValue);
+            Assert.Equal("Uncommitted location name", manager.Name);
+            var tabs = page.GetVisualDescendants().OfType<TabControl>().Single(control => control.Classes.Contains("manager-tabs"));
+            tabs.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Same(selected, manager.SelectedValue);
+            Assert.Equal("Uncommitted location name", manager.Name);
+            window.Width = 1180;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Same(selected, manager.SelectedValue);
+            Assert.Equal("Uncommitted location name", manager.Name);
+            manager.SearchText = "Selected";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(selected, page.FindControl<DataGrid>("ValuesGrid")!.SelectedItem);
+            Assert.Equal("Uncommitted location name", manager.Name);
+            manager.NewName = "Second location";
+            manager.AddCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+            var grid = page.FindControl<DataGrid>("ValuesGrid")!;
+            grid.SetCurrentValue(DataGrid.SelectedItemProperty, selected);
+            Assert.Same(selected, manager.SelectedValue);
+            manager.NewValueCommand.Execute(null);
+            Assert.Null(manager.SelectedValue);
+            Assert.Null(grid.SelectedItem);
+            Assert.Equal(string.Empty, manager.Name);
+        }
+        finally { window.Close(); }
+    }
+
     private static void VerifyStartupRecoverySurface()
     {
         var root = Path.Combine(Path.GetTempPath(), "StashAndBench.Recovery.Layout", Guid.NewGuid().ToString("N"));
@@ -187,17 +236,13 @@ public sealed partial class EditorLifecycleTests
 
     private static void VerifyManagerLayouts(MainWindow shell, Fixture fixture)
     {
-        var tools = fixture.Services.GetRequiredService<ToolCategoriesViewModel>();
-        var consumables = fixture.Services.GetRequiredService<ConsumableCategoriesViewModel>();
-        var locations = fixture.Services.GetRequiredService<StorageLocationsViewModel>();
+        var locations = fixture.Services.GetRequiredService<WorkshopLookupsViewModel>();
         var lookups = fixture.Services.GetRequiredService<LookupsViewModel>();
-        tools.InitializeAsync().GetAwaiter().GetResult();
-        consumables.InitializeAsync().GetAwaiter().GetResult();
         locations.InitializeAsync().GetAwaiter().GetResult();
+        locations.NewName = "Layout test storage location";
+        locations.AddCommand.ExecuteAsync(null).GetAwaiter().GetResult();
         lookups.InitializeAsync().GetAwaiter().GetResult();
-        UserControl[] pages = [new ToolCategoriesPage { DataContext = tools },
-            new ConsumableCategoriesPage { DataContext = consumables },
-            new StorageLocationsPage { DataContext = locations }, new LookupsPage { DataContext = lookups }];
+        UserControl[] pages = [new WorkshopLookupsPage { DataContext = locations }, new LookupsPage { DataContext = lookups }];
         foreach (var page in pages)
         {
             shell.FindControl<Border>("PageContentBorder")!.Child = page;
@@ -205,6 +250,11 @@ public sealed partial class EditorLifecycleTests
             shell.Height = shell.MinHeight;
             Dispatcher.UIThread.RunJobs();
             shell.UpdateLayout();
+            if (page is WorkshopLookupsPage workshopPage)
+            {
+                Assert.True(workshopPage.FindControl<WheelComboBox>("CompactTypeSelector")!.IsVisible);
+                Assert.False(workshopPage.FindControl<Border>("TypeRail")!.IsVisible);
+            }
             var managerTabs = page.GetVisualDescendants().OfType<TabControl>()
                 .FirstOrDefault(control => control.Classes.Contains("manager-tabs"));
             if (managerTabs is not null)
@@ -243,6 +293,11 @@ public sealed partial class EditorLifecycleTests
                 shell.Width = 1180;
                 Dispatcher.UIThread.RunJobs();
                 shell.UpdateLayout();
+                if (page is WorkshopLookupsPage wideWorkshopPage)
+                {
+                    Assert.False(wideWorkshopPage.FindControl<WheelComboBox>("CompactTypeSelector")!.IsVisible);
+                    Assert.True(wideWorkshopPage.FindControl<Border>("TypeRail")!.IsVisible);
+                }
                 Assert.DoesNotContain(page.GetVisualDescendants().OfType<TabControl>(), control => control.Classes.Contains("manager-tabs"));
                 Assert.Contains(name, page.GetVisualDescendants());
                 shell.Width = 640;

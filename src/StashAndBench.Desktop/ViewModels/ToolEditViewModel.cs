@@ -539,7 +539,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
         var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, false, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _locationValues = locations;
-        SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, locations,
+        SelectedStorageLocation = LookupChoices.ReplaceWorkshopValues(StorageLocations, locations,
             IsSessionReady ? SelectedStorageLocation : null);
         SelectedCategory = FindById(Categories, categoryId);
         _lookupsLoaded = true;
@@ -555,13 +555,21 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
             SelectedSeller = LookupChoices.Replace(Sellers, sellers, SelectedSeller, true);
         }, cancellationToken);
 
+    public Task RefreshCategoriesAsync(CancellationToken cancellationToken = default) =>
+        RefreshSessionLookupsAsync(async token =>
+        {
+            var categories = await _workshopLookups.ListAsync(WorkshopLookupType.ToolCategory, false, token);
+            token.ThrowIfCancellationRequested();
+            SelectedCategory = LookupChoices.ReplaceWorkshopValues(Categories, categories, SelectedCategory);
+        }, cancellationToken);
+
     public Task RefreshStorageLocationsAsync(int? chooseId = null, CancellationToken cancellationToken = default) =>
         RefreshSessionLookupsAsync(async token =>
         {
             var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, false, token);
             token.ThrowIfCancellationRequested();
             _locationValues = locations;
-            SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, locations, SelectedStorageLocation, chooseId);
+            SelectedStorageLocation = LookupChoices.ReplaceWorkshopValues(StorageLocations, locations, SelectedStorageLocation, chooseId);
         }, cancellationToken);
 
     private void ApplyDetails(ToolDetailsDto details)
@@ -582,7 +590,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
         SelectedStatus = Statuses.FirstOrDefault(status => status.Status == details.Status);
         SelectedCondition = Conditions.FirstOrDefault(
             condition => condition.Condition == details.Condition);
-        SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, _locationValues,
+        SelectedStorageLocation = LookupChoices.ReplaceWorkshopValues(StorageLocations, _locationValues,
             _locationValues.FirstOrDefault(value => value.Id == details.StorageLocationId));
         PurchaseDate = ToDateTimeOffset(details.PurchaseDate);
         SelectedSeller = FindOrAdd(Sellers, details.SellerId, details.Seller);

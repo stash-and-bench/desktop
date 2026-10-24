@@ -7,7 +7,7 @@ namespace StashAndBench.Desktop.ViewModels;
 
 internal static class LookupChoices
 {
-    public static WorkshopLookupValueDto? ReplaceLocations(ObservableCollection<WorkshopLookupValueDto> target,
+    public static WorkshopLookupValueDto? ReplaceWorkshopValues(ObservableCollection<WorkshopLookupValueDto> target,
         IReadOnlyList<WorkshopLookupValueDto> values, WorkshopLookupValueDto? selected, int? chooseId = null)
     {
         var choice = chooseId.HasValue

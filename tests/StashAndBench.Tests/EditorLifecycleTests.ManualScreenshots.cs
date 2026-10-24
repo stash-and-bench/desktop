@@ -94,9 +94,10 @@ public sealed partial class EditorLifecycleTests
             lookups.SelectedLookupValue = lookups.LookupValues.First();
             Show(new LookupsPage(), lookups, NavigationPageKey.Lookups);
             Save("lookups");
-            var locations = services.GetRequiredService<StorageLocationsViewModel>();
+            var locations = services.GetRequiredService<WorkshopLookupsViewModel>();
             locations.InitializeAsync().GetAwaiter().GetResult();
-            Show(new StorageLocationsPage(), locations, NavigationPageKey.StorageLocations);
+            Show(new WorkshopLookupsPage(), locations, NavigationPageKey.WorkshopLookups);
+            locations.SelectedValue = locations.Values.FirstOrDefault();
             Save("storage-locations");
 
             var tools = services.GetRequiredService<ToolsListViewModel>();
@@ -128,9 +129,9 @@ public sealed partial class EditorLifecycleTests
             toolEditor.LoadForEditAsync(1).GetAwaiter().GetResult();
             Show(new ToolEditPage(), toolEditor);
             Save("tool-editor");
-            var categories = services.GetRequiredService<ToolCategoriesViewModel>();
-            categories.InitializeAsync().GetAwaiter().GetResult();
-            Show(new ToolCategoriesPage(), categories);
+            locations.SelectedLookupType = locations.LookupTypes.Single(option => option.LookupType == StashAndBench.Application.Workshop.WorkshopLookupType.ToolCategory);
+            Show(new WorkshopLookupsPage(), locations, NavigationPageKey.WorkshopLookups);
+            locations.SelectedValue = locations.Values.First();
             Save("tool-categories");
             var due = services.GetRequiredService<MaintenanceDueViewModel>();
             due.InitializeAsync().GetAwaiter().GetResult();
