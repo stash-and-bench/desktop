@@ -101,6 +101,7 @@ public sealed partial class EditorLifecycleTests
                     navigation.SelectedPrimaryItem = navigation.PrimaryItems.FirstOrDefault(item => item.PageKey == key);
                     navigation.SelectedWorkshopItem = navigation.WorkshopItems.FirstOrDefault(item => item.PageKey == key);
                     navigation.SelectedToolItem = navigation.ToolItems.FirstOrDefault(item => item.PageKey == key);
+                    navigation.SelectedSettingsItem = navigation.SettingsItems.FirstOrDefault(item => item.PageKey == key);
                     if (ReferenceEquals(model, editor)) editor.LoadForEditAsync(1).GetAwaiter().GetResult();
                     shell.DataContext = new { ApplicationTitle = "Stash & Bench", Navigation = navigation,
                         CurrentPage = model, IsNormalWorkEnabled = true, ShowDatabaseOperation = false, DatabasePath = "Isolated synthetic collection" };

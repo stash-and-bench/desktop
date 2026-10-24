@@ -74,4 +74,30 @@
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
+
+  <Style Selector="ToggleButton.navigation-settings">
+    <Setter Property="Margin" Value="4,2" />
+    <Setter Property="Padding" Value="16,7,8,7" />
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource NavigationForegroundBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+  </Style>
+
+  <Style Selector="ToggleButton.navigation-settings:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NavigationForegroundBrush}" />
+  </Style>
+
+  <Style Selector="ToggleButton.navigation-settings:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NavigationForegroundBrush}" />
+  </Style>
+
+  <Style Selector="ToggleButton.navigation-settings:checked PathIcon.settings-chevron">
+    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+  </Style>
 </Styles>

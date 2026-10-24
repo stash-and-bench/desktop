@@ -117,7 +117,11 @@ The main navigation is owned by `NavigationViewModel`:
   consumable editors, both category managers, the maintenance editor, and the
   shared tool-consumable relationship editor are hidden subpages reached from
   those pages.
-- Utility pages: Import, Export, Backup, and Settings.
+- Utility pages: Import, Export, and Backup. Settings is pinned below the
+  scrolling navigation and expands into Themes, Local currency, and Preference
+  storage. These links use the guarded navigation flow to open the shared
+  Settings page and focus the requested section. Opening the compact Settings
+  icon reveals the pane and its children without leaving the current page.
 - `App.axaml` maps page view-model types to views with data templates.
 - Kit creation and editing both use `KitEditViewModel`, `AddKitPage`, and the
   shared `KitEditForm`.

@@ -52,6 +52,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
     [ObservableProperty]
     private NavigationItemViewModel? selectedWorkshopItem;
 
+    [ObservableProperty]
+    private NavigationItemViewModel? selectedSettingsItem;
+
+    [ObservableProperty]
+    private bool isSettingsExpanded;
+
     public NavigationViewModel(
         KitsListViewModel kits,
         SummaryViewModel summary,
@@ -172,8 +178,14 @@ public sealed partial class NavigationViewModel : ViewModelBase
         {
             new("Import", FluentIconData.Import, NavigationPageKey.Import, import),
             new("Export", FluentIconData.Export, NavigationPageKey.Export, export),
-            new("Backup", FluentIconData.Backup, NavigationPageKey.Backup, backup),
-            new("Settings", FluentIconData.Settings, NavigationPageKey.Settings, settings)
+            new("Backup", FluentIconData.Backup, NavigationPageKey.Backup, backup)
+        };
+
+        SettingsItems = new ObservableCollection<NavigationItemViewModel>
+        {
+            new("Themes", FluentIconData.Settings, NavigationPageKey.Settings, settings),
+            new("Local currency", FluentIconData.Currency, NavigationPageKey.SettingsCurrency, settings),
+            new("Preference storage", FluentIconData.Backup, NavigationPageKey.SettingsStorage, settings)
         };
 
         SelectedPrimaryItem = PrimaryItems[0];
@@ -184,6 +196,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     public ObservableCollection<NavigationItemViewModel> WorkshopItems { get; }
 
     public ObservableCollection<NavigationItemViewModel> ToolItems { get; }
+
+    public ObservableCollection<NavigationItemViewModel> SettingsItems { get; }
 
     [RelayCommand]
     private void NavigateToKits()
@@ -281,9 +295,17 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
+    partial void OnSelectedSettingsItemChanged(NavigationItemViewModel? value)
+    {
+        if (value is not null && !_isUpdatingSelection)
+        {
+            SelectItem(value);
+        }
+    }
+
     private void NavigateTo(NavigationPageKey pageKey)
     {
-        var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems)
+        var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).Concat(SettingsItems)
             .FirstOrDefault(x => x.PageKey == pageKey);
         if (item is not null) SelectItem(item);
     }
@@ -302,6 +324,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
             SelectedPrimaryItem = PrimaryItems.Contains(SelectedItem!) ? SelectedItem : null;
             SelectedWorkshopItem = WorkshopItems.Contains(SelectedItem!) ? SelectedItem : null;
             SelectedToolItem = ToolItems.Contains(SelectedItem!) ? SelectedItem : null;
+            SelectedSettingsItem = SettingsItems.Contains(SelectedItem!) ? SelectedItem : null;
+            if (SelectedSettingsItem is not null) IsSettingsExpanded = true;
         }
         finally
         {
@@ -309,11 +333,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
-    public Task<bool> NavigateToPageAsync(NavigationPageKey key)
+    public async Task<bool> NavigateToPageAsync(NavigationPageKey key)
     {
-        if (key == NavigationPageKey.StorageLocations) return OpenStorageLocationsAsync();
-        var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).First(x => x.PageKey == key);
-        return TransitionAsync(item.Page, item,
+        if (key == NavigationPageKey.StorageLocations) return await OpenStorageLocationsAsync();
+        var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).Concat(SettingsItems)
+            .First(x => x.PageKey == key);
+        var opened = await TransitionAsync(item.Page, item,
             key switch
             {
                 NavigationPageKey.AddKit => () => _addKit.StartNewAsync(),
@@ -324,6 +349,16 @@ public sealed partial class NavigationViewModel : ViewModelBase
                 NavigationPageKey.Tools => async () => { await _tools.ReloadAsync(); return true; },
                 _ => null
             });
+        if (opened && item.Page is SettingsViewModel settings)
+        {
+            settings.RequestedSection = key switch
+            {
+                NavigationPageKey.SettingsCurrency => SettingsSection.LocalCurrency,
+                NavigationPageKey.SettingsStorage => SettingsSection.PreferenceStorage,
+                _ => SettingsSection.Themes
+            };
+        }
+        return opened;
     }
 
     public Task<bool> OpenKitAsync(int? kitId = null) => OpenEditorAsync(_addKit,
@@ -356,6 +391,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _openingEditor = null;
         if (ReferenceEquals(CurrentPage, page) && load is null)
         {
+            if (page is SettingsViewModel)
+            {
+                SelectedItem = owner;
+                RestoreSelection();
+            }
             if (!preserveRelationshipTrail)
             {
                 _relationshipTrail.Clear();

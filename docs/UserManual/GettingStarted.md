@@ -22,7 +22,9 @@ application. The left navigation is divided into three groups:
 | ----- | ----- | --- |
 | **COLLECTION** | **Kits**, **Summary**, **Add Kit**, **Lookups** | Maintain and review the scale-model collection. |
 | **WORKSHOP** | **Tools**, **Consumables**, **Maintenance Due**, **Low Stock**, **Storage Locations** | Maintain tools, supplies, maintenance, stock, relationships, and shared locations. |
-| **UTILITIES** | **Import**, **Export**, **Backup**, **Settings** | Exchange, protect, and personalize local data. |
+| **UTILITIES** | **Import**, **Export**, **Backup** | Exchange and protect local data. |
+
+**Settings** stays at the bottom of the navigation pane. Expand it to reveal **Themes**, **Local currency**, and **Preference storage**. Each link opens and focuses its section on the Settings page.
 
 The current page title and a short description appear above the main content. The footer shows **Ready** and the active **Database** path.
 

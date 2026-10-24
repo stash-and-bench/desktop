@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using StashAndBench.Desktop.ViewModels;
@@ -33,6 +34,15 @@ public sealed partial class MainWindow : Window
         NavigationSplitView.IsPaneOpen = !NavigationSplitView.IsPaneOpen;
     }
 
+    private void SettingsNavigation_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (!NavigationSplitView.IsPaneOpen)
+        {
+            NavigationSplitView.IsPaneOpen = true;
+            SettingsNavigationToggle.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+        }
+    }
+
     private void CloseApplication_OnClick(object? sender, RoutedEventArgs e) => Close();
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
@@ -59,6 +69,21 @@ public sealed partial class MainWindow : Window
 
     private void NavigationList_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (ReferenceEquals(sender, SettingsNavigationItems) && e.AddedItems.Count > 0
+            && DataContext is MainWindowViewModel viewModel
+            && e.AddedItems[0] is NavigationItemViewModel item
+            && !ReferenceEquals(item, viewModel.Navigation.SelectedSettingsItem))
+        {
+            // Finish the control's selection event before requesting guarded
+            // navigation. The one-way binding then reflects the accepted result,
+            // including a synchronous Stay decision that clears this selection.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ReferenceEquals(DataContext, viewModel)
+                    && ReferenceEquals(SettingsNavigationItems.SelectedItem, item))
+                    viewModel.Navigation.SelectedSettingsItem = item;
+            });
+        }
         if (_isCompactWidth && e.AddedItems.Count > 0)
         {
             NavigationSplitView.IsPaneOpen = false;
