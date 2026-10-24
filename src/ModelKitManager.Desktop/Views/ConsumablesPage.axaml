@@ -281,6 +281,9 @@
                     Command="{Binding OpenSelectedPhotoCommand}"
                     IsVisible="{Binding SelectedConsumableDetails.HasPhoto}"
                     HorizontalAlignment="Left" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding SelectedConsumableDetails.IsLoadingPhoto}" />
+                <Button Content="Retry loading photo" Command="{Binding RetrySelectedPhotoCommand}"
+                    IsVisible="{Binding SelectedConsumableDetails.CanRetryPhoto}" HorizontalAlignment="Left" />
               </StackPanel>
 
               <Border Height="1" Background="{DynamicResource BorderBrush}" />

@@ -258,6 +258,21 @@ history:
   DataGrid row virtualization loads only thumbnail BLOBs for visible rows
   through a 32-entry, idle-expiring cache. Never add photo content to normal
   consumable list/details projections or eager-load the photo navigation.
+- The single-photo preview opens fitted without enlarging small images. Its
+  viewport supports actual size (one image pixel per screen pixel, accounting
+  for display scaling), bounded zoom/pan, pointer input, and focusable buttons
+  with F/0/+/-/arrow/Escape shortcuts. Each preview owns a separate decoded
+  bitmap; cancellation closes the window before releasing it, and closing
+  clears its image source. Never share the editor/details bitmap with a window.
+  Photo read/decode failures stay inline with a focused retry; details and
+  relationships publish before the independent photo read. Reject obsolete
+  photo results after selection changes, refresh, or disposal. Editor retries
+  preserve draft fields and their baseline. Processing cancellation retains
+  the previous photo choice and rejects late results, including processors
+  that ignore cancellation. Pending replacement/removal remains explicit until
+  a successful atomic save. `EditorLifecycleTests.Photos.cs` and
+  `ConsumablePhotoPreviewTests` cover these paths with isolated data and UI
+  windows; the existing STA layout test renders `photo-preview.png`.
 - Exact quantities support increment, decrement/use-one, and set-quantity
   actions; approximate stock supports setting its level. Quick actions validate
   the complete proposed consumable, then conditionally update only stock and its

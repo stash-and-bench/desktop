@@ -44,6 +44,10 @@ public sealed class ConsumablePhotoProcessingTests
         var result = await ProcessAsync(source, new ConsumablePhotoOptions());
 
         Assert.Equal("image/png", result.ContentType);
+        using var main = SKBitmap.Decode(result.Content);
+        using var thumbnail = SKBitmap.Decode(result.ThumbnailContent);
+        Assert.Equal(120, main.GetPixel(0, 0).Alpha);
+        Assert.Equal(120, thumbnail.GetPixel(0, 0).Alpha);
     }
 
     [Fact]

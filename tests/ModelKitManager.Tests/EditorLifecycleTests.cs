@@ -26,7 +26,7 @@ using ModelKitManager.Infrastructure.Persistence;
 
 namespace ModelKitManager.Tests;
 
-public sealed class EditorLifecycleTests
+public sealed partial class EditorLifecycleTests
 {
     [Fact]
     public async Task Summary_DrilldownsMatchCatalogAndReturningRefreshesEditsTrashAndLookupChanges()
@@ -145,6 +145,7 @@ public sealed class EditorLifecycleTests
             try
             {
                 AppBuilder.Configure<RelationshipLayoutApplication>().UsePlatformDetect().SetupWithoutStarting();
+                VerifyPhotoPreviewWindows();
                 using var fixture = new Fixture();
                 var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
                 var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();
@@ -1846,7 +1847,9 @@ public sealed class EditorLifecycleTests
         public ServiceProxy Workshop = null!;
         public ServiceProxy WorkshopLookups = null!;
         public ServiceProxy Conversions = null!;
-        public Fixture(IImportFileOpenService? importPicker = null, bool seedInventory = true, TimeProvider? timeProvider = null)
+        public ServiceProxy PhotoReads = null!;
+        public Fixture(IImportFileOpenService? importPicker = null, bool seedInventory = true, TimeProvider? timeProvider = null,
+            IConsumablePhotoBitmapService? photoBitmaps = null)
         {
             Directory.CreateDirectory(_root);
             var services = new ServiceCollection();
@@ -1855,6 +1858,9 @@ public sealed class EditorLifecycleTests
             services.AddSingleton(new DatabaseBackupOptions { UseOneDriveWhenAvailable = false, FallbackBackupFolder = Path.Combine(_root, "Backups") });
             services.AddApplication();
             services.AddInfrastructure(Path.Combine(_root, "test.db"));
+            var photoServiceType = services.Last(item => item.ServiceType == typeof(IConsumablePhotoService)).ImplementationType!;
+            services.AddSingleton<IConsumablePhotoService>(sp => ServiceProxy.Wrap(
+                (IConsumablePhotoService)ActivatorUtilities.CreateInstance(sp, photoServiceType), out PhotoReads));
             services.AddSingleton<IModelKitService>(sp => ServiceProxy.Wrap<IModelKitService>(ActivatorUtilities.CreateInstance<ModelKitService>(sp), out Kits));
             services.AddSingleton<IWorkshopService>(sp => ServiceProxy.Wrap<IWorkshopService>(ActivatorUtilities.CreateInstance<WorkshopService>(sp), out Workshop));
             services.AddSingleton<IWorkshopLookupService>(sp => ServiceProxy.Wrap<IWorkshopLookupService>(ActivatorUtilities.CreateInstance<WorkshopLookupService>(sp), out WorkshopLookups));
@@ -1868,7 +1874,7 @@ public sealed class EditorLifecycleTests
             services.AddSingleton<IDatabaseRestoreFileOpenService, DatabaseRestoreFileOpenService>();
             services.AddSingleton<IConsumablePhotoProcessor>(Photos);
             services.AddSingleton<IConsumablePhotoFileOpenService, PhotoPicker>();
-            services.AddSingleton<IConsumablePhotoBitmapService, PhotoBitmaps>();
+            services.AddSingleton<IConsumablePhotoBitmapService>(photoBitmaps ?? new PhotoBitmaps());
             foreach (var type in typeof(PageViewModelBase).Assembly.GetTypes().Where(t => !t.IsAbstract && typeof(PageViewModelBase).IsAssignableFrom(t)))
                 services.AddSingleton(type);
             services.AddSingleton<NavigationViewModel>();

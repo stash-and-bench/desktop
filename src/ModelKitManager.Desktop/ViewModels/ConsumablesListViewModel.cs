@@ -37,6 +37,7 @@ public sealed partial class ConsumablesListViewModel
     private bool _suppressRefresh;
     private bool _suppressSelectedDetailsLoad;
     private int _detailsLoadVersion;
+    private long _photoLoadVersion;
     private long _lookupLoadVersion;
     private long _refreshVersion;
     private byte[]? _selectedPhotoContent;
@@ -453,14 +454,69 @@ public sealed partial class ConsumablesListViewModel
             return;
         }
 
-        if (!await _photoPreviewService.ShowAsync(
-                $"{SelectedConsumableDetails.Name} photo",
-                _selectedPhotoContent,
-                cancellationToken))
+        var details = SelectedConsumableDetails;
+        var content = _selectedPhotoContent;
+        try
         {
-            await _dialogs.ShowErrorAsync(
-                "Photo unavailable",
-                "The stored consumable photo could not be displayed.");
+            if (!await _photoPreviewService.ShowAsync($"{details.Name} photo", content, cancellationToken)
+                && ReferenceEquals(details, SelectedConsumableDetails))
+            {
+                _selectedPhotoContent = null;
+                details.SetPhoto(null, unavailable: true);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not open the consumable photo preview.");
+            if (ReferenceEquals(details, SelectedConsumableDetails))
+            {
+                _selectedPhotoContent = null;
+                details.SetPhoto(null, unavailable: true);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task RetrySelectedPhotoAsync(CancellationToken cancellationToken)
+    {
+        if (SelectedConsumableDetails is { CanRetryPhoto: true } details)
+            await LoadSelectedPhotoAsync(details, cancellationToken);
+    }
+
+    private async Task LoadSelectedPhotoAsync(ConsumableDetailsSummaryViewModel details, CancellationToken cancellationToken)
+    {
+        if (_photoService is null) return;
+        var version = ++_photoLoadVersion;
+        var detailsVersion = _detailsLoadVersion;
+        bool IsCurrent() => version == _photoLoadVersion && detailsVersion == _detailsLoadVersion
+            && ReferenceEquals(details, SelectedConsumableDetails) && !cancellationToken.IsCancellationRequested;
+        details.BeginPhotoLoad();
+        _selectedPhotoContent = null;
+        IImage? bitmap = null;
+        try
+        {
+            var photo = await _photoService.GetAsync(details.Id, cancellationToken);
+            if (!IsCurrent()) return;
+            var unavailable = photo is not null
+                && (_photoBitmaps?.TryCreate(photo.Content, out bitmap) != true || bitmap is null);
+            if (!IsCurrent()) return;
+            _selectedPhotoContent = unavailable ? null : photo?.Content;
+            details.SetPhoto(bitmap, unavailable);
+            bitmap = null; // Ownership passes to the selected details.
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not load the photo for consumable {ConsumableId}.", details.Id);
+            if (IsCurrent()) details.SetPhoto(null, unavailable: true);
+        }
+        finally
+        {
+            (bitmap as IDisposable)?.Dispose();
+            if (version == _photoLoadVersion && detailsVersion == _detailsLoadVersion
+                && ReferenceEquals(details, SelectedConsumableDetails)
+                && details.IsLoadingPhoto) details.SetPhoto(null, unavailable: true);
         }
     }
 
@@ -910,15 +966,10 @@ public sealed partial class ConsumablesListViewModel
                 _workshop.ListToolConsumableRelationshipsForConsumableAsync(
                     consumableId,
                     cancellationToken);
-            var photoTask = _photoService?.GetAsync(
-                    consumableId,
-                    cancellationToken)
-                ?? Task.FromResult<ConsumablePhotoDto?>(null);
-            await Task.WhenAll(detailsTask, relationshipsTask, photoTask);
+            await Task.WhenAll(detailsTask, relationshipsTask);
 
             var details = await detailsTask;
             var relationships = await relationshipsTask;
-            var photo = await photoTask;
             if (loadVersion != _detailsLoadVersion || cancellationToken.IsCancellationRequested)
             {
                 return;
@@ -935,18 +986,9 @@ public sealed partial class ConsumablesListViewModel
                 return;
             }
 
-            IImage? photoBitmap = null;
-            var photoUnavailable = photo is not null
-                && (_photoBitmaps?.TryCreate(photo.Content, out photoBitmap)
-                    != true
-                    || photoBitmap is null);
-            _selectedPhotoContent = photoUnavailable ? null : photo?.Content;
-            ReplaceSelectedDetails(
-                new ConsumableDetailsSummaryViewModel(
-                    details,
-                    _currencyOptions,
-                    photoBitmap,
-                    photoUnavailable));
+            _selectedPhotoContent = null;
+            var summary = new ConsumableDetailsSummaryViewModel(details, _currencyOptions);
+            ReplaceSelectedDetails(summary);
             ReplaceRelatedTools(relationships);
             SetQuantityText = details.CurrentQuantity?.ToString(
                 "0.############################",
@@ -954,6 +996,10 @@ public sealed partial class ConsumablesListViewModel
             SelectedQuickApproximateLevel = ApproximateLevels.FirstOrDefault(
                 level => level.ApproximateLevel == details.ApproximateLevel);
             StatusText = "Ready";
+            _isLoadingDetails = false;
+            IsBusy = false;
+            NotifyStateChanged();
+            _ = LoadSelectedPhotoAsync(summary, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1275,6 +1321,8 @@ public sealed partial class ConsumablesListViewModel
 
     public void Dispose()
     {
+        ++_detailsLoadVersion;
+        ++_photoLoadVersion;
         _refreshDebounce?.Cancel();
         _refreshDebounce?.Dispose();
         _localCurrencySettings.LocalCurrencyChanged -= OnLocalCurrencyChanged;
