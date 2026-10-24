@@ -6,13 +6,20 @@ using ModelKitManager.Domain.Enums;
 
 namespace ModelKitManager.Infrastructure.Persistence;
 
-public sealed class EfModelKitSummaryStore(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
+public sealed class EfModelKitSummaryStore
     : IModelKitSummaryStore
 {
+    private readonly IDbContextFactory<ModelKitManagerDbContext> _dbContextFactory;
+
+    public EfModelKitSummaryStore(IDbContextFactory<ModelKitManagerDbContext> dbContextFactory)
+    {
+        _dbContextFactory = dbContextFactory;
+    }
+
     public async IAsyncEnumerable<ModelKitSummaryInput> ReadAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var query = context.ModelKits.AsNoTracking()
             .Where(kit => kit.Status != KitStatus.Trashed)
             .Select(kit => new ModelKitSummaryInput(

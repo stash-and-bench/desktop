@@ -22,6 +22,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     private readonly ILocalCurrencySettingsService _localCurrencySettings;
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
+    private readonly TimeProvider _timeProvider;
     private CancellationTokenSource? _refreshDebounce;
     private bool _isInitialized;
     private bool _suppressRefresh;
@@ -82,16 +83,18 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         IKitLookupService lookups,
         IUserDialogService dialogs,
         IExternalLinkService externalLinks,
-        CurrencyOptions currencyOptions,
-        ILocalCurrencySettingsService localCurrencySettings)
+        CurrencyOptions options,
+        ILocalCurrencySettingsService localCurrencySettings,
+        TimeProvider timeProvider)
         : base("Kits", "Collection overview")
     {
         _modelKitService = modelKitService;
         _lookups = lookups;
         _dialogs = dialogs;
         _externalLinks = externalLinks;
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
         _localCurrencySettings = localCurrencySettings;
+        _timeProvider = timeProvider;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
 
@@ -617,7 +620,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     {
         try
         {
-            await Task.Delay(250, cancellationToken);
+            await Task.Delay(TimeSpan.FromMilliseconds(250), _timeProvider, cancellationToken);
             await RefreshCoreAsync(cancellationToken);
         }
         catch (OperationCanceledException)
@@ -761,10 +764,10 @@ public sealed class KitDetailsSummaryViewModel : ObservableObject
     private const string EmptyValue = "-";
     private readonly CurrencyOptions _currencyOptions;
 
-    public KitDetailsSummaryViewModel(ModelKitDetailsDto kit, CurrencyOptions currencyOptions)
+    public KitDetailsSummaryViewModel(ModelKitDetailsDto kit, CurrencyOptions options)
     {
-        _currencyOptions = currencyOptions;
-        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
+        _currencyOptions = options;
+        CurrencyOptionsValidator.ValidateAndNormalize(options);
 
         Id = kit.Id;
         Name = kit.Name;

@@ -27,6 +27,7 @@ public sealed partial class ConsumablesListViewModel
     private readonly IExternalLinkService _externalLinks;
     private readonly CurrencyOptions _currencyOptions;
     private readonly ILocalCurrencySettingsService _localCurrencySettings;
+    private readonly TimeProvider _timeProvider;
     private readonly IConsumablePhotoService? _photoService;
     private readonly IConsumablePhotoBitmapService? _photoBitmaps;
     private readonly IConsumablePhotoPreviewService? _photoPreviewService;
@@ -104,8 +105,9 @@ public sealed partial class ConsumablesListViewModel
         IWorkshopLookupService workshopLookups,
         IUserDialogService dialogs,
         IExternalLinkService externalLinks,
-        CurrencyOptions currencyOptions,
+        CurrencyOptions options,
         ILocalCurrencySettingsService localCurrencySettings,
+        TimeProvider timeProvider,
         IConsumablePhotoService? photoService = null,
         IConsumablePhotoBitmapService? photoBitmaps = null,
         IConsumablePhotoPreviewService? photoPreviewService = null,
@@ -118,8 +120,9 @@ public sealed partial class ConsumablesListViewModel
         _workshopLookups = workshopLookups;
         _dialogs = dialogs;
         _externalLinks = externalLinks;
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
         _localCurrencySettings = localCurrencySettings;
+        _timeProvider = timeProvider;
         _photoService = photoService;
         _photoBitmaps = photoBitmaps;
         _photoPreviewService = photoPreviewService;
@@ -1161,7 +1164,7 @@ public sealed partial class ConsumablesListViewModel
     {
         try
         {
-            await Task.Delay(250, cancellationToken);
+            await Task.Delay(TimeSpan.FromMilliseconds(250), _timeProvider, cancellationToken);
             await RefreshCoreAsync(cancellationToken);
         }
         catch (OperationCanceledException)

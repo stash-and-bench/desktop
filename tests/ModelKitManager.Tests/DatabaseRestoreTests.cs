@@ -21,6 +21,27 @@ namespace ModelKitManager.Tests;
 
 public sealed class DatabaseRestoreTests
 {
+    [Fact]
+    public async Task BackupUsesLocalClockAndCollisionSuffixAndPreservesPersistedCatalog()
+    {
+        using var catalog = new TemporaryCatalog();
+        var clock = Assert.IsType<TestTimeProvider>(catalog.Services.GetRequiredService<TimeProvider>());
+        var backups = catalog.Services.GetRequiredService<IDatabaseBackupService>();
+        var first = await backups.BackupAsync(default);
+        var second = await backups.BackupAsync(default);
+        Assert.True(first.Succeeded);
+        Assert.True(second.Succeeded);
+        Assert.Equal("model-kits-backup-20261024-120000.db", Path.GetFileName(first.BackupPath));
+        Assert.Equal("model-kits-backup-20261024-120000-1.db", Path.GetFileName(second.BackupPath));
+        Assert.Equal("Current kit", await ReadKitNameAsync(first.BackupPath!));
+        Assert.Equal("Current kit", await ReadKitNameAsync(second.BackupPath!));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var third = await backups.BackupAsync(default);
+        Assert.True(third.Succeeded);
+        Assert.Equal("model-kits-backup-20261024-120001.db", Path.GetFileName(third.BackupPath));
+        Assert.Equal("Current kit", await ReadKitNameAsync(catalog.DatabasePath));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("20260603070215_AlignLocalCurrencyColumns")]
@@ -404,6 +425,7 @@ public sealed class DatabaseRestoreTests
         {
             var registrations = new ServiceCollection();
             registrations.AddLogging();
+            registrations.AddSingleton<TimeProvider>(new TestTimeProvider(3));
             registrations.AddSingleton(new DatabaseBackupOptions { FallbackBackupFolder = BackupPath, UseOneDriveWhenAvailable = false });
             registrations.AddApplication();
             registrations.AddInfrastructure(DatabasePath);
@@ -417,7 +439,7 @@ public sealed class DatabaseRestoreTests
             var path = Path.Combine(RootPath, $"source-{Guid.NewGuid():N}.db");
             var options = new DbContextOptionsBuilder<ModelKitManagerDbContext>().UseSqlite(
                 new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options;
-            await using var context = new ModelKitManagerDbContext(options, TimeProvider.System);
+            await using var context = new ModelKitManagerDbContext(options, new TestTimeProvider());
             var legacy = migration == "legacy-no-history";
             await context.Database.GetService<IMigrator>().MigrateAsync(legacy ? "20260603070215_AlignLocalCurrencyColumns" : migration);
             context.ModelKits.Add(new ModelKit { Name = "Restored kit", Status = KitStatus.Owned });

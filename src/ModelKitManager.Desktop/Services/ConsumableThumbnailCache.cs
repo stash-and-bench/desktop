@@ -15,6 +15,7 @@ public sealed class ConsumableThumbnailCache
     private readonly IConsumablePhotoService _photos;
     private readonly IConsumablePhotoBitmapService _bitmaps;
     private readonly ILogger<ConsumableThumbnailCache> _logger;
+    private readonly TimeProvider _timeProvider;
     private readonly Dictionary<int, CacheEntry> _entries = [];
     private int _generation;
     private bool _disposed;
@@ -22,11 +23,13 @@ public sealed class ConsumableThumbnailCache
     public ConsumableThumbnailCache(
         IConsumablePhotoService photos,
         IConsumablePhotoBitmapService bitmaps,
-        ILogger<ConsumableThumbnailCache> logger)
+        ILogger<ConsumableThumbnailCache> logger,
+        TimeProvider timeProvider)
     {
         _photos = photos;
         _bitmaps = bitmaps;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     public async Task<IImage?> AcquireAsync(
@@ -37,11 +40,11 @@ public sealed class ConsumableThumbnailCache
         lock (_sync)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            TrimCore(DateTimeOffset.UtcNow);
+            TrimCore(_timeProvider.GetUtcNow());
             if (_entries.TryGetValue(consumableId, out var cached))
             {
                 cached.LeaseCount++;
-                cached.LastAccessedAt = DateTimeOffset.UtcNow;
+                cached.LastAccessedAt = _timeProvider.GetUtcNow();
                 return cached.Image;
             }
 
@@ -83,11 +86,11 @@ public sealed class ConsumableThumbnailCache
             {
                 DisposeImage(bitmap);
                 concurrent.LeaseCount++;
-                concurrent.LastAccessedAt = DateTimeOffset.UtcNow;
+                concurrent.LastAccessedAt = _timeProvider.GetUtcNow();
                 return concurrent.Image;
             }
 
-            TrimCore(DateTimeOffset.UtcNow);
+            TrimCore(_timeProvider.GetUtcNow());
             if (_entries.Count >= MaximumEntries)
             {
                 var candidate = _entries
@@ -112,9 +115,9 @@ public sealed class ConsumableThumbnailCache
                 new CacheEntry(bitmap)
                 {
                     LeaseCount = 1,
-                    LastAccessedAt = DateTimeOffset.UtcNow
+                    LastAccessedAt = _timeProvider.GetUtcNow()
                 });
-            TrimCore(DateTimeOffset.UtcNow);
+            TrimCore(_timeProvider.GetUtcNow());
             return bitmap;
         }
     }
@@ -130,7 +133,7 @@ public sealed class ConsumableThumbnailCache
             }
 
             entry.LeaseCount = Math.Max(0, entry.LeaseCount - 1);
-            entry.LastAccessedAt = DateTimeOffset.UtcNow;
+            entry.LastAccessedAt = _timeProvider.GetUtcNow();
             TrimCore(entry.LastAccessedAt);
         }
     }

@@ -198,7 +198,7 @@ public sealed class LookupsViewModelTests
         var source = new MutableKitLookupService { Manufacturers = [new(1, "Old name", true), new(2, "Other maker", true)] };
         var lookups = EditorLifecycleTests.ServiceProxy.Wrap<IKitLookupService>(source, out var proxy);
         var vm = new KitsListViewModel(new StubModelKitService(), lookups, new StubDialogService(),
-            new StubExternalLinkService(), new CurrencyOptions(), new StubLocalCurrencySettingsService());
+            new StubExternalLinkService(), new CurrencyOptions(), new StubLocalCurrencySettingsService(), new TestTimeProvider());
         await vm.InitializeAsync();
         vm.SelectedManufacturerFilter = vm.Manufacturers[0];
         var delayed = new TaskCompletionSource<IReadOnlyList<LookupItemDto>>();

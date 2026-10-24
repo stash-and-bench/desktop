@@ -12,10 +12,10 @@ public sealed class ToolDetailsSummaryViewModel : ObservableObject
     private const string EmptyValue = "-";
     private readonly CurrencyOptions _currencyOptions;
 
-    public ToolDetailsSummaryViewModel(ToolDetailsDto tool, CurrencyOptions currencyOptions)
+    public ToolDetailsSummaryViewModel(ToolDetailsDto tool, CurrencyOptions options)
     {
-        _currencyOptions = currencyOptions;
-        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
+        _currencyOptions = options;
+        CurrencyOptionsValidator.ValidateAndNormalize(options);
 
         Id = tool.Id;
         Name = tool.Name;

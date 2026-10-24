@@ -1,3 +1,4 @@
+using ModelKitManager.Application.Configuration;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -25,7 +26,7 @@ internal static class DesktopSettingsFile
                 return Recovered(new());
 
             var invalid = false;
-            var theme = ReadString(document.RootElement, nameof(DesktopSettings.Theme), ref invalid);
+            var theme = ReadString(document.RootElement, ConfigurationNames.Values.Theme, ref invalid);
             if (theme is not null)
             {
                 if (Enum.TryParse<ApplicationTheme>(theme, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
@@ -33,7 +34,7 @@ internal static class DesktopSettingsFile
                 else { theme = null; invalid = true; }
             }
 
-            var currency = ReadString(document.RootElement, nameof(DesktopSettings.LocalCurrency), ref invalid);
+            var currency = ReadString(document.RootElement, ConfigurationNames.Values.LocalCurrency, ref invalid);
             if (currency is not null)
             {
                 if (CurrencyCode.TryCreate(currency, out var parsed) && MockExchangeRateProvider.KnownRates.ContainsKey(parsed.Value))

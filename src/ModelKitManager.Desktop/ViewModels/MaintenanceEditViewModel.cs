@@ -113,7 +113,7 @@ public sealed partial class MaintenanceEditViewModel : EditorViewModelBase
         IWorkshopService workshop,
         IUserDialogService dialogs,
         ICurrencyConversionService currencyConversionService,
-        CurrencyOptions currencyOptions,
+        CurrencyOptions options,
         ILocalCurrencySettingsService localCurrencySettings,
         TimeProvider timeProvider)
         : base("Add Maintenance", "Tool maintenance history")
@@ -121,7 +121,7 @@ public sealed partial class MaintenanceEditViewModel : EditorViewModelBase
         _workshop = workshop;
         _dialogs = dialogs;
         _currencyConversionService = currencyConversionService;
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
         _localCurrencySettings = localCurrencySettings;
         _timeProvider = timeProvider;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);

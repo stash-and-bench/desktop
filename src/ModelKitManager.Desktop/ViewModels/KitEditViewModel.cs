@@ -125,7 +125,7 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
         IKitLookupService lookups,
         IUserDialogService dialogs,
         ICurrencyConversionService currencyConversionService,
-        CurrencyOptions currencyOptions,
+        CurrencyOptions options,
         ILocalCurrencySettingsService localCurrencySettings)
         : base("Add Kit", "New kit entry")
     {
@@ -133,7 +133,7 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
         _lookups = lookups;
         _dialogs = dialogs;
         _currencyConversionService = currencyConversionService;
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
         _localCurrencySettings = localCurrencySettings;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;

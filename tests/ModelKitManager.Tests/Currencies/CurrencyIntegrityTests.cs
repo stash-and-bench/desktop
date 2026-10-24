@@ -24,6 +24,38 @@ namespace ModelKitManager.Tests.Currencies;
 public sealed class CurrencyIntegrityTests
 {
     [Fact]
+    public async Task ControlledRateTimestampSurvivesPersistenceAndUnrelatedEdits()
+    {
+        using var environment = new CurrencyEnvironment();
+        await using var services = environment.Open();
+        await CreateRecordsAsync(services, "UAH");
+        var editors = await LoadEditorsAsync(services, "UAH");
+        var createdAt = environment.Clock.GetUtcNow();
+        environment.Clock.Advance(TimeSpan.FromHours(1));
+        var calculatedAt = environment.Clock.GetUtcNow();
+        await editors.Kit.RecalculateCurrenciesCommand.ExecuteAsync(null);
+        await editors.Tool.RecalculateCurrenciesCommand.ExecuteAsync(null);
+        await editors.Consumable.RecalculateCurrenciesCommand.ExecuteAsync(null);
+        await editors.Maintenance.RecalculateCurrenciesCommand.ExecuteAsync(null);
+        await SaveAsync(editors);
+        environment.Clock.Advance(TimeSpan.FromHours(1));
+        await EditAsync(services, "UAH", "PLN");
+        using var db = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext();
+        Assert.Equal(calculatedAt, db.ModelKits.Single().ExchangeRateUpdatedAt);
+        Assert.Equal(calculatedAt, db.Tools.Single().ExchangeRateUpdatedAt);
+        Assert.Equal(calculatedAt, db.Consumables.Single().ExchangeRateUpdatedAt);
+        Assert.Equal(calculatedAt, db.ToolMaintenanceRecords.Single().ExchangeRateUpdatedAt);
+        Assert.Equal(createdAt, db.ModelKits.Single().CreatedAt);
+        Assert.Equal(createdAt, db.Tools.Single().CreatedAt);
+        Assert.Equal(environment.Clock.GetUtcNow(), db.ModelKits.Single().UpdatedAt);
+        Assert.Equal(environment.Clock.GetUtcNow(), db.Tools.Single().UpdatedAt);
+        Assert.Equal(410m, db.ModelKits.Single().CostLocal);
+        Assert.Equal("UAH", db.ModelKits.Single().LocalCurrencyCode);
+        Assert.Equal(410m, db.Consumables.Single().CostLocal);
+        Assert.Equal("UAH", db.Consumables.Single().LocalCurrencyCode);
+    }
+
+    [Fact]
     public async Task FailedPreferenceSaveAndRetry_PreserveHistoricalValuationsAndEditorPairs()
     {
         using var environment = new CurrencyEnvironment();
@@ -141,7 +173,7 @@ public sealed class CurrencyIntegrityTests
     public async Task FixedRates_RejectUnknownSourceAndTargetAndAcceptHistoricalSource()
     {
         var options = new CurrencyOptions { LocalCurrency = "PLN" };
-        var provider = new MockExchangeRateProvider(options);
+        var provider = new MockExchangeRateProvider(options, new TestTimeProvider());
         var conversion = new CurrencyConversionService(provider, options);
         var result = await conversion.ConvertAsync(410m, "UAH", default);
         Assert.True(result.Success);
@@ -271,7 +303,7 @@ public sealed class CurrencyIntegrityTests
         var editors = new Editors(new(kits, lookups, dialogs, conversion, options, settings),
             new(workshop, lookups, workshopLookups, dialogs, conversion, options, settings),
             new(workshop, lookups, workshopLookups, dialogs, conversion, options, settings),
-            new(workshop, dialogs, conversion, options, settings, TimeProvider.System));
+            new(workshop, dialogs, conversion, options, settings, new TestTimeProvider()));
         var tool = (await workshop.ListToolsAsync()).Single(item => item.Name == code);
         await editors.Kit.LoadForEditAsync((await kits.ListAsync()).Single(item => item.Name == code).Id);
         await editors.Tool.LoadForEditAsync(tool.Id);
@@ -350,7 +382,7 @@ public sealed class CurrencyIntegrityTests
             Assert.Equal(code, details.LocalCurrencyLabel);
         }
         var summary = new SummaryViewModel(services.GetRequiredService<IModelKitSummaryService>(),
-            services.GetRequiredService<IWorkshopReportingService>(), new StubDialogService());
+            services.GetRequiredService<IWorkshopReportingService>(), new StubDialogService(), new TestTimeProvider());
         await summary.InitializeAsync();
         Assert.Equal(2, summary.LocalCostTotals.Count);
         foreach (var code in new[] { "UAH", "PLN" })
@@ -400,6 +432,7 @@ public sealed class CurrencyIntegrityTests
     private sealed class CurrencyEnvironment : IDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "ModelKitManager.CurrencyTests", Guid.NewGuid().ToString("N"));
+        public TestTimeProvider Clock { get; } = new();
         public ServiceProvider Open(DesktopSettingsFileOperations? files = null)
         {
             Directory.CreateDirectory(_root);
@@ -408,6 +441,7 @@ public sealed class CurrencyIntegrityTests
             var options = DesktopCurrencyConfiguration.Load(settings);
             var services = new ServiceCollection();
             services.AddLogging();
+            services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton(options);
             services.AddSingleton(settings);
             services.AddSingleton<ILocalCurrencySettingsService>(new LocalCurrencySettingsService(options, settings));

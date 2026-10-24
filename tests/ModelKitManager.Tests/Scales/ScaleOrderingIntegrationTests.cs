@@ -162,7 +162,7 @@ public sealed class ScaleOrderingIntegrationTests
             new StubDialogService(),
             new StubExternalLinkService(),
             new CurrencyOptions(),
-            new StubLocalCurrencySettingsService());
+            new StubLocalCurrencySettingsService(), new TestTimeProvider());
 
         await viewModel.InitializeAsync();
         viewModel.SelectedScaleFilter = scale72;
@@ -181,7 +181,7 @@ public sealed class ScaleOrderingIntegrationTests
         var viewModel = new SummaryViewModel(
             modelKits,
             new StubWorkshopReportingService(),
-            new StubDialogService());
+            new StubDialogService(), new TestTimeProvider());
 
         await viewModel.InitializeAsync();
 

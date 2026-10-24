@@ -1,10 +1,16 @@
 namespace ModelKitManager.Desktop.Services;
 
-public sealed class LocalCurrencyChangedEventArgs(
-    string previousCurrencyCode,
-    string currentCurrencyCode) : EventArgs
+public sealed class LocalCurrencyChangedEventArgs : EventArgs
 {
-    public string PreviousCurrencyCode { get; } = previousCurrencyCode;
+    public LocalCurrencyChangedEventArgs(
+        string previousCurrencyCode,
+        string currentCurrencyCode)
+    {
+        PreviousCurrencyCode = previousCurrencyCode;
+        CurrentCurrencyCode = currentCurrencyCode;
+    }
 
-    public string CurrentCurrencyCode { get; } = currentCurrencyCode;
+    public string PreviousCurrencyCode { get; }
+
+    public string CurrentCurrencyCode { get; }
 }

@@ -197,7 +197,7 @@ public sealed partial class ConsumableEditViewModel
         IWorkshopLookupService workshopLookups,
         IUserDialogService dialogs,
         ICurrencyConversionService currencyConversionService,
-        CurrencyOptions currencyOptions,
+        CurrencyOptions options,
         ILocalCurrencySettingsService localCurrencySettings,
         IConsumablePhotoService? photoService = null,
         IConsumablePhotoProcessor? photoProcessor = null,
@@ -212,7 +212,7 @@ public sealed partial class ConsumableEditViewModel
         _workshopLookups = workshopLookups;
         _dialogs = dialogs;
         _currencyConversionService = currencyConversionService;
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
         _localCurrencySettings = localCurrencySettings;
         _photoService = photoService;
         _photoProcessor = photoProcessor;

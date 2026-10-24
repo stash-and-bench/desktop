@@ -12,12 +12,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public MainWindowViewModel(
         NavigationViewModel navigation,
-        ModelKitDatabaseOptions databaseOptions,
+        ModelKitDatabaseOptions options,
         IDatabaseOperationState databaseState,
         BackupViewModel backup)
     {
         Navigation = navigation;
-        DatabasePath = databaseOptions.DatabasePath;
+        DatabasePath = options.DatabasePath;
         _databaseState = databaseState;
         Backup = backup;
         _databaseState.Changed += OnDatabaseStateChanged;

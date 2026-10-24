@@ -166,7 +166,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
         IWorkshopLookupService workshopLookups,
         IUserDialogService dialogs,
         ICurrencyConversionService currencyConversionService,
-        CurrencyOptions currencyOptions,
+        CurrencyOptions options,
         ILocalCurrencySettingsService localCurrencySettings)
         : base("Add Tool", "Workshop inventory")
     {
@@ -175,7 +175,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
         _workshopLookups = workshopLookups;
         _dialogs = dialogs;
         _currencyConversionService = currencyConversionService;
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
         _localCurrencySettings = localCurrencySettings;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _currentLocalCurrencyCode = _currencyOptions.LocalCurrency;

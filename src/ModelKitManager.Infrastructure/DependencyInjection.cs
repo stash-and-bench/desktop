@@ -12,38 +12,41 @@ namespace ModelKitManager.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(
-        this IServiceCollection services,
-        string databasePath)
+    extension(IServiceCollection services)
     {
-        var configuredPath = ModelKitManagerDatabase.EnsureDatabaseDirectory(databasePath);
-
-        services.AddSingleton(new ModelKitDatabaseOptions(configuredPath));
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddDbContextFactory<ModelKitManagerDbContext>((serviceProvider, options) =>
+        public IServiceCollection AddInfrastructure(
+            string databasePath)
         {
-            var databaseOptions = serviceProvider.GetRequiredService<ModelKitDatabaseOptions>();
-            options.UseSqlite(ModelKitManagerDatabase.CreateConnectionString(databaseOptions.DatabasePath));
-        });
-        services.AddSingleton<DatabaseOperationCoordinator>();
-        services.AddSingleton<IDatabaseOperationState>(provider =>
-            provider.GetRequiredService<DatabaseOperationCoordinator>());
-        services.Replace(ServiceDescriptor.Singleton<IDbContextFactory<ModelKitManagerDbContext>, CoordinatedDbContextFactory>());
-        services.AddSingleton<ModelKitManagerDatabaseInitializer>();
-        services.AddSingleton<SqliteDatabaseBackupService>();
-        services.AddSingleton<IDatabaseBackupService>(serviceProvider =>
-            serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
-        services.AddSingleton<IDatabaseBackupLocationProvider>(serviceProvider =>
-            serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
-        services.AddSingleton<IDatabaseRestoreService, SqliteDatabaseRestoreService>();
-        services.AddSingleton<IModelKitStore, EfModelKitStore>();
-        services.AddSingleton<IModelKitSummaryStore, EfModelKitSummaryStore>();
-        services.AddSingleton<IWorkshopStore, EfWorkshopStore>();
-        services.AddSingleton<IConsumablePhotoStore, EfConsumablePhotoStore>();
-        services.AddSingleton<IWorkshopReportingStore, EfWorkshopReportingStore>();
-        services.AddSingleton<IConsumablePhotoProcessor, SkiaConsumablePhotoProcessor>();
-        services.AddSingleton(typeof(ILookupStore<>), typeof(EfLookupStore<>));
+            // Resolve only after desktop options have passed startup validation.
+            services.AddSingleton(_ => new ModelKitDatabaseOptions(
+                ModelKitManagerDatabase.EnsureDatabaseDirectory(databasePath)));
+            services.TryAddSingleton(TimeProvider.System);
+            services.AddDbContextFactory<ModelKitManagerDbContext>((serviceProvider, options) =>
+            {
+                var databaseOptions = serviceProvider.GetRequiredService<ModelKitDatabaseOptions>();
+                options.UseSqlite(ModelKitManagerDatabase.CreateConnectionString(databaseOptions.DatabasePath));
+            });
+            services.AddSingleton<DatabaseOperationCoordinator>();
+            services.AddSingleton<IDatabaseOperationState>(provider =>
+                provider.GetRequiredService<DatabaseOperationCoordinator>());
+            services.Replace(ServiceDescriptor.Singleton<IDbContextFactory<ModelKitManagerDbContext>, CoordinatedDbContextFactory>());
+            services.AddSingleton<ModelKitManagerDatabaseInitializer>();
+            services.AddSingleton<SqliteDatabaseBackupService>();
+            services.AddSingleton<DatabaseBackupDestinationResolver>();
+            services.AddSingleton<IDatabaseBackupService>(serviceProvider =>
+                serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
+            services.AddSingleton<IDatabaseBackupLocationProvider>(serviceProvider =>
+                serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
+            services.AddSingleton<IDatabaseRestoreService, SqliteDatabaseRestoreService>();
+            services.AddSingleton<IModelKitStore, EfModelKitStore>();
+            services.AddSingleton<IModelKitSummaryStore, EfModelKitSummaryStore>();
+            services.AddSingleton<IWorkshopStore, EfWorkshopStore>();
+            services.AddSingleton<IConsumablePhotoStore, EfConsumablePhotoStore>();
+            services.AddSingleton<IWorkshopReportingStore, EfWorkshopReportingStore>();
+            services.AddSingleton<IConsumablePhotoProcessor, SkiaConsumablePhotoProcessor>();
+            services.AddSingleton(typeof(ILookupStore<>), typeof(EfLookupStore<>));
 
-        return services;
+            return services;
+        }
     }
 }

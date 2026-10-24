@@ -3,11 +3,18 @@ using ModelKitManager.Domain.Extensions;
 
 namespace ModelKitManager.Application.Export;
 
-internal sealed class ModelKitExportRowProvider(IModelKitStore modelKits) : IModelKitExportRowProvider
+internal sealed class ModelKitExportRowProvider : IModelKitExportRowProvider
 {
+    private readonly IModelKitStore _modelKits;
+
+    public ModelKitExportRowProvider(IModelKitStore modelKits)
+    {
+        _modelKits = modelKits;
+    }
+
     public async Task<IReadOnlyList<ModelKitExportRow>> ListAsync(CancellationToken cancellationToken)
     {
-        var kits = await modelKits.ListAsync(cancellationToken);
+        var kits = await _modelKits.ListAsync(cancellationToken);
 
         return kits
             .OrderBy(modelKit => modelKit.Name)

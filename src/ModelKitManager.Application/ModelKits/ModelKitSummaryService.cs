@@ -5,8 +5,15 @@ using ModelKitManager.Domain.ValueObjects;
 
 namespace ModelKitManager.Application.ModelKits;
 
-public sealed class ModelKitSummaryService(IModelKitSummaryStore store) : IModelKitSummaryService
+public sealed class ModelKitSummaryService : IModelKitSummaryService
 {
+    private readonly IModelKitSummaryStore _store;
+
+    public ModelKitSummaryService(IModelKitSummaryStore store)
+    {
+        _store = store;
+    }
+
     public async Task<ModelKitSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -23,7 +30,7 @@ public sealed class ModelKitSummaryService(IModelKitSummaryStore store) : IModel
 
         // SQLite stores these decimals as TEXT. Sum decoded decimals in C# without
         // floating-point casts, retaining only aggregates rather than a row collection.
-        await foreach (var kit in store.ReadAsync(cancellationToken).WithCancellation(cancellationToken))
+        await foreach (var kit in _store.ReadAsync(cancellationToken).WithCancellation(cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             total++;

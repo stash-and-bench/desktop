@@ -21,12 +21,12 @@ public sealed class LocalCurrencySettingsService : ILocalCurrencySettingsService
     private readonly DesktopSettingsStore _settings;
     private readonly string _defaultCurrency;
 
-    public LocalCurrencySettingsService(CurrencyOptions currencyOptions, string? settingsPath = null)
-        : this(currencyOptions, new DesktopSettingsStore(settingsPath)) { }
+    public LocalCurrencySettingsService(CurrencyOptions options, string? settingsPath = null)
+        : this(options, new DesktopSettingsStore(settingsPath)) { }
 
-    public LocalCurrencySettingsService(CurrencyOptions currencyOptions, DesktopSettingsStore settings)
+    public LocalCurrencySettingsService(CurrencyOptions options, DesktopSettingsStore settings)
     {
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
         _settings = settings;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _defaultCurrency = _currencyOptions.LocalCurrency;

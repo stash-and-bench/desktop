@@ -25,7 +25,7 @@ public sealed partial class EditorLifecycleTests
         Directory.CreateDirectory(root);
         try
         {
-            using var diagnostics = new LocalDiagnostics(Path.Combine(root, "Logs"));
+            using var diagnostics = new LocalDiagnostics(new TestTimeProvider(), Path.Combine(root, "Logs"));
             var paths = new DesktopStartupPaths(Path.Combine(root, "appsettings.json"),
                 Path.Combine(root, "settings.json"), Path.Combine(root, "catalog.db"));
             foreach (var stage in Enum.GetValues<StartupStage>())
@@ -392,11 +392,11 @@ public sealed partial class EditorLifecycleTests
 
     private static void PumpUntil(Func<bool> condition)
     {
-        var timeout = DateTime.UtcNow.AddSeconds(10);
-        while (!condition() && DateTime.UtcNow < timeout)
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (!condition() && timeout.Elapsed < TimeSpan.FromSeconds(10))
         {
             Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(1);
+            Thread.Yield();
         }
         Assert.True(condition());
     }

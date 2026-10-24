@@ -946,7 +946,7 @@ public sealed class WorkshopPersistenceTests
         }
 
         var store = new EfWorkshopStore(CreateFactory(connection));
-        var service = CreateWorkshopService(store, TimeProvider.System);
+        var service = CreateWorkshopService(store, new TestTimeProvider());
 
         var toolRelationships =
             await service.ListToolConsumableRelationshipsForToolAsync(
@@ -1062,7 +1062,7 @@ public sealed class WorkshopPersistenceTests
         }
 
         var store = new EfWorkshopStore(CreateFactory(connection));
-        var service = CreateWorkshopService(store, TimeProvider.System);
+        var service = CreateWorkshopService(store, new TestTimeProvider());
         var updated = await service.UpdateToolConsumableAsync(
             toolId,
             consumableId,

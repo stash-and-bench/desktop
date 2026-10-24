@@ -9,6 +9,35 @@ namespace ModelKitManager.Tests.Workshop;
 public sealed class ConsumableThumbnailCacheTests
 {
     [Fact]
+    public async Task IdleExpirationStartsAtFinalReleaseAndRetainsLeasedImages()
+    {
+        var clock = new TestTimeProvider();
+        var photos = new StubPhotoService();
+        var bitmaps = new StubBitmapService();
+        using var cache = new ConsumableThumbnailCache(photos, bitmaps,
+            NullLogger<ConsumableThumbnailCache>.Instance, clock);
+        var leased = Assert.IsType<StubImage>(await cache.AcquireAsync(1));
+        clock.Advance(TimeSpan.FromMinutes(20));
+        var same = await cache.AcquireAsync(1);
+        Assert.Same(leased, same);
+        Assert.False(leased.IsDisposed);
+        cache.Release(1);
+        cache.Release(1);
+
+        clock.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromTicks(1));
+        Assert.NotNull(await cache.AcquireAsync(2));
+        cache.Release(2);
+        Assert.False(leased.IsDisposed);
+        clock.Advance(TimeSpan.FromTicks(1));
+        Assert.NotNull(await cache.AcquireAsync(3));
+        cache.Release(3);
+        Assert.True(leased.IsDisposed);
+        Assert.NotSame(leased, await cache.AcquireAsync(1));
+        Assert.Equal(new[] { 1, 2, 3, 1 }, photos.ThumbnailRequests);
+        Assert.Equal(0, photos.FullPhotoRequestCount);
+    }
+
+    [Fact]
     public async Task AcquireAsync_LoadsOnlyThumbnailAndReusesBoundedDecodedEntry()
     {
         var photos = new StubPhotoService();
@@ -16,7 +45,7 @@ public sealed class ConsumableThumbnailCacheTests
         using var cache = new ConsumableThumbnailCache(
             photos,
             bitmaps,
-            NullLogger<ConsumableThumbnailCache>.Instance);
+            NullLogger<ConsumableThumbnailCache>.Instance, new TestTimeProvider());
 
         var first = await cache.AcquireAsync(1);
         cache.Release(1);
@@ -41,7 +70,7 @@ public sealed class ConsumableThumbnailCacheTests
         using var cache = new ConsumableThumbnailCache(
             photos,
             bitmaps,
-            NullLogger<ConsumableThumbnailCache>.Instance);
+            NullLogger<ConsumableThumbnailCache>.Instance, new TestTimeProvider());
 
         StubImage? first = null;
         for (var id = 1; id <= 33; id++)
@@ -63,7 +92,7 @@ public sealed class ConsumableThumbnailCacheTests
         using var cache = new ConsumableThumbnailCache(
             photos,
             bitmaps,
-            NullLogger<ConsumableThumbnailCache>.Instance);
+            NullLogger<ConsumableThumbnailCache>.Instance, new TestTimeProvider());
 
         for (var id = 1; id <= 32; id++)
         {
@@ -87,7 +116,7 @@ public sealed class ConsumableThumbnailCacheTests
         using var cache = new ConsumableThumbnailCache(
             photos,
             bitmaps,
-            NullLogger<ConsumableThumbnailCache>.Instance);
+            NullLogger<ConsumableThumbnailCache>.Instance, new TestTimeProvider());
 
         var acquire = cache.AcquireAsync(7);
         await photos.RequestStarted.Task;
@@ -108,7 +137,7 @@ public sealed class ConsumableThumbnailCacheTests
         using var cache = new ConsumableThumbnailCache(
             photos,
             new StubBitmapService { Fail = true },
-            NullLogger<ConsumableThumbnailCache>.Instance);
+            NullLogger<ConsumableThumbnailCache>.Instance, new TestTimeProvider());
 
         Assert.Null(await cache.AcquireAsync(42));
         Assert.Equal(0, photos.FullPhotoRequestCount);

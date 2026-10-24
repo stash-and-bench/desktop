@@ -279,44 +279,65 @@ public sealed class ScalematesImportTests
         }
     }
 
-    internal sealed class TestFactory(DbContextOptions<ModelKitManagerDbContext> options) : IDbContextFactory<ModelKitManagerDbContext>
+    internal sealed class TestFactory : IDbContextFactory<ModelKitManagerDbContext>
     {
-        public ModelKitManagerDbContext CreateDbContext() => new(options, TimeProvider.System);
+        private readonly DbContextOptions<ModelKitManagerDbContext> _options;
+
+        public TestFactory(DbContextOptions<ModelKitManagerDbContext> options)
+        {
+            _options = options;
+        }
+
+        public ModelKitManagerDbContext CreateDbContext() => new(_options, new TestTimeProvider());
         public Task<ModelKitManagerDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) => Task.FromResult(CreateDbContext());
     }
 
-    internal sealed class FaultingKitStore(IModelKitStore inner) : IModelKitStore
+    internal sealed class FaultingKitStore : IModelKitStore
     {
-        public Task<IReadOnlyList<ModelKitListItemDto>> ListItemsAsync(ModelKitListQuery query, CancellationToken cancellationToken = default) => inner.ListItemsAsync(query, cancellationToken);
-        public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) => inner.HasAnyAsync(cancellationToken);
-        public Task<bool> SetStatusAsync(int id, KitStatus status, KitStatus? requiredStatus, CancellationToken cancellationToken = default) => inner.SetStatusAsync(id, status, requiredStatus, cancellationToken);
+        private readonly IModelKitStore _inner;
+
+        public FaultingKitStore(IModelKitStore inner)
+        {
+            _inner = inner;
+        }
+
+        public Task<IReadOnlyList<ModelKitListItemDto>> ListItemsAsync(ModelKitListQuery query, CancellationToken cancellationToken = default) => _inner.ListItemsAsync(query, cancellationToken);
+        public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) => _inner.HasAnyAsync(cancellationToken);
+        public Task<bool> SetStatusAsync(int id, KitStatus status, KitStatus? requiredStatus, CancellationToken cancellationToken = default) => _inner.SetStatusAsync(id, status, requiredStatus, cancellationToken);
         private int _adds;
         public Func<ModelKit, int, Task>? BeforeAdd { get; set; }
         public Action<ModelKit, int>? AfterAdd { get; set; }
-        public Task<IReadOnlyList<ModelKit>> ListAsync(CancellationToken cancellationToken = default) => inner.ListAsync(cancellationToken);
-        public Task<IReadOnlyList<ModelKit>> ListAsync(ModelKitListQuery query, CancellationToken cancellationToken = default) => inner.ListAsync(query, cancellationToken);
-        public Task<ModelKit?> GetByIdAsync(int id, CancellationToken cancellationToken = default) => inner.GetByIdAsync(id, cancellationToken);
-        public Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default) => inner.ExistsAsync(id, cancellationToken);
+        public Task<IReadOnlyList<ModelKit>> ListAsync(CancellationToken cancellationToken = default) => _inner.ListAsync(cancellationToken);
+        public Task<IReadOnlyList<ModelKit>> ListAsync(ModelKitListQuery query, CancellationToken cancellationToken = default) => _inner.ListAsync(query, cancellationToken);
+        public Task<ModelKit?> GetByIdAsync(int id, CancellationToken cancellationToken = default) => _inner.GetByIdAsync(id, cancellationToken);
+        public Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default) => _inner.ExistsAsync(id, cancellationToken);
         public async Task<ModelKit> AddAsync(ModelKit modelKit, CancellationToken cancellationToken = default)
         {
             var call = ++_adds;
             if (BeforeAdd is not null) await BeforeAdd(modelKit, call);
-            var saved = await inner.AddAsync(modelKit, cancellationToken);
+            var saved = await _inner.AddAsync(modelKit, cancellationToken);
             AfterAdd?.Invoke(saved, call);
             return saved;
         }
-        public Task<bool> UpdateAsync(ModelKit modelKit, CancellationToken cancellationToken = default) => inner.UpdateAsync(modelKit, cancellationToken);
-        public Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default) => inner.DeleteAsync(id, cancellationToken);
+        public Task<bool> UpdateAsync(ModelKit modelKit, CancellationToken cancellationToken = default) => _inner.UpdateAsync(modelKit, cancellationToken);
+        public Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default) => _inner.DeleteAsync(id, cancellationToken);
     }
 
-    private sealed class CancelAfterSaveInterceptor(CancellationTokenSource cancellation) : SaveChangesInterceptor
+    private sealed class CancelAfterSaveInterceptor : SaveChangesInterceptor
     {
+        private readonly CancellationTokenSource _cancellation;
+
+        public CancelAfterSaveInterceptor(CancellationTokenSource cancellation)
+        {
+            _cancellation = cancellation;
+        }
+
         public bool Enabled { get; set; }
         public bool KitsOnly { get; init; }
         public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result,
             CancellationToken cancellationToken = default)
         {
-            if (Enabled && (!KitsOnly || eventData.Context!.ChangeTracker.Entries<ModelKit>().Any())) cancellation.Cancel();
+            if (Enabled && (!KitsOnly || eventData.Context!.ChangeTracker.Entries<ModelKit>().Any())) _cancellation.Cancel();
             return ValueTask.FromResult(result);
         }
     }

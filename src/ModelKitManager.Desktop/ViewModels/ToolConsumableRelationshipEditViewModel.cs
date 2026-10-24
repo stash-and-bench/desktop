@@ -15,6 +15,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
 {
     private const int MaxNotesLength = 4000;
     private readonly IWorkshopService _workshop;
+    private readonly TimeProvider _timeProvider;
     private readonly IUserDialogService _dialogs;
     private CancellationTokenSource? _searchDebounce;
     private long _candidateRequestVersion;
@@ -63,11 +64,13 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
 
     public ToolConsumableRelationshipEditViewModel(
         IWorkshopService workshop,
-        IUserDialogService dialogs)
+        IUserDialogService dialogs,
+        TimeProvider timeProvider)
         : base("Add Relationship", "Connect a tool and consumable")
     {
         _workshop = workshop;
         _dialogs = dialogs;
+        _timeProvider = timeProvider;
 
         AddRelationshipType(ToolConsumableRelationshipType.Required);
         AddRelationshipType(ToolConsumableRelationshipType.ReplacementPart);
@@ -540,7 +543,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     {
         try
         {
-            await Task.Delay(250, cancellationToken);
+            await Task.Delay(TimeSpan.FromMilliseconds(250), _timeProvider, cancellationToken);
             await RefreshCandidatesCoreAsync(cancellationToken);
         }
         catch (OperationCanceledException)

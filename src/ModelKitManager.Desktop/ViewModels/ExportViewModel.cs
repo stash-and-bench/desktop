@@ -14,6 +14,7 @@ public sealed partial class ExportViewModel : PageViewModelBase
     private readonly IExportFileSaveService _fileSaveService;
     private readonly IUserDialogService _dialogs;
     private readonly CurrencyOptions _currencyOptions;
+    private readonly TimeProvider _timeProvider;
 
     [ObservableProperty]
     private bool isBusy;
@@ -43,14 +44,16 @@ public sealed partial class ExportViewModel : PageViewModelBase
         IModelKitCsvExporter csvExporter,
         IExportFileSaveService fileSaveService,
         IUserDialogService dialogs,
-        CurrencyOptions currencyOptions)
+        CurrencyOptions options,
+        TimeProvider timeProvider)
         : base("Export", "Data export")
     {
         _excelExporter = excelExporter;
         _csvExporter = csvExporter;
         _fileSaveService = fileSaveService;
         _dialogs = dialogs;
-        _currencyOptions = currencyOptions;
+        _currencyOptions = options;
+        _timeProvider = timeProvider;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
     }
 
@@ -191,9 +194,9 @@ public sealed partial class ExportViewModel : PageViewModelBase
         return !IsBusy;
     }
 
-    private static string CreateFileName(string extension)
+    private string CreateFileName(string extension)
     {
-        var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var timestamp = _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 
         return $"model-kits-{timestamp}.{extension}";
     }

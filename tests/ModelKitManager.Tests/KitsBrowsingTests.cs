@@ -17,8 +17,32 @@ using Xunit.Abstractions;
 
 namespace ModelKitManager.Tests;
 
-public sealed class KitsBrowsingTests(ITestOutputHelper output)
+public sealed class KitsBrowsingTests
 {
+    private readonly ITestOutputHelper _output;
+
+    public KitsBrowsingTests(ITestOutputHelper output)
+    {
+        _output = output;
+    }
+
+    [Fact]
+    public async Task SummaryRefreshDisplaysInjectedLocalTimeAndKeepsTotals()
+    {
+        using var fixture = new Catalog();
+        await fixture.SeedAsync();
+        var clock = new TestTimeProvider(3);
+        var summary = new SummaryViewModel(fixture.SummaryService(), new StubWorkshopReportingService(), new ConfirmingDialogs(), clock);
+        await summary.InitializeAsync();
+        Assert.Equal($"Updated {clock.GetLocalNow().ToString("g", System.Globalization.CultureInfo.CurrentCulture)}", summary.RefreshedAtText);
+        Assert.Equal(6, summary.TotalKits);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        await summary.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal($"Updated {clock.GetLocalNow().ToString("g", System.Globalization.CultureInfo.CurrentCulture)}", summary.RefreshedAtText);
+        Assert.Equal(6, summary.TotalKits);
+        Assert.Equal("13.00", summary.TotalUsdText.Replace(",", "."));
+    }
+
     [Fact]
     public async Task SummaryHonorsCancellationAndCanBeReadAgain()
     {
@@ -62,7 +86,7 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
     {
         using var fixture = new Catalog();
         await fixture.SeedAsync();
-        var summary = new SummaryViewModel(fixture.SummaryService(), new StubWorkshopReportingService(), new ConfirmingDialogs());
+        var summary = new SummaryViewModel(fixture.SummaryService(), new StubWorkshopReportingService(), new ConfirmingDialogs(), new TestTimeProvider());
         await summary.InitializeAsync();
         var catalog = fixture.ViewModel();
         await catalog.InitializeAsync();
@@ -101,7 +125,7 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
     {
         using var fixture = new Catalog();
         var service = fixture.SummaryService();
-        var viewModel = new SummaryViewModel(service, new StubWorkshopReportingService(), new ConfirmingDialogs());
+        var viewModel = new SummaryViewModel(service, new StubWorkshopReportingService(), new ConfirmingDialogs(), new TestTimeProvider());
         await viewModel.InitializeAsync();
         Assert.Equal("Not recorded", viewModel.TotalUsdText);
         Assert.Equal("Not recorded", viewModel.TotalEurText);
@@ -152,7 +176,7 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
     {
         var old = new TaskCompletionSource<ModelKitSummaryDto>();
         var service = new DelayedSummaryService(old.Task);
-        var viewModel = new SummaryViewModel(service, new StubWorkshopReportingService(), new ConfirmingDialogs());
+        var viewModel = new SummaryViewModel(service, new StubWorkshopReportingService(), new ConfirmingDialogs(), new TestTimeProvider());
         var first = viewModel.InitializeAsync();
         await viewModel.InitializeAsync();
         if (failOldRequest) old.SetException(new IOException("obsolete failure"));
@@ -163,11 +187,18 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         Assert.False(viewModel.IsBusy);
     }
 
-    private sealed class DelayedSummaryService(Task<ModelKitSummaryDto> old) : IModelKitSummaryService
+    private sealed class DelayedSummaryService : IModelKitSummaryService
     {
+        private readonly Task<ModelKitSummaryDto> _old;
+
+        public DelayedSummaryService(Task<ModelKitSummaryDto> old)
+        {
+            _old = old;
+        }
+
         private int _calls;
         public Task<ModelKitSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default) =>
-            ++_calls == 1 ? old : Task.FromResult(new ModelKitSummaryDto { TotalKits = 2 });
+            ++_calls == 1 ? _old : Task.FromResult(new ModelKitSummaryDto { TotalKits = 2 });
     }
 
     [Theory]
@@ -422,8 +453,16 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         var detailsPending = vm.ViewDetailsCommand.ExecuteAsync(vm.Kits.Single(kit => kit.Id == 1));
         Assert.Null(vm.SelectedKitDetails);
         delayed.DetailsOverride = null;
+        var detailsLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnDetailsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(vm.SelectedKitDetails) && vm.SelectedKitDetails?.Id == 3)
+                detailsLoaded.TrySetResult();
+        }
+        vm.PropertyChanged += OnDetailsChanged;
         vm.SelectedKit = vm.Kits.Single(kit => kit.Id == 3);
-        await WaitUntilAsync(() => vm.SelectedKitDetails?.Id == 3);
+        try { await detailsLoaded.Task.WaitAsync(TimeSpan.FromSeconds(10)); }
+        finally { vm.PropertyChanged -= OnDetailsChanged; }
         oldDetails.SetResult(await fixture.Service.GetDetailsAsync(1));
         await detailsPending;
         Assert.Equal(3, vm.SelectedKitDetails!.Id);
@@ -482,7 +521,7 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
                 elapsed.Add(watch.Elapsed.TotalMilliseconds);
                 allocations.Add(GC.GetTotalAllocatedBytes(true) - before);
             }
-            output.WriteLine($"{label}: median {elapsed.Order().ElementAt(2):F1} ms; allocated {allocations.Order().ElementAt(2) / 1024d / 1024:F1} MiB");
+            _output.WriteLine($"{label}: median {elapsed.Order().ElementAt(2):F1} ms; allocated {allocations.Order().ElementAt(2) / 1024d / 1024:F1} MiB");
         }
         await Measure("Full entity list with Notes", async () => (await fixture.Store.ListAsync(query)).Count, size);
         await Measure("Projected list + C# sort + DTO mapping", async () => (await fixture.Service.ListAsync(query)).Count, size);
@@ -500,12 +539,12 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         var vm = fixture.ViewModel();
         var timer = Stopwatch.StartNew();
         await vm.InitializeAsync();
-        output.WriteLine($"Initial view-model load (18,000 visible rows): {timer.Elapsed.TotalMilliseconds:F1} ms");
+        _output.WriteLine($"Initial view-model load (18,000 visible rows): {timer.Elapsed.TotalMilliseconds:F1} ms");
         await vm.ViewDetailsCommand.ExecuteAsync(vm.Kits.Single(kit => kit.Id == 123));
         vm.SortDescending = true;
         timer.Restart();
         await vm.RefreshCommand.ExecuteAsync(null);
-        output.WriteLine($"Sorted refresh with selected details: {timer.Elapsed.TotalMilliseconds:F1} ms");
+        _output.WriteLine($"Sorted refresh with selected details: {timer.Elapsed.TotalMilliseconds:F1} ms");
         Assert.Equal(123, vm.SelectedKit!.Id);
         Assert.Equal(4000, vm.SelectedKitDetails!.Notes!.Length);
         vm.SearchText = "CODE-000123";
@@ -521,13 +560,6 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         Assert.Equal(123, vm.SelectedKit!.Id);
         Assert.Equal("Stash", vm.SelectedKitDetails!.Status);
         Assert.Equal(4000, vm.SelectedKitDetails.Notes!.Length);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> predicate)
-    {
-        var timeout = Stopwatch.StartNew();
-        while (!predicate() && timeout.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(10);
-        Assert.True(predicate());
     }
 
     private sealed class Catalog : IDisposable
@@ -558,7 +590,7 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
 
         public KitsListViewModel ViewModel(IModelKitService? service = null) =>
             new(service ?? Service, Lookups, new ConfirmingDialogs(), new StubExternalLinkService(),
-                new CurrencyOptions(), new StubLocalCurrencySettingsService());
+                new CurrencyOptions(), new StubLocalCurrencySettingsService(), new TestTimeProvider());
 
         public ModelKitSummaryService SummaryService() => new(new EfModelKitSummaryStore(Factory));
 
@@ -620,18 +652,25 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         public Task ShowErrorAsync(string title, string message) => throw new Xunit.Sdk.XunitException($"Unexpected dialog: {title}: {message}");
     }
 
-    private sealed class DelayedService(IModelKitService inner) : IModelKitService
+    private sealed class DelayedService : IModelKitService
     {
+        private readonly IModelKitService _inner;
+
+        public DelayedService(IModelKitService inner)
+        {
+            _inner = inner;
+        }
+
         public Func<ModelKitListQuery?, Task<IReadOnlyList<ModelKitListItemDto>>>? ListOverride { get; set; }
         public Func<int, Task<ModelKitDetailsDto?>>? DetailsOverride { get; set; }
         public Task<IReadOnlyList<ModelKitListItemDto>> ListAsync(ModelKitListQuery? query = null, CancellationToken cancellationToken = default) =>
-            ListOverride?.Invoke(query) ?? inner.ListAsync(query, cancellationToken);
+            ListOverride?.Invoke(query) ?? _inner.ListAsync(query, cancellationToken);
         public Task<ModelKitDetailsDto?> GetDetailsAsync(int id, CancellationToken cancellationToken = default) =>
-            DetailsOverride?.Invoke(id) ?? inner.GetDetailsAsync(id, cancellationToken);
-        public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) => inner.HasAnyAsync(cancellationToken);
-        public Task<bool> RestoreAsync(int id, CancellationToken cancellationToken = default) => inner.RestoreAsync(id, cancellationToken);
-        public Task<SaveModelKitResult> CreateAsync(ModelKitSaveDto modelKit, CancellationToken cancellationToken = default) => inner.CreateAsync(modelKit, cancellationToken);
-        public Task<SaveModelKitResult> UpdateAsync(int id, ModelKitSaveDto modelKit, CancellationToken cancellationToken = default) => inner.UpdateAsync(id, modelKit, cancellationToken);
-        public Task<DeleteModelKitResult> DeleteAsync(int id, CancellationToken cancellationToken = default) => inner.DeleteAsync(id, cancellationToken);
+            DetailsOverride?.Invoke(id) ?? _inner.GetDetailsAsync(id, cancellationToken);
+        public Task<bool> HasAnyAsync(CancellationToken cancellationToken = default) => _inner.HasAnyAsync(cancellationToken);
+        public Task<bool> RestoreAsync(int id, CancellationToken cancellationToken = default) => _inner.RestoreAsync(id, cancellationToken);
+        public Task<SaveModelKitResult> CreateAsync(ModelKitSaveDto modelKit, CancellationToken cancellationToken = default) => _inner.CreateAsync(modelKit, cancellationToken);
+        public Task<SaveModelKitResult> UpdateAsync(int id, ModelKitSaveDto modelKit, CancellationToken cancellationToken = default) => _inner.UpdateAsync(id, modelKit, cancellationToken);
+        public Task<DeleteModelKitResult> DeleteAsync(int id, CancellationToken cancellationToken = default) => _inner.DeleteAsync(id, cancellationToken);
     }
 }

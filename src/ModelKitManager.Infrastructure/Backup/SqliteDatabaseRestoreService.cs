@@ -8,19 +8,34 @@ using ModelKitManager.Infrastructure.Persistence;
 
 namespace ModelKitManager.Infrastructure.Backup;
 
-public sealed class SqliteDatabaseRestoreService(
-    ModelKitDatabaseOptions databaseOptions,
-    IDatabaseBackupLocationProvider locationProvider,
-    DatabaseOperationCoordinator coordinator,
-    TimeProvider timeProvider,
-    ILogger<SqliteDatabaseRestoreService> logger) : IDatabaseRestoreService
+public sealed class SqliteDatabaseRestoreService : IDatabaseRestoreService
 {
+    private readonly ModelKitDatabaseOptions _databaseOptions;
+    private readonly IDatabaseBackupLocationProvider _locationProvider;
+    private readonly DatabaseOperationCoordinator _coordinator;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<SqliteDatabaseRestoreService> _logger;
+
+    public SqliteDatabaseRestoreService(
+        ModelKitDatabaseOptions options,
+        IDatabaseBackupLocationProvider locationProvider,
+        DatabaseOperationCoordinator coordinator,
+        TimeProvider timeProvider,
+        ILogger<SqliteDatabaseRestoreService> logger)
+    {
+        _databaseOptions = options;
+        _locationProvider = locationProvider;
+        _coordinator = coordinator;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
     private static readonly byte[] SqliteHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
 
     public Task<IReadOnlyList<DatabaseBackupInfo>> GetAvailableBackupsAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var locations = locationProvider.GetLocations();
+        var locations = _locationProvider.GetLocations();
         if (!locations.CanResolveBackupDestination || !Directory.Exists(locations.BackupDestinationPath))
             return Task.FromResult<IReadOnlyList<DatabaseBackupInfo>>([]);
 
@@ -48,7 +63,7 @@ public sealed class SqliteDatabaseRestoreService(
         string? safetyBackupPath = null;
         string? stagedPath = null;
         string? displacedPath = null;
-        var databasePath = Path.GetFullPath(databaseOptions.DatabasePath);
+        var databasePath = Path.GetFullPath(_databaseOptions.DatabasePath);
         byte[]? originalHash = null;
         var replacementAttempted = false;
         var replacementCompleted = false;
@@ -56,7 +71,7 @@ public sealed class SqliteDatabaseRestoreService(
 
         // Failures and cancellation before replacement release exclusivity. Once replacement has
         // happened (or its outcome is uncertain), this process must never reopen the database.
-        using var exclusive = await coordinator.BeginRestoreAsync(cancellationToken);
+        using var exclusive = await _coordinator.BeginRestoreAsync(cancellationToken);
         try
         {
             var backupPath = Path.GetFullPath(Environment.ExpandEnvironmentVariables(backupFilePath.Trim()));
@@ -82,19 +97,19 @@ public sealed class SqliteDatabaseRestoreService(
                     await staged.OpenAsync(cancellationToken);
                     source.BackupDatabase(staged);
                 }
-                await new RestoreCompatibilityValidator(timeProvider).ValidateAndUpgradeAsync(stagedPath, cancellationToken);
+                await new RestoreCompatibilityValidator(_timeProvider).ValidateAndUpgradeAsync(stagedPath, cancellationToken);
                 await CheckpointAsync(stagedPath, cancellationToken);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Restore source {BackupPath} is incompatible or could not be staged.", backupPath);
+                _logger.LogWarning(ex, "Restore source {BackupPath} is incompatible or could not be staged.", backupPath);
                 return DatabaseRestoreResult.Failed("Selected backup is not compatible with Model Kit Manager or could not be read. The current database was left unchanged.");
             }
 
             phase = "creating the safety backup";
             safetyBackupPath = await CreateSafetyBackupAsync(databasePath, cancellationToken);
-            coordinator.SetSafetyBackup(safetyBackupPath);
+            _coordinator.SetSafetyBackup(safetyBackupPath);
 
             // SQLite reports a busy checkpoint as a result row, not an exception. Never
             // delete WAL files unless every frame was checkpointed.
@@ -113,21 +128,21 @@ public sealed class SqliteDatabaseRestoreService(
             // From here cancellation cannot turn a committed replacement into a canceled result.
             File.Replace(stagedPath, databasePath, displacedPath, ignoreMetadataErrors: true);
             replacementCompleted = true;
-            coordinator.RequireRestart();
+            _coordinator.RequireRestart();
 
-            logger.LogInformation("Restored {BackupPath}. Safety backup retained at {SafetyBackupPath}.", backupPath, safetyBackupPath);
+            _logger.LogInformation("Restored {BackupPath}. Safety backup retained at {SafetyBackupPath}.", backupPath, safetyBackupPath);
             return DatabaseRestoreResult.Succeeded(backupPath, safetyBackupPath);
         }
         catch (OperationCanceledException) when (!replacementAttempted)
         {
-            logger.LogInformation("Restore canceled before replacement. Safety backup: {SafetyBackupPath}.", safetyBackupPath);
+            _logger.LogInformation("Restore canceled before replacement. Safety backup: {SafetyBackupPath}.", safetyBackupPath);
             throw;
         }
         catch (Exception ex)
         {
             var unchanged = !replacementAttempted || (!replacementCompleted && await MatchesHashAsync(databasePath, originalHash));
-            if (!unchanged) coordinator.RequireRestart();
-            logger.LogError(ex, "Restore failed. Current database unchanged: {Unchanged}. Safety backup: {SafetyBackupPath}. Displaced file: {DisplacedPath}.",
+            if (!unchanged) _coordinator.RequireRestart();
+            _logger.LogError(ex, "Restore failed. Current database unchanged: {Unchanged}. Safety backup: {SafetyBackupPath}. Displaced file: {DisplacedPath}.",
                 unchanged, safetyBackupPath, displacedPath);
             return DatabaseRestoreResult.Failed(
                 unchanged
@@ -151,11 +166,11 @@ public sealed class SqliteDatabaseRestoreService(
 
     private async Task<string> CreateSafetyBackupAsync(string databasePath, CancellationToken cancellationToken)
     {
-        var locations = locationProvider.GetLocations();
+        var locations = _locationProvider.GetLocations();
         if (!locations.CanResolveBackupDestination)
             throw new InvalidOperationException($"Cannot create a safety backup: {locations.BackupDestinationDescription}");
         Directory.CreateDirectory(locations.BackupDestinationPath);
-        var timestamp = timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var timestamp = _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var path = Path.Combine(locations.BackupDestinationPath, $"model-kits-before-restore-{timestamp}-{Guid.NewGuid():N}.db");
         try
         {
@@ -222,6 +237,6 @@ public sealed class SqliteDatabaseRestoreService(
     {
         try { File.Delete(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { logger.LogWarning(ex, "Could not remove temporary restore file {Path}.", path); }
+        { _logger.LogWarning(ex, "Could not remove temporary restore file {Path}.", path); }
     }
 }

@@ -14,21 +14,24 @@ public sealed class LocalDiagnostics : ILoggerProvider
     private readonly string[] _directories;
     private readonly int _maximumBytes;
     private readonly int _retainedFiles;
+    private readonly TimeProvider _timeProvider;
     private bool _disposed;
 
-    public LocalDiagnostics(string directory, string? fallbackDirectory = null,
+    public LocalDiagnostics(TimeProvider timeProvider, string directory, string? fallbackDirectory = null,
         int maximumBytes = MaximumFileBytes, int retainedFiles = RetainedFileCount)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maximumBytes, 1024);
         ArgumentOutOfRangeException.ThrowIfLessThan(retainedFiles, 1);
         _maximumBytes = maximumBytes;
         _retainedFiles = retainedFiles;
+        _timeProvider = timeProvider;
         _directories = fallbackDirectory is null ? [directory] : [directory, fallbackDirectory];
         LogDirectory = directory;
         Write(LogLevel.Information, "ModelKitManager.Startup", "Diagnostics started.", null);
     }
 
     public static LocalDiagnostics CreateDefault() => new(
+        TimeProvider.System,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModelKitManager", "Logs"),
         Path.Combine(Path.GetTempPath(), "ModelKitManager", "Logs"));
 
@@ -47,7 +50,7 @@ public sealed class LocalDiagnostics : ILoggerProvider
             if (_disposed) return;
             // Never serialize exception messages/Data, scope values, entities, SQL, or BLOBs.
             // CSV/parser and database exceptions can embed arbitrary memo/photo content.
-            var entry = new StringBuilder().Append(DateTimeOffset.UtcNow.ToString("O"))
+            var entry = new StringBuilder().Append(_timeProvider.GetUtcNow().ToString("O"))
                 .Append(" PID=").Append(Environment.ProcessId).Append(' ').Append(level).Append(' ').Append(category).Append(' ')
                 .AppendLine(message);
             AppendException(entry, exception, 0);
@@ -116,22 +119,33 @@ public sealed class LocalDiagnostics : ILoggerProvider
 
     public void Dispose() { lock (_gate) _disposed = true; }
 
-    private sealed class LocalLogger(LocalDiagnostics owner, string category) : ILogger
+    private sealed class LocalLogger : ILogger
     {
+        private readonly LocalDiagnostics _owner;
+        private readonly string _category;
+
+        public LocalLogger(
+            LocalDiagnostics owner,
+            string category)
+        {
+            _owner = owner;
+            _category = category;
+        }
+
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel level) => level < LogLevel.None
-            && level >= (category.StartsWith("ModelKitManager.", StringComparison.Ordinal) ? LogLevel.Information : LogLevel.Warning);
+            && level >= (_category.StartsWith("ModelKitManager.", StringComparison.Ordinal) ? LogLevel.Information : LogLevel.Warning);
         public void Log<TState>(LogLevel level, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
             if (!IsEnabled(level)) return;
             // Application message templates are constants. Omit argument values entirely;
             // external categories (including EF) also omit SQL/message templates.
-            var template = category.StartsWith("ModelKitManager.", StringComparison.Ordinal)
+            var template = _category.StartsWith("ModelKitManager.", StringComparison.Ordinal)
                 && state is IEnumerable<KeyValuePair<string, object?>> values
                 ? values.FirstOrDefault(pair => pair.Key == "{OriginalFormat}").Value as string
                 : null;
-            owner.Write(level, category, template ?? $"Event {eventId.Id}", exception);
+            _owner.Write(level, _category, template ?? $"Event {eventId.Id}", exception);
         }
     }
 }
