@@ -2,6 +2,8 @@ namespace StashAndBench.Desktop.UI;
 
 internal static class FluentIconData
 {
+    public const string Currency = "M12,3 A9,9 0 1 0 12,21 A9,9 0 0 0 12,3 Z M11,6 H13 V8 H16 V10 H10 V11 H14 A3,3 0 0 1 14,17 H13 V19 H11 V17 H8 V15 H14 V14 H10 A3,3 0 0 1 10,8 H11 Z";
+
     public const string StorageLocations = "M3,4 H21 V20 H3 Z M5,6 V10 H19 V6 Z M5,12 V18 H19 V12 Z M10,7 H14 V9 H10 Z M10,14 H14 V16 H10 Z";
 
     public const string Kits = "M4,3 H9 L11,5 H20 V21 H4 Z M7,8 H17 V10 H7 Z M7,12 H17 V14 H7 Z M7,16 H14 V18 H7 Z";

@@ -19,6 +19,9 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     public bool HasUnsavedPreferences => _settings.HasPendingChanges;
 
     [ObservableProperty]
+    private SettingsSection? requestedSection;
+
+    [ObservableProperty]
     private ThemeOptionViewModel? selectedTheme;
 
     [ObservableProperty]

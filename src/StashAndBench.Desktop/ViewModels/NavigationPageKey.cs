@@ -14,5 +14,7 @@ public enum NavigationPageKey
     MaintenanceDue = 9,
     Consumables = 10,
     LowStock = 11,
-    StorageLocations = 12
+    StorageLocations = 12,
+    SettingsCurrency = 13,
+    SettingsStorage = 14
 }

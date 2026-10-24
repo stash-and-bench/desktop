@@ -5,9 +5,10 @@
     xmlns:controls="using:StashAndBench.Desktop.Controls">
 
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <Border Classes="card" Padding="20" HorizontalAlignment="Left" VerticalAlignment="Top" MinWidth="380" MaxWidth="560">
+    <Border Classes="card" Padding="20" HorizontalAlignment="Stretch" VerticalAlignment="Top" MaxWidth="560">
       <StackPanel Spacing="24">
-        <StackPanel Spacing="8">
+        <StackPanel x:Name="PreferenceStorageSection" Spacing="8" Focusable="True"
+            AutomationProperties.Name="Preference storage">
           <TextBlock Text="Preference storage" Classes="section-title" />
           <TextBlock Text="{Binding PersistenceMessage}" TextWrapping="Wrap" />
           <Button Content="Retry settings storage"
@@ -18,6 +19,7 @@
           <TextBlock Text="Theme" Classes="section-title" />
           <TextBlock Text="Choose the application palette. Dark themes use Avalonia's dark Fluent controls as their native fallback." Classes="muted" TextWrapping="Wrap" />
           <controls:WheelComboBox
+              x:Name="ThemeSelector"
               Classes="form-input"
               ItemsSource="{Binding Themes}"
               SelectedItem="{Binding SelectedTheme}"
@@ -35,6 +37,7 @@
           <TextBlock Text="Local currency" Classes="section-title" />
           <TextBlock Text="Default for new entries and explicit recalculation. Saved amounts keep their own currency when this preference changes." Classes="muted" TextWrapping="Wrap" />
           <controls:WheelComboBox
+              x:Name="LocalCurrencySelector"
               Classes="form-input"
               ItemsSource="{Binding LocalCurrencies}"
               SelectedItem="{Binding SelectedLocalCurrency}"
