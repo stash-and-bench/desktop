@@ -23,7 +23,7 @@
 
 - For kit manufacturers, scales, sellers, and kit kinds, open **Lookups**, enable **Show inactive**, and reactivate or add the value.
 - For a tool or consumable category, open its category manager and select **Active** on the category.
-- Open **Storage Locations** under **WORKSHOP**, or **Manage** beside an editor's storage-location field, to add or reactivate a location. **Return to editor** preserves the draft and applies the selected active location.
+- Open **Lookups** under **WORKSHOP** and select **Storage Locations**, or select **Manage** beside an editor's storage-location field, to add or reactivate a location. **Return to editor** preserves the draft and applies the selected active location.
 - Return to the editor and reload or reopen it if its choices have not refreshed.
 
 ### Search appears to lag behind typing

@@ -161,11 +161,11 @@ The consumable and its primary photo are removed. Relationship rows are removed,
 
 ## Manage consumable categories
 
-1. Open **Consumables** and select **Categories**.
+1. Open **Lookups** under **WORKSHOP** and select **Consumable Categories**, or open **Consumables** and select **Categories**.
 2. Select **New** for a new category, or select an existing row to edit it.
 3. Complete **Name**, **Description**, **Sort order**, and **Active**.
-4. Select **Add category** or **Save category**.
-5. Select **Back to consumables** when finished.
+4. Select **Add consumable category** or **Save**. You can also add a name directly using **New value** above the list.
+5. Use **Show inactive**, **Deactivate**, and **Reactivate** as in Collection Lookups. Select **Back to inventory** when finished.
 
 Category rules are the same as tool categories:
 

@@ -1,12 +1,12 @@
 # Manual coverage and screenshot maintenance
 
-This is the maintainer checklist for the [user manual](README.md), updated against the current checkout on 24 October 2026. It replaces the earlier phase plan and unfulfilled screenshot placeholders. End-user instructions belong in the linked chapters.
+This is the maintainer checklist for the [user manual](README.md), updated against the current checkout on 25 October 2026. It replaces the earlier phase plan and unfulfilled screenshot placeholders. End-user instructions belong in the linked chapters.
 
 ## Coverage
 
 | Chapter | Workflows and behavior to keep aligned with the application |
 | --- | --- |
-| [Getting started](GettingStarted.md) | All navigation groups including Storage Locations; compact overlay and inventory details; collapsed secondary filters; page-scoped shortcuts; Save/Discard/Stay on navigation, Cancel, Reset, and close. |
+| [Getting started](GettingStarted.md) | All navigation groups including Workshop Lookups; compact overlay and inventory details; collapsed secondary filters; page-scoped shortcuts; Save/Discard/Stay on navigation, Cancel, Reset, and close. |
 | [Managing kits](ManagingKits.md) | Required fields; saved original/local currencies; online conversion and six-hour rate cache; Markdown Write/Preview and shortcuts; filtering, grid/drop-down sorting, selection refresh; trash and Restore to Stash. |
 | [Summary and lookups](SummaryAndLookups.md) | Whole-collection totals outside trash; valuation coverage and missing versus zero; currency groups; breakdown drilldowns; inactive/shared lookups; numeric scale order; flat storage-location manager and editor return. |
 | [Tools and maintenance](ToolsAndMaintenance.md) | Filters and Active Tools preset; editing and permanent deletion; categories; newest-date/ID schedule precedence; disabled/no-schedule states; costs/history; 30-day due list and direct Add Maintenance. |
@@ -34,7 +34,7 @@ Images are PNGs in [images](images/). They render the application's actual Avalo
 | `kits-filters.png`, `kit-details.png`, `kit-editor.png` | Secondary filters/sorting, saved details, and shared create/edit form. |
 | `memo-write.png`, `memo-preview.png` | Same Markdown source and formatted result. |
 | `summary.png` | Kit counts, costs, breakdowns, and Workshop shortcuts. |
-| `lookups.png`, `storage-locations.png` | Shared reference values and flat location management. |
+| `lookups.png`, `storage-locations.png` | Collection and Workshop Lookups, type counts, search/inactive filtering, and flat location management. |
 | `tools.png`, `tool-editor.png`, `tool-categories.png` | Tool inventory, editor, and category management. |
 | `tool-details.png`, `tool-relationships.png`, `maintenance-history.png` | Maintenance attention, required-stock warning, grouped links, and active/history records. |
 | `maintenance-due.png`, `maintenance-editor.png` | Due-date states, actions, and schedule fields. |
