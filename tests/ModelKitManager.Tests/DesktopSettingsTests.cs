@@ -13,8 +13,10 @@ public sealed class DesktopSettingsTests
     [Fact]
     public void ThemeNamesAndNumbers_RemainCompatible()
     {
-        Assert.Equal(new[] { "Light", "Dark", "Windows", "Bootstrap", "BootstrapDark" }, Enum.GetNames<ApplicationTheme>());
-        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, Enum.GetValues<ApplicationTheme>().Select(theme => (int)theme));
+        Assert.Equal(new[] { "Light", "Dark", "Windows", "Bootstrap", "BootstrapDark" }, Enum.GetNames<ApplicationTheme>().Take(5));
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, Enum.GetValues<ApplicationTheme>().Take(5).Select(theme => (int)theme));
+        Assert.Equal(new[] { "ScarletLinen", "JadeCircuit", "PorcelainSky", "OchreCarbon", "CrimsonOrbit", "IvorySignal", "MidnightHarbor", "CopperField" }, Enum.GetNames<ApplicationTheme>().Skip(5));
+        Assert.Equal(Enumerable.Range(5, 8), Enum.GetValues<ApplicationTheme>().Skip(5).Select(theme => (int)theme));
     }
 
     [Theory]

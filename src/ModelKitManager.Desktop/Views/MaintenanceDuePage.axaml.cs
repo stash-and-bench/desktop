@@ -14,7 +14,7 @@ public sealed partial class MaintenanceDuePage : UserControl
         SizeChanged += (_, e) =>
         {
             FilterGrid.Columns = e.NewSize.Width < 900 ? 2 : 4;
-            FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 130, 260);
+            FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 96, 260);
         };
         AddHandler(KeyDownEvent, (_, e) =>
         {

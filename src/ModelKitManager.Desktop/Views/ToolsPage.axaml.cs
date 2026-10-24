@@ -117,7 +117,7 @@ public sealed partial class ToolsPage : UserControl
     private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         var compact = e.NewSize.Width < CompactDetailsThreshold;
-        FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 130, 260);
+        FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 96, 260);
         FilterGrid.Columns = e.NewSize.Width < 900 ? 2 : 4;
         if (compact == _isCompactDetailsLayout)
         {

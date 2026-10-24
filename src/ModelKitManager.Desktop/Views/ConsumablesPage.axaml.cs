@@ -126,7 +126,7 @@ public sealed partial class ConsumablesPage : UserControl
 
     private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 130, 260);
+        FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 96, 260);
         FilterGrid.Columns = e.NewSize.Width switch
         {
             < 720 => 2,

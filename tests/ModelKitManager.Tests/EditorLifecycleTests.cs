@@ -210,6 +210,7 @@ public sealed partial class EditorLifecycleTests
                 VerifyPhotoPreviewWindows();
                 VerifyMemoEditorControls();
                 VerifySettingsThemeSwitches();
+                VerifyCollectionThemeGallery();
                 VerifyStartupRecoverySurface();
                 using var fixture = new Fixture();
                 VerifyResponsiveDesign(fixture);
@@ -239,6 +240,7 @@ public sealed partial class EditorLifecycleTests
                     bitmap.Save(Path.Combine(AppContext.BaseDirectory, "summary-preview.png"), PngBitmapEncoderOptions.Default);
                 }
                 finally { preview.Close(); }
+                CaptureManualScreenshots();
                 completed.SetResult();
             }
             catch (Exception ex) { completed.SetException(ex); }
@@ -246,7 +248,7 @@ public sealed partial class EditorLifecycleTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.IsBackground = true;
         thread.Start();
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(90));
+        await completed.Task.WaitAsync(TimeSpan.FromMinutes(6));
 
         static void Verify(Avalonia.Controls.UserControl page, object viewModel,
             Func<bool> isOpen, Action<bool> setOpen)

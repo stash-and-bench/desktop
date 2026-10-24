@@ -582,6 +582,16 @@ renaming, reordering, or reusing existing values. The legacy light `Bootstrap`
 palette and the independent `BootstrapDark` custom variant must remain distinct
 for saved-setting compatibility.
 
+The eight collection palettes have brand-free persisted names and values 5–12:
+ScarletLinen, JadeCircuit, PorcelainSky, OchreCarbon, CrimsonOrbit, IvorySignal,
+MidnightHarbor, and CopperField. `ApplicationThemeService.Collection.cs` supplies
+their complete palettes using the native Light/Dark variants; no custom variant
+is needed. `ThemeControlResources` maps Fluent lightweight colors to semantic
+roles in a detached dictionary and removes that complete dictionary before every
+theme application, including when a different service instance restores settings. Keep information
+blue independently of focus/accent colors. Research, palette choices, and
+verification details live in `docs/THEME-COLLECTION.md`.
+
 The application currently registers `MockExchangeRateProvider`; the configured
 API base URL is not yet used by a live provider. Its documented fixed rates are
 1 USD = 0.92 EUR = 41 UAH = 3.95 PLN = 6.86 DKK = 0.78 GBP = 1.37 CAD = 157 JPY.
@@ -770,8 +780,20 @@ run and build plus `git diff --check`. For UI changes, also perform focused
 manual verification when it is safe to use the active local database.
 `EditorLifecycleTests.Responsive.cs` shares the isolated STA layout fixture;
 it verifies minimum-size forms, active filter visibility, accelerators, focus,
-all five themes, and 125/150/175/200% DPI rendering with small logical viewports.
+all thirteen themes, and 125/150/175/200% DPI rendering with small logical viewports.
 Its PNGs are written beside the test assembly, without opening the active catalog.
+The same STA fixture runs the directed theme-transition matrix, composites alpha
+brushes over sampled gradients for contrast checks, and renders populated pages,
+control states, dropdowns, dialogs, and photo previews into `theme-gallery` beside
+the test assembly. Its six-minute watchdog accommodates the expanded matrix.
+
+The illustrated user manual starts at `docs/UserManual/README.md`.
+`ManualCoverage.md` records chapter coverage and the screenshot refresh command.
+Set `MKM_MANUAL_SCREENSHOTS` to the manual's `images` directory when running
+the shared STA layout test to opt into `EditorLifecycleTests.ManualScreenshots.cs`.
+It renders real controls with synthetic data in temporary databases and settings;
+never capture the active catalog or invoke native pickers for manual assets.
+Unset the variable after capture, inspect the PNGs, and keep chapter links current.
 
 `KitsBrowsingTests` verifies projection SQL, all supported sorts, search/filter
 composition, selection races, details, and trash recovery with temporary SQLite
