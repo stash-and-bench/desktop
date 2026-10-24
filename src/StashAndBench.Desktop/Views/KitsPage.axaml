@@ -257,7 +257,7 @@
                           Classes="compact"
                           IsEnabled="{Binding HasExternalUrl}"
                           Command="{Binding DataContext.OpenExternalLinkCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                          CommandParameter="{Binding}" />
+                          CommandParameter="{Binding ExternalUrl}" />
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -394,7 +394,9 @@
 
               <StackPanel Spacing="5">
                 <TextBlock Text="External Link" Classes="field-label" />
-                <TextBlock Text="{Binding SelectedKitDetails.ExternalUrl}" TextWrapping="Wrap" Classes="muted" />
+                <TextBlock Text="{Binding SelectedKitDetails.ExternalUrl}" TextWrapping="Wrap" Classes="muted"
+                    Cursor="Hand" ToolTip.Tip="Double-click to open in your browser"
+                    DoubleTapped="ExternalLink_OnDoubleTapped" />
               </StackPanel>
 
               <StackPanel Spacing="5">

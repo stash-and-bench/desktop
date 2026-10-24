@@ -423,15 +423,15 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task OpenExternalLinkAsync(KitListItemViewModel? kit)
+    private async Task OpenExternalLinkAsync(string? url)
     {
-        if (kit is null || string.IsNullOrWhiteSpace(kit.ExternalUrl))
+        if (string.IsNullOrWhiteSpace(url))
         {
             return;
         }
 
         bool opened;
-        try { opened = await _externalLinks.OpenAsync(kit.ExternalUrl); }
+        try { opened = await _externalLinks.OpenAsync(url); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusText = "Could not open external link";

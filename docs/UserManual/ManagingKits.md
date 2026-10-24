@@ -129,7 +129,7 @@ To show only trashed kits:
 
 Select a Kits row to see details at the right side of a wide window. On a smaller window, select **View details** in the row first.
 
-Details include the original and converted costs, rate timestamp, update time, external address, and rendered memo. To open the address in the system browser, use the link action in the row's **External** column.
+Details include the original and converted costs, rate timestamp, update time, external address, and rendered memo. To open the address in the system browser, double-click the address in the details pane or use the link action in the row's **External** column.
 
 ![Selected kit details with saved costs and rendered memo](images/kit-details.png)
 
