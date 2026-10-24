@@ -348,7 +348,7 @@ public sealed class MarkdownMemoViewer : UserControl
 
     private void RefreshInlineCodeBackgrounds()
     {
-        // Light/Windows/Bootstrap share a variant but replace their semantic brushes.
+        // Palettes sharing a base variant still replace their semantic brushes.
         var background = FindBrush("InlineCodeBackgroundBrush");
         foreach (var run in _codeRuns) run.Background = background;
     }

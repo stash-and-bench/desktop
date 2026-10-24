@@ -6,7 +6,7 @@ using ModelKitManager.Desktop.Configuration;
 
 namespace ModelKitManager.Desktop.Services;
 
-public sealed class ApplicationThemeService : IApplicationThemeService
+public sealed partial class ApplicationThemeService : IApplicationThemeService
 {
     private static readonly string[] BootstrapDarkOverrideKeys =
     [
@@ -97,7 +97,15 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         new(ApplicationTheme.Dark, "Dark", "Dark surfaces with a softened green accent."),
         new(ApplicationTheme.Windows, "Standard Windows colors", "Windows-style neutral surfaces and blue accent."),
         new(ApplicationTheme.Bootstrap, "Bootstrap-like colors", "Bootstrap-inspired blue accent with clean light surfaces."),
-        new(ApplicationTheme.BootstrapDark, "Bootstrap Dark", "Compact dark surfaces inspired by Bootstrap 5.3 dark color mode.")
+        new(ApplicationTheme.BootstrapDark, "Bootstrap Dark", "Compact dark surfaces inspired by Bootstrap 5.3 dark color mode."),
+        new(ApplicationTheme.ScarletLinen, "Scarlet Linen", "Light · Warm paper, scarlet accents, and quiet ink blue. A welcoming workbench."),
+        new(ApplicationTheme.JadeCircuit, "Jade Circuit", "Dark · Deep evergreen and graphite with jade and soft lilac. Precise and restful."),
+        new(ApplicationTheme.PorcelainSky, "Porcelain Sky", "Light · Cool porcelain, mist blue, and a touch of garnet. Airy and composed."),
+        new(ApplicationTheme.OchreCarbon, "Ochre Carbon", "Dark · Warm carbon, golden ochre, and muted sage. Grounded and industrial."),
+        new(ApplicationTheme.CrimsonOrbit, "Crimson Orbit", "Dark · Blue-black surfaces, luminous coral, and icy cyan. Crisp and energetic."),
+        new(ApplicationTheme.IvorySignal, "Ivory Signal", "Light · Soft ivory, deep cobalt, and brick red. Clear and quietly classic."),
+        new(ApplicationTheme.MidnightHarbor, "Midnight Harbor", "Dark · Layered navy with clear azure and warm gold. Calm after hours."),
+        new(ApplicationTheme.CopperField, "Copper Field", "Light · Parchment and pale stone with burnt copper and olive. Warm and tactile.")
     ];
 
     private static readonly IReadOnlyDictionary<ApplicationTheme, ThemePalette> Palettes =
@@ -239,6 +247,14 @@ public sealed class ApplicationThemeService : IApplicationThemeService
                 Selection = Parse("#E7F1FF"),
                 Focus = Parse("#0D6EFD")
             },
+            [ApplicationTheme.ScarletLinen] = CreateCollectionPalette(ApplicationTheme.ScarletLinen),
+            [ApplicationTheme.JadeCircuit] = CreateCollectionPalette(ApplicationTheme.JadeCircuit),
+            [ApplicationTheme.PorcelainSky] = CreateCollectionPalette(ApplicationTheme.PorcelainSky),
+            [ApplicationTheme.OchreCarbon] = CreateCollectionPalette(ApplicationTheme.OchreCarbon),
+            [ApplicationTheme.CrimsonOrbit] = CreateCollectionPalette(ApplicationTheme.CrimsonOrbit),
+            [ApplicationTheme.IvorySignal] = CreateCollectionPalette(ApplicationTheme.IvorySignal),
+            [ApplicationTheme.MidnightHarbor] = CreateCollectionPalette(ApplicationTheme.MidnightHarbor),
+            [ApplicationTheme.CopperField] = CreateCollectionPalette(ApplicationTheme.CopperField),
             [ApplicationTheme.BootstrapDark] = new ThemePalette
             {
                 ThemeVariant = AppThemeVariants.BootstrapDark,
@@ -285,11 +301,17 @@ public sealed class ApplicationThemeService : IApplicationThemeService
         var application = Avalonia.Application.Current;
         if (application is not null)
         {
+            ThemeControlResources.Remove(application.Resources);
             RemoveBootstrapDarkOverrides(application.Resources);
 
             if (palette.ApplySemanticBrushes)
             {
                 ApplyPalette(application.Resources, palette);
+                if (palette.CoordinateFluentControls)
+                {
+                    ApplyCollectionSemantics(application.Resources, palette);
+                    ThemeControlResources.Apply(application.Resources);
+                }
             }
             else
             {
@@ -433,6 +455,14 @@ public sealed class ApplicationThemeService : IApplicationThemeService
 
     private sealed class ThemePalette
     {
+        public bool CoordinateFluentControls { get; init; }
+
+        public Color SecondaryAccent { get; init; }
+
+        public Color SecondaryHover { get; init; }
+
+        public Color SecondaryPressed { get; init; }
+
         public bool ApplySemanticBrushes { get; init; } = true;
 
         public ThemeVariant ThemeVariant { get; init; } = ThemeVariant.Light;

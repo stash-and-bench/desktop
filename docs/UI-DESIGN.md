@@ -264,6 +264,14 @@ explicit named palette.
 Theme selection is persisted as the enum name in
 `%LOCALAPPDATA%\ModelKitManager\desktop-settings.json`. Existing values and
 numeric enum assignments remain unchanged; `BootstrapDark = 4` is appended.
+The collection palettes append values 5–12; see [the palette collection](THEME-COLLECTION.md)
+for their names, visual references, and verification. They use native Light/Dark
+variants and retain the standard metrics. `ApplicationThemeService.Collection.cs`
+defines their complete semantic inputs, while `ThemeControlResources` maps
+Fluent lightweight resources to semantic roles. Its brush and color overrides
+are removed before each application, so returning to a legacy palette restores
+the original Fluent resources, including Bootstrap Dark's variant dictionary.
+Information colors stay blue independently of the keyboard-focus accent.
 Unknown values still fall back to Light. Selecting a theme applies it
 immediately and saves it through the same settings file.
 
@@ -292,8 +300,8 @@ than XAML.
 5. Use one `primary` action per context and a `danger` action only when the
    consequence warrants it.
 6. Reuse a named icon or add one to the central icon source.
-7. Verify wrapping at the minimum window width in Light, Dark, Windows,
-   Bootstrap-like, and Bootstrap Dark.
+7. Verify wrapping at the minimum window width in every available theme,
+   including all eight collection palettes.
 8. Keep presentation-only input handling in code-behind and all application
    behavior in commands and view models.
 
@@ -327,18 +335,17 @@ validation, import/export schemas, and navigation events were not rewritten.
 
 ## Verification
 
-- `dotnet restore ModelKitManager.slnx -v minimal` succeeds.
-- `dotnet build ModelKitManager.slnx -v minimal --no-restore` succeeds with no
-  errors. The two `NU1903` diagnostics for the existing transitive
-  `SQLitePCLRaw.lib.e_sqlite3` 2.1.11 package remain the documented baseline.
+- `dotnet restore ModelKitManager.slnx --configfile NuGet.Config` succeeds.
+- `dotnet build ModelKitManager.slnx -v minimal --no-restore` succeeds.
 - `dotnet test ModelKitManager.slnx -v minimal --no-restore --no-build`
-  succeeds; the solution currently contains no test projects.
+  runs the full `ModelKitManager.Tests` suite, including the isolated STA
+  layout, persistence, theme-transition, and contrast checks.
 - `git diff --check` is part of the final source verification.
 - Runtime inspection covered the expanded light shell and editor, compact dark
   shell, responsive collection filters, and the shared destructive dialog.
   Captures used an isolated temporary application-data directory; the active
   user database was not used.
-- For theme work, switch from every existing theme to Bootstrap Dark and back,
+- For theme work, exercise round trips between every pair of themes,
   then restart with an isolated application-data directory to verify
   persistence. Check the shell, forms, Markdown editor/preview, grids, dialogs,
   selector popups, validation, focus, disabled states, and narrow/typical

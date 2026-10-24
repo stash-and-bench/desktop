@@ -153,7 +153,11 @@ public sealed partial class EditorLifecycleTests
                 }
             }
 
-            VerifyFilterVisibility(shell, fixture);
+            foreach (var theme in Enum.GetValues<ApplicationTheme>())
+            {
+                themes.ApplyTheme(theme);
+                VerifyFilterVisibility(shell, fixture);
+            }
             VerifyManagerLayouts(shell, fixture);
             VerifyPageAccelerators(shell);
             VerifyInventoryKeyboard(shell);

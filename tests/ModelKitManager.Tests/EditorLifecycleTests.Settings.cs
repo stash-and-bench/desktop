@@ -57,9 +57,11 @@ public sealed partial class EditorLifecycleTests
         var app = Avalonia.Application.Current!;
         var custom = app.Resources.ThemeDictionaries[AppThemeVariants.BootstrapDark];
         var keys = ((IResourceDictionary)custom).Keys.OfType<string>()
-            .Where(key => key.EndsWith("Brush", StringComparison.Ordinal) || key.StartsWith("App", StringComparison.Ordinal)
-                || key.EndsWith("Padding", StringComparison.Ordinal) || key.EndsWith("Radius", StringComparison.Ordinal)
-                || key is "ControlMinHeight" or "DialogBorderThickness")
+            .Concat(new[] { "FlyoutPresenterBackground", "FlyoutBorderThemeBrush", "CheckBoxCheckBackgroundFillCheckedPointerOver",
+                "CheckBoxCheckGlyphForegroundCheckedPointerOver", "ComboBoxItemBackgroundSelectedPointerOver", "TextControlForegroundFocused",
+                "SystemControlFocusVisualPrimaryBrush", "SystemControlFocusVisualSecondaryBrush",
+                "DataGridRowSelectedBackgroundBrush", "DataGridRowSelectedHoveredBackgroundBrush", "DataGridCellFocusVisualPrimaryBrush", "TextControlPlaceholderOpacity" })
+            .Distinct()
             .ToArray();
         var snapshots = new Dictionary<ApplicationTheme, Dictionary<string, string>>();
         try
@@ -72,15 +74,23 @@ public sealed partial class EditorLifecycleTests
                 Assert.True(themes.ApplyTheme(theme).IsSaved);
                 Layout();
                 snapshots[theme] = Snapshot();
+                if ((int)theme >= 5) VerifyCollectionContrast(theme);
             }
 
-            // Every directed transition plus its return path catches leaked custom metrics/brushes.
+            // An unordered pair's round trip exercises both directed transitions.
+            // Avoid repeating the same edges in the reverse pair.
             foreach (var from in Enum.GetValues<ApplicationTheme>())
             foreach (var to in Enum.GetValues<ApplicationTheme>())
             {
+                if (from >= to) continue;
                 SwitchAndVerify(from);
                 SwitchAndVerify(to);
                 SwitchAndVerify(from);
+            }
+            foreach (var theme in Enum.GetValues<ApplicationTheme>())
+            {
+                SwitchAndVerify(theme);
+                SwitchAndVerify(theme);
             }
 
             foreach (var theme in Enum.GetValues<ApplicationTheme>())
@@ -110,6 +120,7 @@ public sealed partial class EditorLifecycleTests
                 File.WriteAllBytes(location.Path, bytes);
             }
 
+            themes.ApplyTheme(ApplicationTheme.BootstrapDark);
             var deniedFiles = new DesktopSettingsTests.FaultFiles { DenyRead = true };
             var deniedStore = new DesktopSettingsStore(location.Path, deniedFiles);
             var deniedTheme = new ApplicationThemeService(deniedStore);
@@ -176,7 +187,8 @@ public sealed partial class EditorLifecycleTests
             var expectedVariant = theme switch
             {
                 ApplicationTheme.BootstrapDark => AppThemeVariants.BootstrapDark,
-                ApplicationTheme.Dark => ThemeVariant.Dark,
+                ApplicationTheme.Dark or ApplicationTheme.JadeCircuit or ApplicationTheme.OchreCarbon
+                    or ApplicationTheme.CrimsonOrbit or ApplicationTheme.MidnightHarbor => ThemeVariant.Dark,
                 _ => ThemeVariant.Light
             };
             Assert.Equal(expectedVariant, shell.ActualThemeVariant);
@@ -216,7 +228,7 @@ public sealed partial class EditorLifecycleTests
             var snapshot = new Dictionary<string, string>();
             foreach (var key in keys)
             {
-                if (!app.Resources.TryGetResource(key, app.ActualThemeVariant, out var value)) continue;
+                if (!app.TryFindResource(key, app.ActualThemeVariant, out var value)) continue;
                 snapshot[key] = value is SolidColorBrush brush ? brush.Color.ToString() : value!.ToString()!;
             }
             return snapshot;
@@ -227,7 +239,24 @@ public sealed partial class EditorLifecycleTests
             var actual = Snapshot();
             foreach (var (key, value) in snapshots[theme])
                 Assert.True(actual.GetValueOrDefault(key) == value, $"{theme}: resource {key} did not return to {value}.");
-            Assert.Equal(Color.Parse(theme == ApplicationTheme.BootstrapDark ? "#2B3035" : theme == ApplicationTheme.Dark ? "#2B2B2B" : "#FFFFFF"), Color.Parse(actual["SurfaceBrush"]));
+            if ((int)theme < 5)
+            {
+                Assert.Equal(Color.Parse(theme == ApplicationTheme.BootstrapDark ? "#2B3035" : theme == ApplicationTheme.Dark ? "#2B2B2B" : "#FFFFFF"), Color.Parse(actual["SurfaceBrush"]));
+                Assert.False(app.Resources.ContainsKey("ButtonBackground"));
+                Assert.False(app.Resources.ContainsKey("SystemAccentColor"));
+                Assert.False(app.Resources.ContainsKey("TextControlPlaceholderOpacity"));
+            }
+            else
+            {
+                Assert.Equal(actual["InputBackgroundBrush"], actual["TextControlBackground"]);
+                Assert.Equal(actual["AccentBrush"], actual["CheckBoxCheckBackgroundFillChecked"]);
+                Assert.Equal(actual["AccentHoverBrush"], actual["CheckBoxCheckBackgroundFillCheckedPointerOver"]);
+                Assert.Equal(actual["AccentForegroundBrush"], actual["CheckBoxCheckGlyphForegroundCheckedPointerOver"]);
+                Assert.Equal(actual["SelectionBrush"], actual["ComboBoxItemBackgroundSelectedPointerOver"]);
+                Assert.Equal(actual["SelectionBrush"], actual["DataGridRowSelectedBackgroundBrush"]);
+                Assert.Equal(actual["SelectionBrush"], actual["DataGridRowSelectedHoveredBackgroundBrush"]);
+                Assert.Equal("1", actual["TextControlPlaceholderOpacity"]);
+            }
             Assert.Equal(theme == ApplicationTheme.BootstrapDark ? "36" : "34", actual["ControlMinHeight"]);
         }
     }
