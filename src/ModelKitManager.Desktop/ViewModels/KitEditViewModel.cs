@@ -169,7 +169,7 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
 
     public bool IsEditMode => KitId.HasValue;
 
-    public string SaveButtonText => IsEditMode ? "Save Changes" : "Create Kit";
+    public string SaveButtonText => IsEditMode ? "Save Changes" : "Add kit";
 
     public string LookupSummary => $"{Manufacturers.Count} manufacturers, {Scales.Count} scales, {KitKinds.Count} kinds";
 
