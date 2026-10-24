@@ -81,13 +81,13 @@ The tool and all its maintenance records are removed. Relationship rows are remo
 
 ## Manage tool categories
 
-1. Open **Tools** and select **Manage categories**.
+1. Open **Lookups** under **WORKSHOP** and select **Tool Categories**, or open **Tools** and select **Manage categories**.
 2. Select **New** for a new category, or select an existing row to edit it.
 3. Complete **Name**, **Description**, **Sort order**, and **Active**.
-4. Select **Add category** or **Save category**.
-5. Select **Back to tools** when finished.
+4. Select **Add tool category** or **Save**. You can also add a name directly using **New value** above the list.
+5. Use **Show inactive**, **Deactivate**, and **Reactivate** as in Collection Lookups. Select **Back to inventory** when finished.
 
-![Tool Categories with existing values and category editor](images/tool-categories.png)
+![Workshop Lookups with Tool Categories selected and the shared value editor](images/tool-categories.png)
 
 | Category field | Rule |
 | -------------- | ---- |

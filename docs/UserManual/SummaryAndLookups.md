@@ -125,22 +125,22 @@ The application does not rewrite a scale name to a different format.
 
 ## Reference-data limitations
 
-Kit lookups are separate from Workshop categories. Tool and consumable category management is described in [Catalog tools and record maintenance](ToolsAndMaintenance.md) and [Track consumables, stock, and expiration](Consumables.md).
+The **COLLECTION** and **WORKSHOP** groups each have a **Lookups** page. Workshop Lookups uses the same type selector, counts, search, **Show inactive**, quick-add, and selected-value editing pattern for **Storage Locations**, **Tool Categories**, and **Consumable Categories**. Categories and locations also have descriptions and sort orders. Tool and consumable category rules are described in [Catalog tools and record maintenance](ToolsAndMaintenance.md) and [Track consumables, stock, and expiration](Consumables.md).
 
 ## Manage storage locations
 
-1. Open **Storage Locations** under **WORKSHOP**, or select **Manage** beside the storage-location field in a tool or consumable editor.
-2. Search by name or description, select an existing row to edit, or select **New**.
-3. Enter **Name**, optional **Description**, a whole-number **Sort order**, and **Active**, then select **Add location** or **Save location**.
+1. Open **Lookups** under **WORKSHOP** and select **Storage Locations**, or select **Manage** beside the storage-location field in a tool or consumable editor.
+2. Search by name or description and use **Show inactive** to include inactive values. The type selector shows active/inactive counts; the search bar shows the number of matching values.
+3. For a quick addition, enter **New value** and select **Add location**. To enter more details, select **New**, complete **Name**, optional **Description**, a whole-number **Sort order**, and **Active**, then select **Add location**. Select an existing row and **Save** to update it; **Clear** clears the selected editor.
 4. If opened from an editor, select **Return to editor**. Your draft, including an unsaved consumable photo, is preserved and the selected active location is applied. A newly saved location is selected automatically.
 
 Locations are shared between tools and consumables and included in filters and Excel export. Names are required, unique without regard to case, and limited to 100 characters; descriptions allow 1,000 characters. Lower sort-order values appear first, with ties ordered by name. Negative sort orders are accepted.
 
-![Storage Locations with existing values and location editor](images/storage-locations.png)
+![Workshop Lookups with Storage Locations selected, type counts, search, and value editor](images/storage-locations.png)
 
-In a narrow window, switch between **Existing values** and **Editor**. Enter or F2 edits the selected location; Ctrl+N starts a new one. The manager waits for a pending save/delete and its inventory refreshes before allowing you to leave.
+In a narrow window, choose the lookup type from the dropdown and switch between **Existing values** and **Editor**. Enter or F2 edits the selected location; Ctrl+N starts a new one. The manager waits for a pending save/delete and its inventory refreshes before allowing you to leave.
 
-Renaming a location updates its displayed name on assigned inventory. Deactivating it hides it from new assignments; existing assignments remain selectable and are marked **inactive**. Inactive locations remain available in inventory filters.
+Renaming a location updates its displayed name on assigned inventory. **Deactivate** and **Reactivate** ask for confirmation. Deactivating hides the value from new assignments; existing assignments remain selectable and are marked **inactive**. Inactive locations remain available in inventory filters. Switching lookup types clears the selected row and its editor. If you return from a category type, your draft's storage-location choice stays as it was.
 
 To remove a location, select its row, select **Delete**, and read the confirmation. Deletion clears that location's assignments on tools and consumables without deleting inventory records, maintenance, relationships, or photos. This cannot be undone.
 
