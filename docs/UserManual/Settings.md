@@ -57,7 +57,7 @@ The selection is the default for new entries and the target of future explicit r
 
 ## Where preferences are stored
 
-Theme and local currency are saved separately from the catalog at:
+Theme, local currency, and the Kits **Name** column width are saved separately from the catalog at:
 
 ```text
 %LOCALAPPDATA%\ModelKitManager\desktop-settings.json

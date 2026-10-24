@@ -28,5 +28,6 @@ public static class ConfigurationNames
         public const string ThumbnailMaximumDimension = "ThumbnailMaximumDimension";
         public const string MaximumThumbnailSizeBytes = "MaximumThumbnailSizeBytes";
         public const string Theme = "Theme";
+        public const string KitNameColumnWidth = "KitNameColumnWidth";
     }
 }

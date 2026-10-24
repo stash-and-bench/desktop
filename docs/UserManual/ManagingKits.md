@@ -114,6 +114,8 @@ Active filters appear below the filter controls. Select an indicator to remove j
 
 Refresh, sorting, and saved edits keep the selected kit and refresh its details while it remains in the results. If a filter or status change removes it from the results, both selection and details clear. An empty collection offers **Add kit**; a search or filter with no results offers filter controls instead.
 
+Drag the right edge of the **Name** column header to resize it between 100 and 600 logical pixels. Its width is saved automatically and restored when you return to Kits or restart the application. The default width is 220 logical pixels.
+
 ![Kits with secondary filters and sorting expanded](images/kits-filters.png)
 
 ### Find trashed kits

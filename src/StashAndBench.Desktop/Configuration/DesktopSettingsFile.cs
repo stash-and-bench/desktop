@@ -42,7 +42,19 @@ internal static class DesktopSettingsFile
                 else { currency = null; invalid = true; }
             }
 
-            var settings = new DesktopSettings { Theme = theme, LocalCurrency = currency };
+            double? nameColumnWidth = null;
+            if (document.RootElement.TryGetProperty(ConfigurationNames.Values.KitNameColumnWidth, out var width)
+                && width.ValueKind != JsonValueKind.Null)
+            {
+                if (width.ValueKind == JsonValueKind.Number && width.TryGetDouble(out var number) && double.IsFinite(number))
+                {
+                    nameColumnWidth = KitListLayout.NormalizeNameColumnWidth(number);
+                    invalid |= nameColumnWidth != number;
+                }
+                else invalid = true;
+            }
+
+            var settings = new DesktopSettings { Theme = theme, LocalCurrency = currency, KitNameColumnWidth = nameColumnWidth };
             return invalid ? Recovered(settings) : new(settings,
                 new(SettingsPersistenceStatus.Loaded, "Saved preferences loaded."));
         }
@@ -134,6 +146,8 @@ internal sealed record DesktopSettings
     public string? Theme { get; init; }
 
     public string? LocalCurrency { get; init; }
+
+    public double? KitNameColumnWidth { get; init; }
 }
 
 internal sealed record DesktopSettingsReadResult(DesktopSettings Settings, SettingsPersistenceResult Result);

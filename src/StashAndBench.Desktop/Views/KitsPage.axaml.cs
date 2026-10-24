@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using StashAndBench.Application.ModelKits;
 using StashAndBench.Desktop.ViewModels;
 using StashAndBench.Desktop.Controls;
+using StashAndBench.Desktop.Configuration;
 
 namespace StashAndBench.Desktop.Views;
 
@@ -13,6 +14,10 @@ public sealed partial class KitsPage : UserControl
 {
     private const double CompactDetailsThreshold = 720;
     private bool _isCompactDetailsLayout;
+    private KitsListViewModel? _columnWidthViewModel;
+    private double _restoredNameColumnWidth;
+
+    private DataGridColumn NameColumn => KitsGrid.Columns[0];
 
     public KitsPage()
     {
@@ -27,6 +32,29 @@ public sealed partial class KitsPage : UserControl
             },
             () => { if (_isCompactDetailsLayout) ShowCompactCollection(); });
         SizeChanged += OnPageSizeChanged;
+        DataContextChanged += (_, _) => RestoreNameColumnWidth();
+        AttachedToVisualTree += (_, _) => RestoreNameColumnWidth();
+        DetachedFromVisualTree += (_, _) => SaveNameColumnWidth();
+        // Commit once at the end of a drag, including handled header releases.
+        KitsGrid.AddHandler(PointerReleasedEvent, (_, _) => SaveNameColumnWidth(),
+            RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    private void RestoreNameColumnWidth()
+    {
+        SaveNameColumnWidth();
+        _columnWidthViewModel = DataContext as KitsListViewModel;
+        _restoredNameColumnWidth = _columnWidthViewModel?.NameColumnWidth ?? KitListLayout.DefaultNameColumnWidth;
+        NameColumn.Width = new DataGridLength(_restoredNameColumnWidth);
+    }
+
+    private void SaveNameColumnWidth()
+    {
+        if (_columnWidthViewModel is null) return;
+        var width = KitListLayout.NormalizeNameColumnWidth(NameColumn.Width.DisplayValue);
+        if (width == _restoredNameColumnWidth) return;
+        _columnWidthViewModel.SaveNameColumnWidth(width);
+        _restoredNameColumnWidth = width;
     }
 
     private void KitsGrid_OnDoubleTapped(object? sender, TappedEventArgs e)

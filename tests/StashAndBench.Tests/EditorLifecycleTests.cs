@@ -207,6 +207,7 @@ public sealed partial class EditorLifecycleTests
             try
             {
                 AppBuilder.Configure<RelationshipLayoutApplication>().UsePlatformDetect().SetupWithoutStarting();
+                VerifyKitNameColumnWidth();
                 VerifyPhotoPreviewWindows();
                 VerifyMemoEditorControls();
                 VerifySettingsNavigation();

@@ -562,13 +562,16 @@ and editor services; do not introduce independent snapshots or reload wrappers.
 The database path record is supplied by the runtime composition root rather
 than the packaged configuration sections.
 
-User-selected theme and local currency are shared in:
+User-selected theme, local currency, and kit Name column width are shared in:
 
 ```text
 %LOCALAPPDATA%\ModelKitManager\desktop-settings.json
 ```
 
 `DesktopSettingsStore` is shared by both preference services and Settings.
+The kit list restores `KitNameColumnWidth` through the same store and saves it
+after resizing or leaving the page. Keep its 220-logical-pixel default and
+100–600 limits consistent between the grid and saved-setting validation.
 `DesktopSettingsFile` validates each saved preference, recovers valid siblings
 from corrupt settings, and stages writes in unique files beside the destination.
 Flush and close the staged file before committing with a same-directory rename;
@@ -577,7 +580,7 @@ the previous valid file on failure. Startup reads never rewrite settings and
 ignore orphaned staging files. An unreadable file must not be overwritten with
 defaults: retry reading it before merging pending changes.
 Preference APIs return `SettingsPersistenceResult`. Applied preferences remain
-active for the session after save failures; the store retains both pending
+active for the session after save failures; the store retains pending
 choices, and Settings shows failure/recovery feedback and a storage retry action.
 A save retry must not raise another currency-change event or recalculate values.
 A read retry restores recovered preferences and synchronizes the selectors.
