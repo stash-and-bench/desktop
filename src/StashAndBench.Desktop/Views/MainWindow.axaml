@@ -191,17 +191,6 @@
                 </ListBox.ItemTemplate>
               </ListBox>
             </Border>
-            <Border
-                Margin="12"
-                Padding="10"
-                CornerRadius="{DynamicResource ControlCornerRadius}"
-                Background="{DynamicResource SubtleSurfaceBrush}"
-                IsVisible="{Binding #NavigationSplitView.IsPaneOpen}">
-              <StackPanel Spacing="3">
-                <TextBlock Text="Stored on this device" FontSize="12" FontWeight="SemiBold" />
-                <TextBlock Text="SQLite • Local-first" Classes="caption" />
-              </StackPanel>
-            </Border>
           </StackPanel>
         </Grid>
       </Border>
