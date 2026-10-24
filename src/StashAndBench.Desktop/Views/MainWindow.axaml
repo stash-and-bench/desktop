@@ -153,45 +153,28 @@
             </StackPanel>
           </ScrollViewer>
 
-          <StackPanel Grid.Row="2" Spacing="4">
-            <ToggleButton
-                x:Name="SettingsNavigationToggle"
-                Classes="navigation-settings"
-                IsChecked="{Binding Navigation.IsSettingsExpanded, Mode=TwoWay}"
-                Click="SettingsNavigation_OnClick"
-                AutomationProperties.Name="Settings"
-                AutomationProperties.HelpText="Expand or collapse settings navigation"
-                ToolTip.Tip="Settings">
-              <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="8">
-                <PathIcon Data="{Binding Navigation.SettingsItems[0].Icon}" Width="18" Height="18" />
-                <TextBlock Grid.Column="1" Text="Settings" VerticalAlignment="Center"
-                    IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
-                <PathIcon Grid.Column="2" Classes="settings-chevron"
-                    Data="{StaticResource IconChevronRight}" Width="12" Height="12"
-                    IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
-              </Grid>
-            </ToggleButton>
-            <Border IsVisible="{Binding #NavigationSplitView.IsPaneOpen}">
-              <ListBox
-                  x:Name="SettingsNavigationItems"
-                  Classes="navigation"
-                  Margin="20,0,0,0"
-                  IsVisible="{Binding Navigation.IsSettingsExpanded}"
-                  ItemContainerTheme="{StaticResource NavigationListBoxItemTheme}"
-                  ItemsSource="{Binding Navigation.SettingsItems}"
-                  SelectedItem="{Binding Navigation.SelectedSettingsItem, Mode=OneWay}"
-                  SelectionChanged="NavigationList_OnSelectionChanged"
-                  AutomationProperties.Name="Settings sections">
-                <ListBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap"
-                        AutomationProperties.Name="{Binding Label}"
-                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-            </Border>
-          </StackPanel>
+          <ListBox
+              Grid.Row="2"
+              x:Name="SettingsNavigationItems"
+              Classes="navigation"
+              ItemContainerTheme="{StaticResource NavigationListBoxItemTheme}"
+              ItemsSource="{Binding Navigation.SettingsItems}"
+              SelectedItem="{Binding Navigation.SelectedSettingsItem, Mode=OneWay}"
+              SelectionChanged="NavigationList_OnSelectionChanged"
+              AutomationProperties.Name="Settings">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="28,*" ColumnSpacing="8"
+                    AutomationProperties.Name="{Binding Label}"
+                    ToolTip.Tip="{Binding Label}">
+                  <PathIcon Data="{Binding Icon}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center"
+                      Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                      IsVisible="{Binding #NavigationSplitView.IsPaneOpen}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
         </Grid>
       </Border>
     </SplitView.Pane>

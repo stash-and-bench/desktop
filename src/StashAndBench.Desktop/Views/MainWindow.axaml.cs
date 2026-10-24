@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using StashAndBench.Desktop.ViewModels;
@@ -32,15 +31,6 @@ public sealed partial class MainWindow : Window
     private void NavigationToggle_OnClick(object? sender, RoutedEventArgs e)
     {
         NavigationSplitView.IsPaneOpen = !NavigationSplitView.IsPaneOpen;
-    }
-
-    private void SettingsNavigation_OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (!NavigationSplitView.IsPaneOpen)
-        {
-            NavigationSplitView.IsPaneOpen = true;
-            SettingsNavigationToggle.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
-        }
     }
 
     private void CloseApplication_OnClick(object? sender, RoutedEventArgs e) => Close();

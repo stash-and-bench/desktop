@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -22,7 +22,7 @@ public sealed partial class EditorLifecycleTests
         var settings = fixture.Services.GetRequiredService<SettingsViewModel>();
         var shell = new MainWindow(ActivatorUtilities.CreateInstance<MainWindowViewModel>(fixture.Services))
         {
-            Width = 1180, Height = 760, Opacity = 0, ShowActivated = false, ShowInTaskbar = false
+            Width = 1180, Height = 800, Opacity = 0, ShowActivated = false, ShowInTaskbar = false
         };
         // The shared STA application loads resources without starting the production application.
         shell.DataTemplates.Add(new FuncDataTemplate<SettingsViewModel>((_, _) => new SettingsPage()));
@@ -31,30 +31,21 @@ public sealed partial class EditorLifecycleTests
             shell.Show();
             Layout();
             var pane = shell.FindControl<SplitView>("NavigationSplitView")!;
-            var toggle = shell.FindControl<ToggleButton>("SettingsNavigationToggle")!;
             var items = shell.FindControl<ListBox>("SettingsNavigationItems")!;
-            Assert.True(toggle.IsEffectivelyVisible);
-            Assert.False(items.IsEffectivelyVisible);
-            var previousPage = navigation.CurrentPage;
-            Toggle();
-            Assert.Same(previousPage, navigation.CurrentPage);
             Assert.True(items.IsEffectivelyVisible);
-            Assert.Equal(new[] { "Themes", "Local currency", "Preference storage" },
-                navigation.SettingsItems.Select(item => item.Label));
-
-            Select(NavigationPageKey.Settings, "ThemeSelector");
-            Select(NavigationPageKey.SettingsCurrency, "LocalCurrencySelector");
-            Select(NavigationPageKey.SettingsStorage, "PreferenceStorageSection");
-            Toggle();
-            Assert.False(items.IsEffectivelyVisible);
-            Assert.Same(settings, navigation.CurrentPage);
-            Toggle();
+            var settingsItem = Assert.Single(navigation.SettingsItems);
+            Assert.Equal("Settings", settingsItem.Label);
+            Assert.Equal(NavigationPageKey.Settings, settingsItem.PageKey);
+            Assert.Empty(items.GetVisualAncestors().OfType<ScrollViewer>());
+            Select();
+            AssertPinned();
+            Capture("settings-navigation-desktop.png");
 
             Assert.True(navigation.OpenKitAsync(1).GetAwaiter().GetResult());
             var editor = fixture.Services.GetRequiredService<KitEditViewModel>();
             editor.Notes = "Keep this draft when settings navigation is declined.";
             fixture.Dialogs.Choice = UnsavedChangesChoice.Stay;
-            items.SelectedItem = navigation.SettingsItems[0];
+            items.SelectedItem = settingsItem;
             Layout();
             Assert.Same(editor, navigation.CurrentPage);
             Assert.True(editor.IsDirty);
@@ -62,52 +53,68 @@ public sealed partial class EditorLifecycleTests
             Assert.Null(items.SelectedItem);
             Assert.Equal(NavigationPageKey.AddKit, navigation.SelectedPrimaryItem!.PageKey);
             fixture.Dialogs.Choice = UnsavedChangesChoice.Discard;
-            Select(NavigationPageKey.Settings, "ThemeSelector");
+            Select();
 
             shell.Width = 640;
-            shell.Height = 480;
             Layout();
             Assert.False(pane.IsPaneOpen);
-            Assert.True(toggle.IsEffectivelyVisible);
-            Toggle(); // The compact Settings icon opens both the pane and its children.
-            Assert.True(pane.IsPaneOpen);
-            Assert.True(navigation.IsSettingsExpanded);
             Assert.True(items.IsEffectivelyVisible);
-            Capture("settings-navigation-compact.png");
-            var bottom = items.TranslatePoint(new Point(0, items.Bounds.Height), shell)!.Value.Y;
-            Assert.InRange(bottom, 1, shell.Bounds.Height);
-            Assert.InRange(items.Bounds.Width, 180, 224);
-            Select(NavigationPageKey.SettingsCurrency, "LocalCurrencySelector");
+            AssertPinned();
+            var gear = Assert.Single(items.GetVisualDescendants().OfType<PathIcon>());
+            var gearPosition = gear.TranslatePoint(default, shell)!.Value;
+            Assert.InRange(gearPosition.X, 0, pane.CompactPaneLength - gear.Bounds.Width);
+            Assert.False(Assert.Single(items.GetVisualDescendants().OfType<TextBlock>()).IsVisible);
+
+            Assert.True(navigation.NavigateToPageAsync(NavigationPageKey.Kits).GetAwaiter().GetResult());
+            Layout();
+            // Clicking the compact gear opens Settings without expanding the pane.
+            var pointer = new Pointer(1, PointerType.Mouse, true);
+            var clickPosition = gear.TranslatePoint(new Point(gear.Bounds.Width / 2, gear.Bounds.Height / 2), shell)!.Value;
+            gear.RaiseEvent(new PointerPressedEventArgs(gear, pointer, shell, clickPosition, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+                KeyModifiers.None));
+            gear.RaiseEvent(new PointerReleasedEventArgs(gear, pointer, shell, clickPosition, 0,
+                new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+                KeyModifiers.None, MouseButton.Left));
+            Layout();
+            AssertSettingsSelected();
             Assert.False(pane.IsPaneOpen);
-            Capture("settings-navigation-currency.png");
-            Toggle();
+            Capture("settings-navigation-compact.png");
+
+            Assert.True(navigation.NavigateToPageAsync(NavigationPageKey.Kits).GetAwaiter().GetResult());
+            Layout();
+            pane.IsPaneOpen = true;
+            Layout();
             Assert.True(pane.IsPaneOpen);
-            Select(NavigationPageKey.SettingsStorage, "PreferenceStorageSection");
+            Select();
             Assert.False(pane.IsPaneOpen);
 
             shell.Width = 1180;
-            shell.Height = 760;
             Layout();
-            Select(NavigationPageKey.Settings, "ThemeSelector");
-            Capture("settings-navigation-desktop.png");
+            Assert.True(pane.IsPaneOpen);
+            AssertSettingsSelected();
+            AssertPinned();
 
-            void Select(NavigationPageKey key, string targetName)
+            void Select()
             {
-                items.SelectedItem = navigation.SettingsItems.Single(item => item.PageKey == key);
+                items.SelectedItem = settingsItem;
                 Layout();
-                Assert.Same(settings, navigation.CurrentPage);
-                Assert.Equal(key, navigation.SelectedSettingsItem!.PageKey);
-                Assert.Same(navigation.SelectedSettingsItem, items.SelectedItem);
-                var page = Assert.Single(shell.GetVisualDescendants().OfType<SettingsPage>());
-                Assert.True(page.FindControl<Control>(targetName)!.IsFocused);
+                AssertSettingsSelected();
             }
 
-            void Toggle()
+            void AssertSettingsSelected()
             {
-                toggle.Focus();
-                SendKey(toggle, Key.Space);
-                toggle.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Space });
-                Layout();
+                Assert.Same(settings, navigation.CurrentPage);
+                Assert.Same(settingsItem, navigation.SelectedSettingsItem);
+                Assert.Same(settingsItem, items.SelectedItem);
+                Assert.Null(navigation.SelectedPrimaryItem);
+                Assert.Single(shell.GetVisualDescendants().OfType<SettingsPage>());
+            }
+
+            void AssertPinned()
+            {
+                var bottom = items.TranslatePoint(new Point(0, items.Bounds.Height), shell)!.Value.Y;
+                Assert.InRange(bottom, shell.Bounds.Height - 40, shell.Bounds.Height);
             }
 
             void Layout()
