@@ -2,7 +2,9 @@
     x:Class="ModelKitManager.Desktop.Views.ToolConsumableRelationshipEditPage"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:ModelKitManager.Desktop.Controls">
+    xmlns:controls="using:ModelKitManager.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.SaveCommand="{Binding SaveCommand}">
 
   <UserControl.Styles>
     <Style Selector="Border.card">
@@ -13,7 +15,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*" RowSpacing="14">
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
     <ProgressBar
         Classes="page-progress"
         IsIndeterminate="True"
@@ -25,7 +27,7 @@
         HorizontalScrollBarVisibility="Disabled">
       <StackPanel MaxWidth="980" Spacing="16">
         <Border Classes="command-bar">
-          <Grid ColumnDefinitions="*,Auto">
+          <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto">
             <StackPanel>
               <TextBlock Text="{Binding EndpointSummary}" FontWeight="SemiBold" />
               <TextBlock
@@ -37,7 +39,7 @@
                 Grid.Column="1"
                 Content="Cancel"
                 Command="{Binding CancelCommand}" />
-          </Grid>
+          </controls:ResponsiveFormGrid>
         </Border>
 
         <Border Classes="card" Padding="18">
@@ -48,7 +50,7 @@
               <controls:WheelComboBox
                   ItemsSource="{Binding RelationshipTypes}"
                   SelectedItem="{Binding SelectedRelationshipType}"
-                  Classes="form-input">
+                  Classes="form-input" AutomationProperties.Name="Relationship type *" AutomationProperties.HelpText="{Binding RelationshipTypeValidationMessage}">
                 <controls:WheelComboBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock Text="{Binding DisplayName}" />
@@ -68,7 +70,7 @@
                   TextWrapping="Wrap"
                   MinHeight="90"
                   MaxLength="4000"
-                  Classes="form-input" />
+                  Classes="form-input" AutomationProperties.Name="Relationship notes" AutomationProperties.HelpText="{Binding NotesValidationMessage}" />
               <TextBlock
                   Text="{Binding NotesValidationMessage}"
                   Classes="validation" />
@@ -98,7 +100,7 @@
             <TextBox
                 Text="{Binding SearchText}"
                 PlaceholderText="{Binding SearchPlaceholder}"
-                Classes="form-input" />
+                Classes="initial-focus form-input search-input" AutomationProperties.Name="Search" AutomationProperties.HelpText="{Binding CandidateValidationMessage}" />
 
             <Grid IsVisible="{Binding ShowsConsumableCandidates}">
               <DataGrid
@@ -169,34 +171,19 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="form-actions" Padding="18">
-          <StackPanel Spacing="10">
-            <TextBlock
-                Text="{Binding FormValidationMessage}"
-                Classes="validation"
-                TextWrapping="Wrap" />
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-              <TextBlock
-                  Text="{Binding StatusText}"
-                  Classes="caption"
-                  VerticalAlignment="Center" />
-              <Button
-                  Grid.Column="1"
-                  Content="Cancel"
-                  Command="{Binding CancelCommand}" />
-              <Button
-                  Grid.Column="2"
-                  Content="Reset"
-                  Command="{Binding ResetCommand}" />
-              <Button
-                  Grid.Column="3"
-                  Content="{Binding SaveButtonText}"
-                  Command="{Binding SaveCommand}"
-                  Classes="primary save-editor" />
-            </Grid>
-          </StackPanel>
-        </Border>
       </StackPanel>
     </ScrollViewer>
+    <Border Grid.Row="2" Classes="form-actions">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding FormValidationMessage}" Classes="validation" TextWrapping="Wrap"
+            AutomationProperties.LiveSetting="Polite" />
+        <WrapPanel HorizontalAlignment="Right">
+          <Button Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,0" />
+          <Button Content="Reset" Command="{Binding ResetCommand}" Margin="0,0,8,0" />
+          <Button Content="{Binding SaveButtonText}" Classes="primary save-editor" Command="{Binding SaveCommand}"
+              ToolTip.Tip="Save (Ctrl+S)" AutomationProperties.AcceleratorKey="Ctrl+S" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
   </Grid>
 </UserControl>

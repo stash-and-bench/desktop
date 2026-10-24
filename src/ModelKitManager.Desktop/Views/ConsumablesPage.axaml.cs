@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ModelKitManager.Desktop.ViewModels;
+using ModelKitManager.Desktop.Controls;
 
 namespace ModelKitManager.Desktop.Views;
 
@@ -18,6 +19,10 @@ public sealed partial class ConsumablesPage : UserControl
     public ConsumablesPage()
     {
         InitializeComponent();
+        InventoryKeyboard.Attach(this, ConsumablesGrid, DetailsPanel,
+            () => (DataContext as ConsumablesListViewModel)?.ViewDetailsCommand,
+            () => _isCompactDetailsLayout, ApplyDetailsIntent,
+            () => CloseDetailsButton_OnClick(this, new RoutedEventArgs()));
         SizeChanged += OnPageSizeChanged;
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += OnAttachedToVisualTree;
@@ -115,11 +120,13 @@ public sealed partial class ConsumablesPage : UserControl
         if (_isCompactDetailsLayout)
         {
             ShowCompactCollection();
+            PageKeyboard.Focus(ConsumablesGrid);
         }
     }
 
     private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
     {
+        FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 130, 260);
         FilterGrid.Columns = e.NewSize.Width switch
         {
             < 720 => 2,

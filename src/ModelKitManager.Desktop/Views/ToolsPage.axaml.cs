@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ModelKitManager.Desktop.ViewModels;
+using ModelKitManager.Desktop.Controls;
 
 namespace ModelKitManager.Desktop.Views;
 
@@ -18,6 +19,10 @@ public sealed partial class ToolsPage : UserControl
     public ToolsPage()
     {
         InitializeComponent();
+        InventoryKeyboard.Attach(this, ToolsGrid, DetailsPanel,
+            () => (DataContext as ToolsListViewModel)?.ViewDetailsCommand,
+            () => _isCompactDetailsLayout, ApplyDetailsIntent,
+            () => CloseDetailsButton_OnClick(this, new RoutedEventArgs()));
         SizeChanged += OnPageSizeChanged;
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += OnAttachedToVisualTree;
@@ -105,12 +110,14 @@ public sealed partial class ToolsPage : UserControl
         if (_isCompactDetailsLayout)
         {
             ShowCompactCollection();
+            PageKeyboard.Focus(ToolsGrid);
         }
     }
 
     private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         var compact = e.NewSize.Width < CompactDetailsThreshold;
+        FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 130, 260);
         FilterGrid.Columns = e.NewSize.Width < 900 ? 2 : 4;
         if (compact == _isCompactDetailsLayout)
         {

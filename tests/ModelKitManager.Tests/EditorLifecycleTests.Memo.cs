@@ -27,9 +27,10 @@ public sealed partial class EditorLifecycleTests
         VerifyMemoPreviewAndLayout(driver);
 
         var form = new ModelKitManager.Desktop.Views.KitEditForm();
-        var sections = Assert.IsType<StackPanel>(Assert.IsType<ScrollViewer>(form.Content).Content).Children;
-        Assert.Contains("form-actions", Assert.IsType<Border>(sections[^1]).Classes);
-        Assert.Single(sections[^2].GetLogicalDescendants().OfType<MarkdownMemoEditor>());
+        var layout = Assert.IsType<Grid>(form.Content);
+        var sections = Assert.IsType<StackPanel>(Assert.IsType<ScrollViewer>(layout.Children[0]).Content).Children;
+        Assert.Contains("form-actions", Assert.IsType<Border>(layout.Children[1]).Classes);
+        Assert.Single(sections[^1].GetLogicalDescendants().OfType<MarkdownMemoEditor>());
     }
 
     private static void VerifyMemoInlineFormatting(MemoEditorDriver driver)

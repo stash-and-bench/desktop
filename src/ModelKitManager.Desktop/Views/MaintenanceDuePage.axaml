@@ -2,11 +2,12 @@
     x:Class="ModelKitManager.Desktop.Views.MaintenanceDuePage"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:ModelKitManager.Desktop.Controls">
+    xmlns:controls="using:ModelKitManager.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True">
 
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
     <Border Classes="command-bar">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
@@ -17,40 +18,50 @@
             <TextBlock Text="Refresh" />
           </StackPanel>
         </Button>
-      </Grid>
+      </controls:ResponsiveFormGrid>
     </Border>
 
     <Border Grid.Row="1" Classes="card" Padding="16,16,4,4">
-      <UniformGrid Columns="4">
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Due status" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding States}" SelectedItem="{Binding SelectedStateFilter}" Classes="form-input" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Tool category" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" Classes="form-input" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Maintenance type" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding MaintenanceTypes}" SelectedItem="{Binding SelectedMaintenanceTypeFilter}" Classes="form-input" HorizontalAlignment="Stretch">
-            <controls:WheelComboBox.ItemTemplate>
-              <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
-            </controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Filters" Classes="field-label" />
-          <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
-        </StackPanel>
-      </UniformGrid>
+      <Grid x:Name="FiltersLayout" RowDefinitions="Auto,*" RowSpacing="8" MaxHeight="200">
+        <ToggleButton Content="More filters and sorting" HorizontalAlignment="Left"
+            IsChecked="{Binding #FilterGrid.IsExpanded, Mode=TwoWay}"
+            AutomationProperties.Name="Show or hide secondary filters and sorting" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="8">
+            <controls:FilterPanel x:Name="FilterGrid" Columns="4">
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Due status" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding States}" SelectedItem="{Binding SelectedStateFilter}" Classes="form-input" HorizontalAlignment="Stretch" AutomationProperties.Name="Due status">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedCategoryFilter}">
+                <TextBlock Text="Tool category" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" Classes="form-input" HorizontalAlignment="Stretch" AutomationProperties.Name="Tool category">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedMaintenanceTypeFilter}">
+                <TextBlock Text="Maintenance type" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding MaintenanceTypes}" SelectedItem="{Binding SelectedMaintenanceTypeFilter}" Classes="form-input" HorizontalAlignment="Stretch" AutomationProperties.Name="Maintenance type">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Filters" Classes="field-label" />
+                <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </controls:FilterPanel>
+
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
     </Border>
 
     <Border Grid.Row="2" Classes="card">

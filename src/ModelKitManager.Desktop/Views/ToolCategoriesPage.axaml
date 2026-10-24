@@ -1,11 +1,15 @@
 <UserControl
     x:Class="ModelKitManager.Desktop.Views.ToolCategoriesPage"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ModelKitManager.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.NewCommand="{Binding NewCategoryCommand}"
+    controls:PageKeyboard.SaveCommand="{Binding SaveCommand}">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
     <Border Classes="command-bar">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
           <TextBlock Text="Add, rename, describe, order, activate, or delete tool categories." Classes="caption" Margin="0,2,0,0" />
@@ -19,10 +23,10 @@
             </StackPanel>
           </Button>
         </WrapPanel>
-      </Grid>
+      </controls:ResponsiveFormGrid>
     </Border>
 
-    <Grid Grid.Row="1" ColumnDefinitions="1.2*,*" ColumnSpacing="14">
+    <controls:ResponsiveManagerGrid Grid.Row="1" ColumnDefinitions="1.2*,*" ColumnSpacing="14">
       <Border Classes="card">
         <Grid RowDefinitions="Auto,*">
           <ProgressBar Classes="page-progress" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
@@ -55,34 +59,41 @@
       </Border>
 
       <Border Grid.Column="1" Classes="card" Padding="18">
-        <StackPanel Spacing="14">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="{Binding SaveButtonText}" Classes="section-title" />
-            <Button Grid.Column="1" Content="New" Command="{Binding NewCategoryCommand}" />
-          </Grid>
-          <StackPanel Spacing="5">
-            <TextBlock Text="Name *" Classes="field-label" />
-            <TextBox Text="{Binding Name}" Classes="form-input" MaxLength="100" />
-            <TextBlock Text="{Binding NameValidationMessage}" Classes="validation" IsVisible="{Binding HasNameValidationMessage}" />
+        <Grid RowDefinitions="*,Auto" RowSpacing="8">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="14">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SaveButtonText}" Classes="section-title" />
+                <Button Grid.Column="1" Content="New" Command="{Binding NewCategoryCommand}" />
+              </Grid>
+              <StackPanel Spacing="5">
+                <TextBlock Text="Name *" Classes="field-label" />
+                <TextBox Text="{Binding Name}" Classes="form-input edit-focus initial-focus" MaxLength="100" AutomationProperties.Name="Name *" AutomationProperties.HelpText="{Binding NameValidationMessage}" />
+                <TextBlock Text="{Binding NameValidationMessage}" Classes="validation" IsVisible="{Binding HasNameValidationMessage}" />
+              </StackPanel>
+              <StackPanel Spacing="5">
+                <TextBlock Text="Description" Classes="field-label" />
+                <TextBox Text="{Binding Description}" Classes="form-input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100" MaxLength="1000" AutomationProperties.Name="Description" AutomationProperties.HelpText="{Binding DescriptionValidationMessage}" />
+                <TextBlock Text="{Binding DescriptionValidationMessage}" Classes="validation" IsVisible="{Binding HasDescriptionValidationMessage}" />
+              </StackPanel>
+              <StackPanel Spacing="5">
+                <TextBlock Text="Sort order" Classes="field-label" />
+                <TextBox Text="{Binding SortOrderText}" Classes="form-input" AutomationProperties.Name="Sort order" AutomationProperties.HelpText="{Binding SortOrderValidationMessage}" />
+                <TextBlock Text="{Binding SortOrderValidationMessage}" Classes="validation" IsVisible="{Binding HasSortOrderValidationMessage}" />
+              </StackPanel>
+              <CheckBox Content="Active" IsChecked="{Binding IsActive}" />
+
+            </StackPanel>
+          </ScrollViewer>
+          <StackPanel Grid.Row="1" Spacing="6">
+            <TextBlock Text="{Binding FormValidationMessage}" Classes="validation" IsVisible="{Binding HasFormValidationMessage}" TextWrapping="Wrap" />
+            <WrapPanel Orientation="Horizontal">
+              <Button Content="{Binding SaveButtonText}" Classes="primary" Command="{Binding SaveCommand}" Margin="0,0,8,0" />
+              <Button Content="Delete" Classes="danger" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsEditMode}" />
+            </WrapPanel>
           </StackPanel>
-          <StackPanel Spacing="5">
-            <TextBlock Text="Description" Classes="field-label" />
-            <TextBox Text="{Binding Description}" Classes="form-input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100" MaxLength="1000" />
-            <TextBlock Text="{Binding DescriptionValidationMessage}" Classes="validation" IsVisible="{Binding HasDescriptionValidationMessage}" />
-          </StackPanel>
-          <StackPanel Spacing="5">
-            <TextBlock Text="Sort order" Classes="field-label" />
-            <TextBox Text="{Binding SortOrderText}" Classes="form-input" />
-            <TextBlock Text="{Binding SortOrderValidationMessage}" Classes="validation" IsVisible="{Binding HasSortOrderValidationMessage}" />
-          </StackPanel>
-          <CheckBox Content="Active" IsChecked="{Binding IsActive}" />
-          <TextBlock Text="{Binding FormValidationMessage}" Classes="validation" IsVisible="{Binding HasFormValidationMessage}" TextWrapping="Wrap" />
-          <WrapPanel Orientation="Horizontal">
-            <Button Content="{Binding SaveButtonText}" Classes="primary" Command="{Binding SaveCommand}" Margin="0,0,8,0" />
-            <Button Content="Delete" Classes="danger" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsEditMode}" />
-          </WrapPanel>
-        </StackPanel>
+        </Grid>
       </Border>
-    </Grid>
+    </controls:ResponsiveManagerGrid>
   </Grid>
 </UserControl>

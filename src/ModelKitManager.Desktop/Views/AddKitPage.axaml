@@ -2,11 +2,14 @@
     x:Class="ModelKitManager.Desktop.Views.AddKitPage"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:views="using:ModelKitManager.Desktop.Views">
+    xmlns:views="using:ModelKitManager.Desktop.Views"
+    xmlns:controls="using:ModelKitManager.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.SaveCommand="{Binding SaveCommand}">
 
   <Grid RowDefinitions="Auto,*" RowSpacing="16">
     <Border Classes="command-bar">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding LookupSummary}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
@@ -18,7 +21,7 @@
             <TextBlock Text="Reload lookups" />
           </StackPanel>
         </Button>
-      </Grid>
+      </controls:ResponsiveFormGrid>
     </Border>
 
     <views:KitEditForm Grid.Row="1" />

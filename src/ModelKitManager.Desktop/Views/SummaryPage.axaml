@@ -1,12 +1,13 @@
 <UserControl
     x:Class="ModelKitManager.Desktop.Views.SummaryPage"
     xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
   <UserControl.Resources>
     <DataTemplate x:Key="KitBreakdownTemplate">
       <Button Command="{Binding OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-              Margin="0,0,0,8" ToolTip.Tip="Open matching kits">
+          Margin="0,0,0,8" ToolTip.Tip="Open matching kits">
         <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
           <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
           <TextBlock Grid.Column="1" Text="{Binding CountText}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
@@ -20,7 +21,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="16">
       <Border Classes="command-bar">
-        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <StackPanel VerticalAlignment="Center">
             <TextBlock Text="{Binding RefreshedAtText}" FontWeight="SemiBold" />
             <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
@@ -42,7 +43,7 @@
               Classes="page-progress"
               IsIndeterminate="True"
               IsVisible="{Binding IsBusy}" />
-        </Grid>
+        </controls:ResponsiveFormGrid>
       </Border>
 
       <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
