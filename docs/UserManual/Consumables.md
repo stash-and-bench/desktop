@@ -10,7 +10,7 @@
 4. Choose **Sort by** and optionally **Descending**.
 5. Select a row to load its details.
 
-Sort choices are **Name**, **Category**, **Manufacturer**, **Stock status**, **Expiration date**, and **Purchase date**. Select **Clear all** to return to name order with no filters.
+Sort choices are **Name**, **Category**, **Manufacturer**, **Stock status**, **Expiration date**, and **Purchase date**. Select **All Consumables** to return to name order with no filters. The command bar identifies the current preset and whether additional filters are active.
 
 <!-- SCREENSHOT: SS-016 | Consumables showing Low stock and Categories, all filters, Low or out of stock, thumbnails, stock and expiration columns, and row actions -->
 
@@ -100,10 +100,11 @@ Use **Not tracked** when the item should not participate in stock-status or low-
 
 ## Find low and out-of-stock items
 
-There are two similarly named presets with different scope:
+The stock filters have explicit scopes:
 
-- **Low Stock** in the left navigation shows only items whose computed state is **Low stock**.
-- **Low stock** at the top of **Consumables**, and the **Low or out of stock** checkbox, show both **Low stock** and **Out of stock** items.
+- **Low Stock** in the left navigation and **Low stock** at the top of **Consumables** both show only items whose computed state is **Low stock**, excluding **Out of stock**.
+- The **Low or out of stock** checkbox includes both states. Choosing a specific **Stock status** clears this checkbox, and enabling the checkbox clears that specific status.
+- **All Consumables** clears all stock, expiration, search, and lookup filters.
 
 Summary's **Low stock** card uses the left-navigation behavior and shows only Low stock. Summary's **Out of stock** card opens that exact state separately.
 
@@ -113,15 +114,17 @@ Summary's **Low stock** card uses the left-navigation behavior and shows only Lo
 
 For an exact-quantity item:
 
-1. Select **+1** to add one, or **-1** / **Use one** to subtract one.
-2. To replace the count, enter a nonnegative value in **Set quantity** and select **Set**.
+1. Select **+1** to add one in the unit shown beside the controls, or **-1** / **Use one** to subtract one in that unit.
+2. To replace the quantity, enter a nonnegative value in **Set quantity** and select **Set**. Fractional quantities are supported without rounding; use your local decimal separator or a decimal point, without thousands separators.
+
+**-1** and **Use one** require at least 1 unit and are disabled at zero or for a quantity below 1. Use **Set** to consume part of a unit. At zero, use **+1** or **Set** to add stock first.
 
 For an approximate-level item:
 
 1. Choose the new level.
 2. Select **Set level**.
 
-The update is saved immediately through the normal consumable validation. A quantity cannot go below zero.
+The update is saved immediately after full consumable validation. A quantity cannot go below zero. Conflicting actions are disabled while an update is pending. If another connection changes the record during validation, the action reports a conflict; refresh and retry. The current filters are reapplied after saving, so an item that no longer matches leaves the list and its selected details close. Values belonging to inactive tracking modes remain stored.
 
 > **No stock history is created.** Quick actions overwrite the current stock value. There is no undo or adjustment log.
 

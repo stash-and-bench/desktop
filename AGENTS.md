@@ -237,8 +237,19 @@ history:
   through a 32-entry, idle-expiring cache. Never add photo content to normal
   consumable list/details projections or eager-load the photo navigation.
 - Exact quantities support increment, decrement/use-one, and set-quantity
-  actions; approximate stock supports setting its level. These actions use the
-  normal validated update path and deliberately do not create stock history.
+  actions; approximate stock supports setting its level. Quick actions validate
+  the complete proposed consumable, then conditionally update only stock and its
+  timestamp through `TryUpdateConsumableStockAsync`. Compare every scalar in the
+  original snapshot, not just `UpdatedAt`: fixed or equal timestamps must still
+  detect conflicts. Extend that comparison when adding consumable fields. Never
+  use an unconditional entity update for quick actions or add stock history.
+  Capture the target ID and inputs before publishing busy state or awaiting;
+  share an exclusive mutation guard across stock, delete, and relationship
+  actions. Refresh preserves the current selection by ID and clears ordinary
+  details when an adjustment filters the item out. Both Low Stock entry points
+  exclude Out of Stock; the separately labeled Low or out of stock filter
+  includes both. All Consumables clears every filter. Quantity controls display
+  units and disable subtract-one actions below one, retaining fractional values.
 - `ConsumableCategoriesViewModel` and `ConsumableCategoriesPage` manage category
   name, description, sort order, and active state. Referenced category deletion
   is blocked through `WorkshopLookupService`. Startup seeds only missing
