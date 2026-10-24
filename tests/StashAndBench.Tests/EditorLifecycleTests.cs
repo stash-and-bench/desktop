@@ -207,6 +207,7 @@ public sealed partial class EditorLifecycleTests
             try
             {
                 AppBuilder.Configure<RelationshipLayoutApplication>().UsePlatformDetect().SetupWithoutStarting();
+                VerifyWorkshopLookupSelection();
                 VerifyKitNameColumnWidth();
                 VerifyMinimumKitListHeight();
                 VerifyPhotoPreviewWindows();
@@ -626,7 +627,7 @@ public sealed partial class EditorLifecycleTests
         var services = fixture.Services;
         _ = services.GetRequiredService<NavigationViewModel>();
         var due = services.GetRequiredService<MaintenanceDueViewModel>();
-        var manager = services.GetRequiredService<ToolCategoriesViewModel>();
+        var manager = services.GetRequiredService<WorkshopLookupsViewModel>();
         await due.InitializeAsync();
         var original = due.Categories.First();
         due.SelectedCategoryFilter = original;
@@ -635,8 +636,8 @@ public sealed partial class EditorLifecycleTests
         await due.ReloadAsync();
         Assert.Same(original, due.SelectedCategoryFilter);
 
-        await manager.InitializeAsync();
-        manager.SelectedCategory = manager.Categories.Single(category => category.Id == original.Id);
+        await manager.InitializeAsync(lookupType: WorkshopLookupType.ToolCategory);
+        manager.SelectedValue = manager.Values.Single(category => category.Id == original.Id);
         manager.Name = "Renamed maintenance category";
         manager.IsActive = false;
         await manager.SaveCommand.ExecuteAsync(null);
@@ -656,14 +657,14 @@ public sealed partial class EditorLifecycleTests
         due.SelectedCategoryFilter = due.Categories.Single(category => category.Name == "New unused category");
         await due.ReloadAsync();
         await manager.InitializeAsync();
-        manager.SelectedCategory = manager.Categories.Single(category => category.Id == due.SelectedCategoryFilter.Id);
+        manager.SelectedValue = manager.Values.Single(category => category.Id == due.SelectedCategoryFilter.Id);
         fixture.Dialogs.Confirm = true;
         await manager.DeleteCommand.ExecuteAsync(null);
         Assert.Null(due.SelectedCategoryFilter);
         Assert.DoesNotContain(due.Categories, category => category.Name == "New unused category");
         Assert.NotNull(due.SelectedStateFilter);
         Assert.NotNull(due.SelectedMaintenanceTypeFilter);
-        manager.NewCategoryCommand.Execute(null);
+        manager.NewValueCommand.Execute(null);
         manager.Name = "Created category";
         await manager.SaveCommand.ExecuteAsync(null);
         Assert.Contains(due.Categories, category => category.Name == "Created category");
@@ -848,15 +849,15 @@ public sealed partial class EditorLifecycleTests
         using var fixture = new Fixture(seedInventory: false);
         var services = fixture.Services;
         var navigation = services.GetRequiredService<NavigationViewModel>();
-        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.StorageLocations));
-        var manager = services.GetRequiredService<StorageLocationsViewModel>();
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.WorkshopLookups));
+        var manager = services.GetRequiredService<WorkshopLookupsViewModel>();
         Assert.Same(manager, navigation.CurrentPage);
-        Assert.Empty(manager.Locations);
+        Assert.Empty(manager.Values);
         manager.Name = "  Bench  ";
         manager.Description = "  Beside the window  ";
         manager.SortOrderText = "-5";
         await manager.SaveCommand.ExecuteAsync(null);
-        var location = Assert.Single(manager.Locations);
+        var location = Assert.Single(manager.Values);
         Assert.Equal("Bench", location.Name);
         Assert.Equal("Beside the window", location.Description);
         Assert.Equal(-5, location.SortOrder);
@@ -929,18 +930,18 @@ public sealed partial class EditorLifecycleTests
         Assert.False(tool.SelectedStorageLocation!.IsActive);
         Assert.False(consumable.SelectedStorageLocation!.IsActive);
         manager.SearchText = "DESCRIPTION";
-        Assert.Single(manager.Locations);
+        Assert.Single(manager.Values);
         manager.SearchText = "missing";
-        Assert.Empty(manager.Locations);
+        Assert.Empty(manager.Values);
         manager.SearchText = null;
-        manager.SelectedLocation = manager.Locations.Single();
+        manager.SelectedValue = manager.Values.Single();
         await manager.DeleteCommand.ExecuteAsync(null);
-        Assert.Single(manager.Locations); // confirmation defaults to Cancel
+        Assert.Single(manager.Values); // confirmation defaults to Cancel
         fixture.Dialogs.Confirm = true;
         await manager.DeleteCommand.ExecuteAsync(null);
         Assert.Contains("clears its assignments", fixture.Dialogs.LastConfirmation);
         Assert.Contains("Inventory records will not be deleted", fixture.Dialogs.LastConfirmation);
-        Assert.Empty(manager.Locations);
+        Assert.Empty(manager.Values);
         Assert.Null(tool.SelectedStorageLocation);
         Assert.Null(consumable.SelectedStorageLocation);
         Assert.Empty(tools.StorageLocations);
@@ -988,12 +989,12 @@ public sealed partial class EditorLifecycleTests
             await consumable.SelectPhotoCommand.ExecuteAsync(null);
         }
         Assert.True(await navigation.OpenStorageLocationsAsync());
-        var manager = services.GetRequiredService<StorageLocationsViewModel>();
+        var manager = services.GetRequiredService<WorkshopLookupsViewModel>();
         Assert.Same(manager, navigation.CurrentPage);
         Assert.True(manager.ReturnsToEditor);
         manager.Name = "New drawer";
         await manager.SaveCommand.ExecuteAsync(null);
-        var location = Assert.Single(manager.Locations);
+        var location = Assert.Single(manager.Values);
         // Navigation and close must still protect the suspended draft.
         Assert.False(await navigation.NavigateToPageAsync(NavigationPageKey.Kits));
         Assert.False(await navigation.CanCloseAsync());
@@ -1029,28 +1030,28 @@ public sealed partial class EditorLifecycleTests
         using var fixture = new Fixture();
         var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
         Assert.True(await navigation.OpenStorageLocationsAsync());
-        var manager = fixture.Services.GetRequiredService<StorageLocationsViewModel>();
+        var manager = fixture.Services.GetRequiredService<WorkshopLookupsViewModel>();
         manager.Name = "Bench";
         await manager.SaveCommand.ExecuteAsync(null);
-        manager.NewLocationCommand.Execute(null);
+        manager.NewValueCommand.Execute(null);
         manager.Name = "Drawer";
         await manager.SaveCommand.ExecuteAsync(null);
-        manager.SelectedLocation = manager.Locations.First();
+        manager.SelectedValue = manager.Values.First();
         var confirmation = new TaskCompletionSource<bool>();
         fixture.Dialogs.ConfirmOverride = () => confirmation.Task;
         var deletion = manager.DeleteCommand.ExecuteAsync(null);
         Assert.True(manager.IsBusy);
         Assert.False(manager.SaveCommand.CanExecute(null));
         Assert.False(manager.RefreshCommand.CanExecute(null));
-        Assert.False(manager.NewLocationCommand.CanExecute(null));
+        Assert.False(manager.NewValueCommand.CanExecute(null));
         Assert.False(manager.CloseCommand.CanExecute(null));
         Assert.False(await navigation.NavigateToPageAsync(NavigationPageKey.Kits));
         Assert.False(await navigation.CanCloseAsync());
-        manager.SelectedLocation = manager.Locations.Last();
+        manager.SelectedValue = manager.Values.Last();
         confirmation.SetResult(true);
         await deletion;
         Assert.False(manager.IsBusy);
-        Assert.Equal(2, manager.Locations.Count);
+        Assert.Equal(2, manager.Values.Count);
         var lookups = fixture.Services.GetRequiredService<IWorkshopLookupService>();
         Assert.Equal(2, (await lookups.ListAsync(WorkshopLookupType.StorageLocation)).Count);
         Assert.Empty(fixture.Dialogs.Errors);
@@ -1074,7 +1075,7 @@ public sealed partial class EditorLifecycleTests
         pending.SetResult([]);
         Assert.False(await opening);
         Assert.False(editor.IsSessionReady);
-        Assert.IsNotType<StorageLocationsViewModel>(navigation.CurrentPage);
+        Assert.IsNotType<WorkshopLookupsViewModel>(navigation.CurrentPage);
         Assert.Empty(fixture.Dialogs.Errors);
     }
 
@@ -1084,13 +1085,13 @@ public sealed partial class EditorLifecycleTests
         using var fixture = new Fixture();
         var services = fixture.Services;
         _ = services.GetRequiredService<NavigationViewModel>();
-        var manager = services.GetRequiredService<StorageLocationsViewModel>();
+        var manager = services.GetRequiredService<WorkshopLookupsViewModel>();
         Assert.True(await manager.InitializeAsync());
         manager.SortOrderText = "1.5";
         await manager.SaveCommand.ExecuteAsync(null);
         Assert.True(manager.HasNameValidationMessage);
         Assert.True(manager.HasSortOrderValidationMessage);
-        Assert.Empty(manager.Locations);
+        Assert.Empty(manager.Values);
         manager.Name = "Cabinet";
         manager.SortOrderText = "10";
         manager.Description = new string('x', 1001);
@@ -1098,20 +1099,20 @@ public sealed partial class EditorLifecycleTests
         Assert.True(manager.HasDescriptionValidationMessage);
         manager.Description = "Upper shelf";
         await manager.SaveCommand.ExecuteAsync(null);
-        var cabinetId = manager.SelectedLocation!.Id;
-        manager.NewLocationCommand.Execute(null);
+        var cabinetId = manager.SelectedValue!.Id;
+        manager.NewValueCommand.Execute(null);
         manager.Name = "  cABINET  ";
         await manager.SaveCommand.ExecuteAsync(null);
         Assert.True(manager.HasNameValidationMessage);
-        Assert.Single(manager.Locations);
+        Assert.Single(manager.Values);
         manager.Name = "Drawer";
         manager.SortOrderText = "-1";
         await manager.SaveCommand.ExecuteAsync(null);
-        Assert.Equal(new[] { "Drawer", "Cabinet" }, manager.Locations.Select(value => value.Name));
+        Assert.Equal(new[] { "Drawer", "Cabinet" }, manager.Values.Select(value => value.Name));
         manager.Name = "CABINET";
         await manager.SaveCommand.ExecuteAsync(null);
         Assert.True(manager.HasNameValidationMessage);
-        manager.SelectedLocation = manager.Locations.Single(value => value.Id == cabinetId);
+        manager.SelectedValue = manager.Values.Single(value => value.Id == cabinetId);
         manager.IsActive = false;
         await manager.SaveCommand.ExecuteAsync(null);
         Assert.True(await services.GetRequiredService<ToolEditViewModel>().StartNewAsync());

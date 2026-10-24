@@ -25,9 +25,6 @@
     <DataTemplate DataType="{x:Type vm:ToolEditViewModel}">
       <views:ToolEditPage />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:ToolCategoriesViewModel}">
-      <views:ToolCategoriesPage />
-    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:MaintenanceEditViewModel}">
       <views:MaintenanceEditPage />
     </DataTemplate>
@@ -40,11 +37,8 @@
     <DataTemplate DataType="{x:Type vm:ConsumableEditViewModel}">
       <views:ConsumableEditPage />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:StorageLocationsViewModel}">
-      <views:StorageLocationsPage />
-    </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:ConsumableCategoriesViewModel}">
-      <views:ConsumableCategoriesPage />
+    <DataTemplate DataType="{x:Type vm:WorkshopLookupsViewModel}">
+      <views:WorkshopLookupsPage />
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ToolConsumableRelationshipEditViewModel}">
       <views:ToolConsumableRelationshipEditPage />

@@ -1006,7 +1006,7 @@ public sealed partial class ConsumableEditViewModel
         var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, false, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _locationValues = locations;
-        SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, locations,
+        SelectedStorageLocation = LookupChoices.ReplaceWorkshopValues(StorageLocations, locations,
             IsSessionReady ? SelectedStorageLocation : null);
         _lookupsLoaded = true;
     }
@@ -1021,13 +1021,21 @@ public sealed partial class ConsumableEditViewModel
             SelectedSeller = LookupChoices.Replace(Sellers, sellers, SelectedSeller, true);
         }, cancellationToken);
 
+    public Task RefreshCategoriesAsync(CancellationToken cancellationToken = default) =>
+        RefreshSessionLookupsAsync(async token =>
+        {
+            var categories = await _workshopLookups.ListAsync(WorkshopLookupType.ConsumableCategory, false, token);
+            token.ThrowIfCancellationRequested();
+            SelectedCategory = LookupChoices.ReplaceWorkshopValues(Categories, categories, SelectedCategory);
+        }, cancellationToken);
+
     public Task RefreshStorageLocationsAsync(int? chooseId = null, CancellationToken cancellationToken = default) =>
         RefreshSessionLookupsAsync(async token =>
         {
             var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, false, token);
             token.ThrowIfCancellationRequested();
             _locationValues = locations;
-            SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, locations, SelectedStorageLocation, chooseId);
+            SelectedStorageLocation = LookupChoices.ReplaceWorkshopValues(StorageLocations, locations, SelectedStorageLocation, chooseId);
         }, cancellationToken);
 
     private void ApplyConsumable(Consumable consumable)
@@ -1054,7 +1062,7 @@ public sealed partial class ConsumableEditViewModel
         MinimumQuantityText = FormatQuantity(consumable.MinimumQuantity);
         TargetQuantityText = FormatQuantity(consumable.TargetQuantity);
         PackageSizeText = FormatQuantity(consumable.PackageSize);
-        SelectedStorageLocation = LookupChoices.ReplaceLocations(StorageLocations, _locationValues,
+        SelectedStorageLocation = LookupChoices.ReplaceWorkshopValues(StorageLocations, _locationValues,
             _locationValues.FirstOrDefault(value => value.Id == consumable.StorageLocationId));
         SelectedSeller = FindOrAdd(
             Sellers,

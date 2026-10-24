@@ -111,10 +111,11 @@ behavior in Desktop.
 The main navigation is owned by `NavigationViewModel`:
 
 - Primary pages: Kits, Summary, Add Kit, and Lookups.
-- Workshop pages: Tools, Consumables, Maintenance Due, Low Stock, and Storage
-  Locations. Low Stock is a predefined Consumables filter, not a separate
-  inventory. Tool and
-  consumable editors, both category managers, the maintenance editor, and the
+- Workshop pages: Tools, Consumables, Maintenance Due, Low Stock, and Lookups.
+  Workshop Lookups manages Storage Locations, Tool Categories, and Consumable
+  Categories through one type selector, matching Collection Lookups. Low Stock
+  is a predefined Consumables filter, not a separate inventory. Tool and
+  consumable editors, the maintenance editor, and the
   shared tool-consumable relationship editor are hidden subpages reached from
   those pages.
 - Utility pages: Import, Export, and Backup. Settings is a single, non-expandable
@@ -259,9 +260,9 @@ history:
 - `ToolEditViewModel` and `ToolEditPage` provide create/edit validation,
   currency conversion, shared manufacturer/seller/location selection, and
   Markdown notes.
-- `ToolCategoriesViewModel` and `ToolCategoriesPage` manage category name,
-  description, sort order, and active state. Category deletion must use
-  `WorkshopLookupService`, which explicitly blocks referenced categories.
+- Tool category management opens the Tool Categories type in Workshop Lookups.
+  Category deletion must use `WorkshopLookupService`, which explicitly blocks
+  referenced categories.
 - The Tool details pane shows maintenance tracking, the active maintenance
   summary, total costs grouped by representable currency, and complete
   newest-first history with an Active maintenance record badge and an explanation
@@ -338,21 +339,34 @@ history:
   exclude Out of Stock; the separately labeled Low or out of stock filter
   includes both. All Consumables clears every filter. Quantity controls display
   units and disable subtract-one actions below one, retaining fractional values.
-- `ConsumableCategoriesViewModel` and `ConsumableCategoriesPage` manage category
-  name, description, sort order, and active state. Referenced category deletion
-  is blocked through `WorkshopLookupService`. Startup seeds only missing
+- Consumable category management opens the Consumable Categories type in
+  Workshop Lookups. Referenced category deletion is blocked through
+  `WorkshopLookupService`. Startup seeds only missing
   suggested category names and never overwrites existing rows.
-- `StorageLocationsViewModel` and `StorageLocationsPage` manage the shared flat
-  locations through `WorkshopLookupService`, including name/description search,
-  sort order, and active state. Deletion confirms that assignments are cleared
-  while inventory records are kept. Successful mutations await refreshes of
-  both Workshop lists and editor location choices. Filters include inactive
+- `WorkshopLookupsViewModel` and `WorkshopLookupsPage` manage all three Workshop
+  lookup types through `WorkshopLookupService`, with per-type active/inactive
+  counts, name/description search, Show inactive, quick add, a full editor for
+  name/description/sort order/active state, and confirmed activation/deletion.
+  Below 680 logical pixels the type sidebar becomes a dropdown so the manager
+  retains the page width; its list/editor still uses `ResponsiveManagerGrid`.
+  Root both manager panes' DataContext at the page so reparenting them into
+  compact tabs cannot clear the selected value or the current edit fields.
+  Grid selection flows back only for an actual row; transient null selections
+  during reparenting must not clear the model. New/Clear and filtering clear it.
+  Type changes clear the selection and draft; pending confirmations and results
+  must match their captured type, version, and row. Successful mutations await
+  the affected inventory lists and editor choices; tool category changes also
+  refresh Maintenance Due. Category refreshes retain assigned inactive values
+  with current metadata without resetting editor drafts or baselines.
+  Storage-location deletion confirms that assignments are cleared while
+  inventory records are kept. Filters include inactive
   locations; editors retain only their assigned inactive location with current
   metadata. Deleted locations must disappear from editor choices.
-- Storage Locations is reachable from Workshop and the tool/consumable editors.
+- Storage Locations is reachable from Workshop Lookups and the tool/consumable editors.
   `NavigationViewModel` keeps the originating editor session alive during this
   excursion and applies the selected active location on return, preserving the
-  draft, dirty baseline, and pending photo. Other navigation and application
+  draft, dirty baseline, and pending photo. Returning from a category type must
+  never apply its selected ID as a storage location. Other navigation and application
   close still guard the suspended draft. The manager blocks departure during
   lookup mutations and their consumer refreshes.
 - Tool details group linked consumables as Required, Replacement Parts,
