@@ -48,7 +48,14 @@
               </DataTemplate>
             </controls:WheelComboBox.ItemTemplate>
           </controls:WheelComboBox>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="Exchange rates" Classes="section-title" />
           <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding CachedRatesDescription}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding CachedRateValues}" TextWrapping="Wrap" />
+          <HyperlinkButton Content="Rates By Exchange Rate API" NavigateUri="https://www.exchangerate-api.com" HorizontalAlignment="Left" Padding="0" />
         </StackPanel>
       </StackPanel>
     </Border>

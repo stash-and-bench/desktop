@@ -39,7 +39,7 @@ public sealed class CurrencyConversionService
         var supportedCurrencyCodes = CurrencyOptionsValidator.GetSupportedCurrencyCodes(_options);
         if (!supportedCurrencyCodes.Contains(sourceCurrency.Value, StringComparer.Ordinal))
         {
-            return Failure($"Exchange rate for {sourceCurrency.Value} is unavailable in the fixed mock rates.");
+            return Failure($"Exchange rate for {sourceCurrency.Value} is unavailable.");
         }
 
         try
@@ -67,12 +67,12 @@ public sealed class CurrencyConversionService
                 CostEur = costEur,
                 CostLocal = costLocal,
                 LocalCurrencyCode = localCurrencyCode,
-                ExchangeRateUpdatedAt = rates.RetrievedAt
+                ExchangeRateUpdatedAt = rates.UpdatedAt ?? rates.RetrievedAt
             };
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            return Failure($"Could not fetch exchange rates: {ex.Message}");
+            return Failure("Could not fetch exchange rates. Check your internet connection and try again. Existing converted amounts have been kept.");
         }
     }
 

@@ -31,7 +31,7 @@ After a successful save, the application returns to **Kits** and reloads the lis
 | **Original cost amount** | Required nonnegative number. |
 | **Original cost currency** | Required. Choices include USD, EUR, UAH, PLN, DKK, GBP, CAD, and JPY; an assigned historical code is retained when editing. |
 | **Cost USD**, **Cost EUR**, **Cost [local currency]** | Saved nonnegative values. They may be entered directly or filled by recalculation. |
-| **Exchange rate updated at** | Time recorded when converted values were recalculated. |
+| **Exchange rate updated at** | Source update time of the rates used for conversion. |
 | **Memo** | Optional formatted text; up to 4,000 characters. |
 
 If a required value is unavailable, add or reactivate it on **Lookups**, return to the editor, and select **Reload lookups**. See [Use Summary and manage kit reference data](SummaryAndLookups.md).
@@ -61,20 +61,11 @@ To calculate the saved values:
 4. Check the USD, EUR, local-currency, and update-time fields.
 5. Save the kit.
 
-The application currently uses fixed rates relative to USD:
+Recalculation fetches rates from the free [ExchangeRate-API](https://www.exchangerate-api.com), with no account or API key required. The rates are stored in desktop settings and reused for six hours, including after restarting the app. The source publishes daily rates. Settings shows the cached values, when they were fetched, and when the cache expires.
 
-| Currency | Fixed rate |
-| -------- | ---------- |
-| USD | 1.00 |
-| EUR | 0.92 |
-| UAH | 41.00 |
-| PLN | 3.95 |
-| DKK | 6.86 |
-| GBP | 0.78 |
-| CAD | 1.37 |
-| JPY | 157.00 |
+When the cache is missing or expired, recalculation requires internet access. If fetching fails, the editor shows an error and keeps the existing converted amounts. Retry when the connection is available.
 
-These fixed mock rates are not live financial quotes. Conversion divides the original amount by its USD-relative rate, multiplies by the target rate, then rounds to two decimal places away from zero. The timestamp records calculation time. Unsupported source or target currencies are rejected instead of receiving a 1:1 rate.
+Conversion divides the original amount by its USD-relative rate, multiplies by the target rate, then rounds to two decimal places away from zero. The record's rate timestamp identifies the source's rate update time. Unsupported source or target currencies are rejected instead of receiving a 1:1 rate.
 
 Changing the local currency in **Settings** affects new empty entries and future explicit recalculations. Saved costs keep their currency labels, and unrelated edits preserve original purchase values and decimal precision. Open and explicitly recalculate a record when you want a new saved local-currency value. A historical amount without a currency is shown as **Currency unspecified**; recalculation can replace it with a known amount/currency pair before saving.
 

@@ -222,14 +222,19 @@ include:
 - `Currency:BaseCurrencies` for tracked base currencies.
 - `Currency:LocalCurrency` for the local converted cost column.
 - `Currency:DefaultOriginalCurrency` for new kit entries.
-- `Currency:ExchangeRateApiBaseUrl` for a future live exchange-rate provider.
+- `Currency:ExchangeRateApiBaseUrl` for the exchange-rate API base URL
+  (default `https://open.er-api.com/v6/`).
 - `ConsumablePhotos:MaximumSourceFileSizeBytes`,
   `MaximumSourcePixelCount`, `MaximumStoredImageDimension`,
   `MaximumStoredImageSizeBytes`, `ThumbnailMaximumDimension`, and
   `MaximumThumbnailSizeBytes` for validated photo-processing limits.
 
-The current application service registration uses `MockExchangeRateProvider`,
-which provides fixed local conversion rates until a real provider is wired in.
+Explicit currency recalculation uses the free, keyless
+[ExchangeRate-API](https://www.exchangerate-api.com/docs/free). Rates are saved
+in `desktop-settings.json` and reused for six hours, including after restart.
+The source publishes daily rates. A missing or expired cache requires internet
+access; failed refreshes retain the record's converted amounts. Settings shows
+cached rates and their fetch/expiry times.
 
 ## Importing Scalemates Data
 
@@ -273,8 +278,9 @@ The initial Workshop release deliberately defers:
 - Specialized paint inventory
 - Consumable import
 
-The app remains fully offline. It does not run background maintenance or stock
-jobs and does not automatically change stock from relationships.
+The catalog works offline; currency recalculation needs internet access when
+its six-hour rate cache is missing or expired. The app does not run background
+maintenance or stock jobs and does not automatically change stock from relationships.
 
 ## Database Migrations
 

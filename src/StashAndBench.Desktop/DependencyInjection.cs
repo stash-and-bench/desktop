@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StashAndBench.Application;
+using StashAndBench.Application.Currencies;
 using StashAndBench.Desktop.Configuration;
 using StashAndBench.Desktop.Services;
 using StashAndBench.Desktop.ViewModels;
 using StashAndBench.Desktop.Views;
 using StashAndBench.Infrastructure;
+using StashAndBench.Infrastructure.Currencies;
 using StashAndBench.Infrastructure.Persistence;
 
 namespace StashAndBench.Desktop;
@@ -24,6 +26,9 @@ public static class DependencyInjection
             services.AddApplication(DesktopOptionsConfiguration.Load(paths.ConfigurationPath));
             services.AddOptions(desktopSettings);
             services.AddInfrastructure(paths.DatabasePath);
+            services.AddSingleton<IExchangeRateProvider>(provider => new CachedExchangeRateProvider(
+                provider.GetRequiredService<ExchangeRateApiProvider>(), desktopSettings,
+                provider.GetRequiredService<TimeProvider>()));
 
             services.AddSingleton<IUserDialogService, UserDialogService>();
             services.AddSingleton<IExternalLinkService, ExternalLinkService>();

@@ -167,6 +167,7 @@
                     HorizontalAlignment="Left"
                     Command="{Binding RecalculateCurrenciesCommand}" />
                 <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
+                <HyperlinkButton Content="Rates By Exchange Rate API" NavigateUri="https://www.exchangerate-api.com" HorizontalAlignment="Left" Padding="0" />
                 <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
               </StackPanel>
 

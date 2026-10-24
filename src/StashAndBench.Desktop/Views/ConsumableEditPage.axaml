@@ -184,6 +184,7 @@
             <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" />
             <Button Content="Recalculate using preferred currency" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
             <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
+            <HyperlinkButton Content="Rates By Exchange Rate API" NavigateUri="https://www.exchangerate-api.com" HorizontalAlignment="Left" Padding="0" />
           </StackPanel>
         </Border>
 

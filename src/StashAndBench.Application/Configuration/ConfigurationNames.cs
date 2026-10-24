@@ -21,6 +21,7 @@ public static class ConfigurationNames
         public const string LocalCurrency = "LocalCurrency";
         public const string DefaultOriginalCurrency = "DefaultOriginalCurrency";
         public const string ExchangeRateApiBaseUrl = "ExchangeRateApiBaseUrl";
+        public const string ExchangeRates = "ExchangeRates";
         public const string MaximumSourceFileSizeBytes = "MaximumSourceFileSizeBytes";
         public const string MaximumSourcePixelCount = "MaximumSourcePixelCount";
         public const string MaximumStoredImageDimension = "MaximumStoredImageDimension";

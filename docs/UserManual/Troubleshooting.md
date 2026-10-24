@@ -68,7 +68,7 @@ Only absolute HTTP and HTTPS addresses are supported. Edit the record, correct t
 
 Converted costs are saved values, not live calculations. Changing local currency or refreshing Summary does not rewrite them.
 
-Edit the record, enter the original amount and currency, select **Recalculate using preferred currency**, then save. The original purchase values remain intact, and the local amount and its currency code are replaced together using the fixed mock rates shown in the editor.
+Edit the record, enter the original amount and currency, select **Recalculate using preferred currency**, then save. The original purchase values remain intact, and the local amount and its currency code are replaced together using online rates cached in settings for six hours. If the cache is missing or expired, check your internet connection and retry; fetching failures keep existing converted amounts.
 
 ### Summary totals do not match original costs
 

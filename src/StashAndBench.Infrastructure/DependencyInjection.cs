@@ -3,8 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using StashAndBench.Application.Backup;
 using StashAndBench.Application.ConsumablePhotos;
+using StashAndBench.Application.Currencies;
 using StashAndBench.Application.Persistence;
 using StashAndBench.Infrastructure.Backup;
+using StashAndBench.Infrastructure.Currencies;
 using StashAndBench.Infrastructure.Images;
 using StashAndBench.Infrastructure.Persistence;
 
@@ -21,6 +23,10 @@ public static class DependencyInjection
             services.AddSingleton(_ => new ModelKitDatabaseOptions(
                 StashAndBenchDatabase.EnsureDatabaseDirectory(databasePath)));
             services.TryAddSingleton(TimeProvider.System);
+            services.TryAddSingleton(provider => new ExchangeRateApiProvider(
+                new HttpClient { Timeout = TimeSpan.FromSeconds(15) },
+                provider.GetRequiredService<CurrencyOptions>(), provider.GetRequiredService<TimeProvider>()));
+            services.TryAddSingleton<IExchangeRateProvider>(provider => provider.GetRequiredService<ExchangeRateApiProvider>());
             services.AddDbContextFactory<StashAndBenchDbContext>((serviceProvider, options) =>
             {
                 var databaseOptions = serviceProvider.GetRequiredService<ModelKitDatabaseOptions>();

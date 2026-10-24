@@ -562,7 +562,8 @@ and editor services; do not introduce independent snapshots or reload wrappers.
 The database path record is supplied by the runtime composition root rather
 than the packaged configuration sections.
 
-User-selected theme, local currency, and kit Name column width are shared in:
+User-selected theme, local currency, kit Name column width, and cached exchange
+rates are shared in:
 
 ```text
 %LOCALAPPDATA%\ModelKitManager\desktop-settings.json
@@ -610,13 +611,29 @@ theme application, including when a different service instance restores settings
 blue independently of focus/accent colors. Research, palette choices, and
 verification details live in `docs/THEME-COLLECTION.md`.
 
-The application currently registers `MockExchangeRateProvider`; the configured
-API base URL is not yet used by a live provider. Its documented fixed rates are
-1 USD = 0.92 EUR = 41 UAH = 3.95 PLN = 6.86 DKK = 0.78 GBP = 1.37 CAD = 157 JPY.
-Settings and editors identify these as mock rates; their timestamp is calculation
-time, not a market quote time. Unsupported conversion currencies must fail;
+Infrastructure's `ExchangeRateApiProvider` fetches USD-relative rates from
+ExchangeRate-API's free, keyless endpoint (`https://open.er-api.com/v6/latest/USD`).
+`Currency:ExchangeRateApiBaseUrl` overrides the HTTPS API base; blank uses the
+default. Requests time out after 15 seconds. Desktop registers
+`CachedExchangeRateProvider`, which serializes refreshes and reuses valid rates
+for strictly less than six hours from `RetrievedAt`, including across restarts.
+`DesktopSettingsStore` merges the `ExchangeRates` snapshot through the existing
+atomic settings writer; failed saves retain a session cache and pending retry.
+Corrupt cache values must not discard valid sibling preferences. Expired or
+future-dated cache entries require a fetch; failed refreshes preserve previous
+converted amounts and do not silently reuse expired rates. Cancellation rejects
+late responses before settings or draft publication. Rate timestamps saved on
+records use the source's `UpdatedAt`, distinct from cache retrieval time.
+Settings shows cached values and fetch/expiry/source timestamps. Settings and
+conversion editors link the required provider attribution. The source publishes
+daily; the six-hour interval controls fetching, not publication frequency.
+`ExchangeRateSource` lists supported codes (USD, EUR, UAH, PLN, DKK, GBP, CAD,
+JPY) independently of rate data. Unsupported conversion currencies must fail;
 never synthesize a 1:1 rate. Original-currency choices include all supported
 codes independently of the preference, plus assigned historical codes.
+`ExchangeRateProviderTests` uses fake HTTP responses, a controlled clock, and
+isolated settings/catalog files. Fixed rates exist only in the test project's
+`MockExchangeRateProvider`; automated tests must not call the live API.
 
 `CostLocal` and `LocalCurrencyCode` are one saved value throughout kits, tools,
 consumables, and maintenance. An amount (including zero) requires an explicit

@@ -30,9 +30,9 @@ internal static class DesktopCurrencyConfiguration
         CurrencyOptionsValidator.ValidateAndNormalize(options);
 
         var previousLocalCurrency = options.LocalCurrency;
-        if (!MockExchangeRateProvider.KnownRates.ContainsKey(parsedLocalCurrency.Value))
+        if (!ExchangeRateSource.SupportedCurrencyCodes.Contains(parsedLocalCurrency.Value))
         {
-            throw new ArgumentException("Local currency is unsupported by the fixed mock rates.", nameof(localCurrency));
+            throw new ArgumentException("Local currency is not a supported currency.", nameof(localCurrency));
         }
         var defaultOriginalCurrency = options.DefaultOriginalCurrency;
         options.LocalCurrency = parsedLocalCurrency.Value;

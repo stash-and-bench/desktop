@@ -195,7 +195,7 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
 
     public bool HasFormValidationMessage => HasMessage(FormValidationMessage);
 
-    public string ConversionRateDescription => MockExchangeRateProvider.Description;
+    public string ConversionRateDescription => ExchangeRateSource.Description;
 
     public string LocalCurrencyCostLabel => $"Cost {(_currentLocalCurrencyCode is { Length: > 0 } ? _currentLocalCurrencyCode : "(currency unspecified)")}";
 

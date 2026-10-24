@@ -179,7 +179,7 @@ public sealed partial class MaintenanceEditViewModel : EditorViewModelBase
 
     public bool HasFormValidationMessage => HasMessage(FormValidationMessage);
 
-    public string ConversionRateDescription => MockExchangeRateProvider.Description;
+    public string ConversionRateDescription => ExchangeRateSource.Description;
 
     public async Task<bool> StartNewAsync(
         int selectedToolId,

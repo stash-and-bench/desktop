@@ -28,8 +28,14 @@ public static class CurrencyOptionsValidator
         var supportedOriginalCurrencies = CreateSupportedCurrencyCodes();
         if (!supportedOriginalCurrencies.Contains(options.DefaultOriginalCurrency, StringComparer.Ordinal))
         {
-            errors.Add($"{ConfigurationNames.Sections.Currency}:{ConfigurationNames.Values.DefaultOriginalCurrency} is unsupported by the fixed mock rates.");
+            errors.Add($"{ConfigurationNames.Sections.Currency}:{ConfigurationNames.Values.DefaultOriginalCurrency} is not a supported currency.");
         }
+
+        if (!string.IsNullOrWhiteSpace(options.ExchangeRateApiBaseUrl)
+            && (!Uri.TryCreate(options.ExchangeRateApiBaseUrl, UriKind.Absolute, out var apiUri)
+                || apiUri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(apiUri.Query)
+                || !string.IsNullOrEmpty(apiUri.Fragment) || !string.IsNullOrEmpty(apiUri.UserInfo)))
+            errors.Add($"{ConfigurationNames.Sections.Currency}:{ConfigurationNames.Values.ExchangeRateApiBaseUrl} must be an absolute HTTPS base URL without credentials, a query, or a fragment.");
 
         if (errors.Count > 0)
         {
@@ -46,7 +52,7 @@ public static class CurrencyOptionsValidator
 
     private static IReadOnlyList<string> CreateSupportedCurrencyCodes()
     {
-        return MockExchangeRateProvider.KnownRates.Keys.ToArray();
+        return ExchangeRateSource.SupportedCurrencyCodes;
     }
 
     private static IEnumerable<string> NormalizeCurrencyCodes(
