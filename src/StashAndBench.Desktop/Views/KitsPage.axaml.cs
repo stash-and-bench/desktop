@@ -45,6 +45,18 @@ public sealed partial class KitsPage : UserControl
         }
     }
 
+    private void ExternalLink_OnDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is KitsListViewModel viewModel
+            && sender is TextBlock { Text: { } url }
+            && !string.IsNullOrWhiteSpace(url)
+            && viewModel.OpenExternalLinkCommand.CanExecute(url))
+        {
+            viewModel.OpenExternalLinkCommand.Execute(url);
+            e.Handled = true;
+        }
+    }
+
     private void KitsGrid_OnSorting(object? sender, DataGridColumnEventArgs e)
     {
         // Keep header sorting on the same application path as the sort dropdown, including scales.
