@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using StashAndBench.Application.Currencies;
 using StashAndBench.Application.Lookups;
 using StashAndBench.Application.ModelKits;
+using StashAndBench.Desktop.Configuration;
 using StashAndBench.Desktop.Services;
 using StashAndBench.Domain.Enums;
 using StashAndBench.Domain.ValueObjects;
@@ -23,6 +24,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     private readonly IKitLookupService _lookups;
     private readonly IModelKitService _modelKitService;
     private readonly TimeProvider _timeProvider;
+    private readonly DesktopSettingsStore? _settings;
     private CancellationTokenSource? _refreshDebounce;
     private bool _isInitialized;
     private bool _suppressRefresh;
@@ -85,7 +87,8 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         IExternalLinkService externalLinks,
         CurrencyOptions options,
         ILocalCurrencySettingsService localCurrencySettings,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        DesktopSettingsStore? settings = null)
         : base("Kits", "Collection overview")
     {
         _modelKitService = modelKitService;
@@ -95,6 +98,7 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         _currencyOptions = options;
         _localCurrencySettings = localCurrencySettings;
         _timeProvider = timeProvider;
+        _settings = settings;
         CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
         _localCurrencySettings.LocalCurrencyChanged += OnLocalCurrencyChanged;
 
@@ -167,6 +171,10 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     public string LocalCurrencyColumnHeader => "Local cost";
 
     public string LocalCurrencyDetailsLabel => "Local cost";
+
+    public double NameColumnWidth => _settings?.ConfiguredKitNameColumnWidth ?? KitListLayout.DefaultNameColumnWidth;
+
+    internal void SaveNameColumnWidth(double width) => _settings?.SaveKitNameColumnWidth(width);
 
     public bool HasActiveFilters =>
         !string.IsNullOrWhiteSpace(SearchText)

@@ -3,6 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:StashAndBench.Desktop.Controls"
+    xmlns:configuration="using:StashAndBench.Desktop.Configuration"
     controls:PageKeyboard.IsEnabled="True"
     controls:PageKeyboard.NewCommand="{Binding NewKitCommand}"
     controls:PageKeyboard.EditCommand="{Binding EditCommand}"
@@ -210,7 +211,11 @@
                 DoubleTapped="KitsGrid_OnDoubleTapped"
                 ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" SortMemberPath="Name" Width="220" MinWidth="100" CanUserResize="True" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" SortMemberPath="Name"
+                                    Width="220"
+                                    MinWidth="{x:Static configuration:KitListLayout.MinimumNameColumnWidth}"
+                                    MaxWidth="{x:Static configuration:KitListLayout.MaximumNameColumnWidth}"
+                                    CanUserResize="True" />
                 <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" SortMemberPath="Manufacturer" Width="150" />
                 <DataGridTextColumn Header="Code" Binding="{Binding ManufacturerCode}" CanUserSort="False" Width="110" />
                 <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" SortMemberPath="Scale" Width="90" />

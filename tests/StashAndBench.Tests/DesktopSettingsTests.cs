@@ -27,7 +27,7 @@ public sealed class DesktopSettingsTests
     [InlineData("commit", true)]
     [InlineData("write", false)]
     [InlineData("commit", false)]
-    public void InterruptedSave_PreservesPreviousBytesAndRetriesBothPreferences(string stage, bool existing)
+    public void InterruptedSave_PreservesPreviousBytesAndRetriesAllPreferences(string stage, bool existing)
     {
         using var location = new SettingsLocation();
         var previous = "{\"Theme\":\"Bootstrap\",\"LocalCurrency\":\"UAH\"}";
@@ -35,6 +35,8 @@ public sealed class DesktopSettingsTests
         var files = new FaultFiles { FailureStage = stage };
         var store = new DesktopSettingsStore(location.Path, files);
         Assert.False(store.SaveTheme(ApplicationTheme.BootstrapDark).IsSaved);
+        Assert.False(store.SaveKitNameColumnWidth(417.5).IsSaved);
+        Assert.Equal(417.5, store.ConfiguredKitNameColumnWidth);
         var options = DesktopCurrencyConfiguration.Load(location.Path);
         var currency = new LocalCurrencySettingsService(options, store);
         var events = 0;
@@ -56,6 +58,7 @@ public sealed class DesktopSettingsTests
         var restarted = new DesktopSettingsStore(location.Path);
         Assert.Equal(existing ? ApplicationTheme.Bootstrap : ApplicationTheme.Light, restarted.ConfiguredTheme);
         Assert.Equal(existing ? "UAH" : null, restarted.ConfiguredLocalCurrency);
+        Assert.Equal(220, restarted.ConfiguredKitNameColumnWidth);
 
         files.FailureStage = null;
         Assert.True(store.Retry().IsSaved);
@@ -65,6 +68,7 @@ public sealed class DesktopSettingsTests
         restarted = new DesktopSettingsStore(location.Path);
         Assert.Equal(ApplicationTheme.BootstrapDark, restarted.ConfiguredTheme);
         Assert.Equal("PLN", DesktopCurrencyConfiguration.Load(restarted).LocalCurrency);
+        Assert.Equal(417.5, restarted.ConfiguredKitNameColumnWidth);
         Assert.Equal("{\"Theme\":", File.ReadAllText(interrupted));
     }
 
@@ -121,15 +125,56 @@ public sealed class DesktopSettingsTests
         Assert.Equal(expectedCurrency, store.ConfiguredLocalCurrency);
     }
 
+    [Theory]
+    [InlineData("null", 220, false)]
+    [InlineData("100", 100, false)]
+    [InlineData("417.5", 417.5, false)]
+    [InlineData("600", 600, false)]
+    [InlineData("0", 100, true)]
+    [InlineData("-20", 100, true)]
+    [InlineData("9999", 600, true)]
+    [InlineData("1e400", 220, true)]
+    [InlineData("\"wide\"", 220, true)]
+    [InlineData("{}", 220, true)]
+    public void KitNameColumnWidth_LoadsWithinLimitsAndRecoversOtherPreferences(string value, double expected, bool recovered)
+    {
+        using var location = new SettingsLocation();
+        var json = "{\"Theme\":\"Dark\",\"LocalCurrency\":\"PLN\",\"KitNameColumnWidth\":" + value + "}";
+        File.WriteAllText(location.Path, json);
+        var store = new DesktopSettingsStore(location.Path);
+        Assert.Equal(expected, store.ConfiguredKitNameColumnWidth);
+        Assert.Equal(recovered ? SettingsPersistenceStatus.Recovered : SettingsPersistenceStatus.Loaded, store.Result.Status);
+        Assert.Equal(ApplicationTheme.Dark, store.ConfiguredTheme);
+        Assert.Equal("PLN", store.ConfiguredLocalCurrency);
+        Assert.Equal(json, File.ReadAllText(location.Path));
+    }
+
+    [Fact]
+    public void KitNameColumnWidth_MergesWithPreferencesSavedByOtherStoreInstances()
+    {
+        using var location = new SettingsLocation();
+        var layout = new DesktopSettingsStore(location.Path);
+        var preferences = new DesktopSettingsStore(location.Path);
+        Assert.True(layout.SaveKitNameColumnWidth(417.5).IsSaved);
+        Assert.True(preferences.SaveTheme(ApplicationTheme.Dark).IsSaved);
+        Assert.True(preferences.SaveLocalCurrency("PLN").IsSaved);
+        Assert.True(layout.SaveKitNameColumnWidth(5000).IsSaved);
+        var restarted = new DesktopSettingsStore(location.Path);
+        Assert.Equal(600, restarted.ConfiguredKitNameColumnWidth);
+        Assert.Equal(ApplicationTheme.Dark, restarted.ConfiguredTheme);
+        Assert.Equal("PLN", restarted.ConfiguredLocalCurrency);
+    }
+
     [Fact]
     public void ReadFailure_RetryRestoresPreferencesAndDoesNotOverwriteUnreadableSettings()
     {
         using var location = new SettingsLocation();
-        const string previous = "{\"Theme\":\"BootstrapDark\",\"LocalCurrency\":\"PLN\"}";
+        const string previous = "{\"Theme\":\"BootstrapDark\",\"LocalCurrency\":\"PLN\",\"KitNameColumnWidth\":400}";
         File.WriteAllText(location.Path, previous);
         var files = new FaultFiles { DenyRead = true };
         var store = new DesktopSettingsStore(location.Path, files);
         Assert.Equal(SettingsPersistenceStatus.AccessDenied, store.Result.Status);
+        Assert.Equal(220, store.ConfiguredKitNameColumnWidth);
         var options = DesktopCurrencyConfiguration.Load(store);
         var currency = new LocalCurrencySettingsService(options, store);
         var themes = new StubThemes(store);
@@ -143,6 +188,7 @@ public sealed class DesktopSettingsTests
         Assert.Equal("PLN", options.LocalCurrency);
         Assert.Equal("PLN", vm.SelectedLocalCurrency?.Code);
         Assert.Equal(ApplicationTheme.BootstrapDark, vm.SelectedTheme?.Theme);
+        Assert.Equal(400, store.ConfiguredKitNameColumnWidth);
         Assert.Equal(SettingsPersistenceStatus.Loaded, store.Result.Status);
         Assert.False(vm.CanRetryPersistence);
         Assert.Equal(previous, File.ReadAllText(location.Path)); // Read retry never writes defaults.
@@ -155,6 +201,7 @@ public sealed class DesktopSettingsTests
         var restarted = new DesktopSettingsStore(location.Path);
         Assert.Equal(ApplicationTheme.BootstrapDark, restarted.ConfiguredTheme);
         Assert.Equal("JPY", restarted.ConfiguredLocalCurrency);
+        Assert.Equal(400, restarted.ConfiguredKitNameColumnWidth);
     }
 
     [Fact]

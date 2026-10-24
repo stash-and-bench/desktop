@@ -11,6 +11,7 @@ public sealed class DesktopSettingsStore
     private DesktopSettings _settings;
     private string? _pendingTheme;
     private string? _pendingCurrency;
+    private double? _pendingKitNameColumnWidth;
 
     public DesktopSettingsStore(string? settingsPath = null) : this(settingsPath, new DesktopSettingsFileOperations()) { }
 
@@ -25,8 +26,9 @@ public sealed class DesktopSettingsStore
 
     public ApplicationTheme ConfiguredTheme => Enum.TryParse<ApplicationTheme>(_settings.Theme, out var theme) ? theme : ApplicationTheme.Light;
     public string? ConfiguredLocalCurrency => _settings.LocalCurrency;
+    public double ConfiguredKitNameColumnWidth => _pendingKitNameColumnWidth ?? _settings.KitNameColumnWidth ?? KitListLayout.DefaultNameColumnWidth;
     public SettingsPersistenceResult Result { get; private set; }
-    public bool HasPendingChanges => _pendingTheme is not null || _pendingCurrency is not null;
+    public bool HasPendingChanges => _pendingTheme is not null || _pendingCurrency is not null || _pendingKitNameColumnWidth is not null;
     public bool CanRetry => HasPendingChanges || Result.IsFailure;
 
     public event EventHandler? Changed;
@@ -35,13 +37,15 @@ public sealed class DesktopSettingsStore
 
     internal SettingsPersistenceResult SaveTheme(ApplicationTheme theme) => Save(theme: theme.ToString());
     internal SettingsPersistenceResult SaveLocalCurrency(string currencyCode) => Save(currency: currencyCode);
+    internal SettingsPersistenceResult SaveKitNameColumnWidth(double width) => Save(nameColumnWidth: KitListLayout.NormalizeNameColumnWidth(width));
 
-    private SettingsPersistenceResult Save(string? theme = null, string? currency = null)
+    private SettingsPersistenceResult Save(string? theme = null, string? currency = null, double? nameColumnWidth = null)
     {
         lock (FileGate)
         {
             _pendingTheme = theme ?? _pendingTheme;
             _pendingCurrency = currency ?? _pendingCurrency;
+            _pendingKitNameColumnWidth = nameColumnWidth ?? _pendingKitNameColumnWidth;
             SavePendingChanges();
         }
         Changed?.Invoke(this, EventArgs.Empty);
@@ -80,11 +84,13 @@ public sealed class DesktopSettingsStore
         var proposed = loaded.Settings with
         {
             Theme = _pendingTheme ?? loaded.Settings.Theme,
-            LocalCurrency = _pendingCurrency ?? loaded.Settings.LocalCurrency
+            LocalCurrency = _pendingCurrency ?? loaded.Settings.LocalCurrency,
+            KitNameColumnWidth = _pendingKitNameColumnWidth ?? loaded.Settings.KitNameColumnWidth
         };
         Result = DesktopSettingsFile.Save(proposed, _settingsPath, _files);
         if (!Result.IsSaved) return;
         _settings = proposed;
         _pendingTheme = _pendingCurrency = null;
+        _pendingKitNameColumnWidth = null;
     }
 }
