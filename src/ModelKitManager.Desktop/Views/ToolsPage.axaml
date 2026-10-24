@@ -248,6 +248,8 @@
         <Grid>
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelectedToolDetails}">
             <StackPanel Spacing="14">
+              <Button Content="{Binding RelationshipOriginLabel}" Command="{Binding BackToRelationshipOriginCommand}"
+                  IsVisible="{Binding HasRelationshipOrigin}" HorizontalAlignment="Left" />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <StackPanel>
                   <TextBlock Text="{Binding SelectedToolDetails.Name}" Classes="section-title" TextWrapping="Wrap" />

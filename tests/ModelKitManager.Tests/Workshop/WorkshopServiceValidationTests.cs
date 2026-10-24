@@ -291,7 +291,7 @@ public sealed class WorkshopServiceValidationTests
         Assert.False(result.IsSuccess);
         Assert.Contains(
             result.Validation.Errors,
-            error => error.Message.Contains("already exists", StringComparison.Ordinal));
+            error => error.Message.Contains("already linked", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -429,7 +429,7 @@ public sealed class WorkshopServiceValidationTests
         Assert.Contains(
             result.Validation.Errors,
             error => error.Message.Contains(
-                "already exists",
+                "already linked",
                 StringComparison.Ordinal));
         Assert.Equal(2, store.Relationships.Count);
     }

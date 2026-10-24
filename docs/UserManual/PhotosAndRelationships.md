@@ -105,7 +105,7 @@ Relationships do not reserve stock, add purchases, create a shopping list, or au
 
 <!-- SCREENSHOT: SS-020 | Add Relationship showing the fixed endpoint, relationship type, candidate search and results, Relationship notes, and Add relationship -->
 
-Search updates after a short delay. Select **Refresh** to reload candidates immediately. Candidates exclude only an already-linked combination of the same tool, consumable, and selected type. The same tool and consumable can therefore be linked again under a different type.
+Search updates after a short delay. Select **Refresh** to reload candidates immediately. Changing the search or type clears the previous selection and results while the new search runs. Both directions show up to 50 results. Candidates exclude only an already-linked combination of the same tool, consumable, and selected type. The same tool and consumable can therefore be linked again under a different type. If there are no matches, try a different search or type.
 
 An exact tool-consumable-type duplicate is rejected. Relationship notes are optional and limited to 4,000 characters.
 
@@ -122,7 +122,11 @@ The two linked records cannot be changed in edit mode. If the new type would dup
 Select **Open** on a relationship to navigate to the opposite record.
 
 - From consumable details, the linked tool opens in **Tools** details.
-- From tool details, the linked consumable opens on **Consumables**. In a compact window, select **View consumable details** if the list remains visible.
+- From tool details, the linked consumable opens in **Consumables** details.
+
+Both directions reveal the details automatically, including in a compact window or when the destination is outside the current filters. Filters and sorting stay in place. Use the labeled **Back to [record]** button in details to return to the originating record. Following more relationships keeps a route back through the records you opened. Choosing another page from the main navigation clears that route.
+
+In compact windows, **Back to tools** or **Back to consumables** returns to that inventory list. Resizing from desktop to compact keeps explicitly opened details visible.
 
 ## Remove a relationship
 
