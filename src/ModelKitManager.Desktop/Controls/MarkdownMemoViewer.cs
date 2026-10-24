@@ -20,6 +20,7 @@ public sealed class MarkdownMemoViewer : UserControl
     };
 
     private string _source = string.Empty;
+    private readonly List<Run> _codeRuns = [];
 
     public static readonly StyledProperty<string?> MarkdownProperty = AvaloniaProperty.Register<MarkdownMemoViewer, string?>(
         nameof(Markdown));
@@ -32,6 +33,7 @@ public sealed class MarkdownMemoViewer : UserControl
     {
         Content = _content;
         ActualThemeVariantChanged += (_, _) => Render();
+        ResourcesChanged += (_, _) => RefreshInlineCodeBackgrounds();
         Render();
     }
 
@@ -65,6 +67,7 @@ public sealed class MarkdownMemoViewer : UserControl
         }
 
         _content.Children.Clear();
+        _codeRuns.Clear();
         _source = Markdown ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(_source))
@@ -222,6 +225,7 @@ public sealed class MarkdownMemoViewer : UserControl
                 var codeRun = CreateStyledRun(code.Content, style);
                 codeRun.FontFamily = MonospaceFont;
                 codeRun.Background = FindBrush("InlineCodeBackgroundBrush");
+                _codeRuns.Add(codeRun);
                 target.Add(codeRun);
                 break;
 
@@ -340,6 +344,13 @@ public sealed class MarkdownMemoViewer : UserControl
             Text = text,
             TextWrapping = TextWrapping.Wrap
         };
+    }
+
+    private void RefreshInlineCodeBackgrounds()
+    {
+        // Light/Windows/Bootstrap share a variant but replace their semantic brushes.
+        var background = FindBrush("InlineCodeBackgroundBrush");
+        foreach (var run in _codeRuns) run.Background = background;
     }
 
     private IBrush? FindBrush(string resourceKey)

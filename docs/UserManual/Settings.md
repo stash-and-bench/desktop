@@ -2,7 +2,7 @@
 
 [Back to the manual](README.md)
 
-Open **Settings** under **UTILITIES**. Theme and local-currency changes apply and are saved immediately; there is no **Save** or **Apply** button.
+Open **Settings** under **UTILITIES**. Theme and local-currency changes apply immediately and are saved automatically. **Preference storage** shows whether they were saved successfully or are active only for this session.
 
 <!-- SCREENSHOT: SS-025 | Settings showing the Theme list and description plus the Local currency choices with one selection in each -->
 
@@ -53,7 +53,9 @@ Theme and local currency are saved separately from the catalog at:
 %LOCALAPPDATA%\ModelKitManager\desktop-settings.json
 ```
 
-Database backup and restore do not include or replace this file. Settings-file read or write failures do not always produce a dedicated dialog. If a preference is not remembered after restart, select it again and confirm that your Windows account can write to the local application-data folder.
+Database backup and restore do not include or replace this file. Settings are written atomically: a failed write keeps the previous valid file. If a change cannot be saved, it stays active for this session, and **Preference storage** offers **Retry settings storage**. Check that your Windows account can read and write the settings location and that disk space is available, then retry. A successful retry saves all pending choices together; it does not recalculate existing costs.
+
+If the file cannot be read at startup, defaults are used with retry feedback in Settings. Retrying restores the saved preferences when access is available again. Corrupt or unsupported preferences fall back to defaults, while valid preferences in the same file are recovered. Startup does not rewrite the file; choosing a preference saves corrected settings.
 
 For conversion behavior and current fixed rates, see [Build and manage the kit collection](ManagingKits.md).
 

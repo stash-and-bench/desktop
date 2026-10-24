@@ -7,6 +7,9 @@ namespace ModelKitManager.Desktop.Configuration;
 internal static class DesktopCurrencyConfiguration
 {
     public static CurrencyOptions Load(string? desktopSettingsPath = null)
+        => Load(new DesktopSettingsStore(desktopSettingsPath));
+
+    internal static CurrencyOptions Load(DesktopSettingsStore desktopSettings)
     {
         var options = new CurrencyOptions();
         var settingsPath = Path.Combine(
@@ -18,8 +21,7 @@ internal static class DesktopCurrencyConfiguration
             ApplySettingsFile(options, settingsPath);
         }
 
-        var desktopSettings = DesktopSettingsFile.Load(desktopSettingsPath);
-        if (CurrencyCode.TryCreate(desktopSettings.LocalCurrency, out var localCurrency))
+        if (CurrencyCode.TryCreate(desktopSettings.ConfiguredLocalCurrency, out var localCurrency))
         {
             ApplyLocalCurrency(options, localCurrency.Value);
         }

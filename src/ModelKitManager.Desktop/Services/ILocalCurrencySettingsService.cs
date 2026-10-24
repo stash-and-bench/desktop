@@ -1,3 +1,5 @@
+using ModelKitManager.Desktop.Configuration;
+
 namespace ModelKitManager.Desktop.Services;
 
 public interface ILocalCurrencySettingsService
@@ -8,5 +10,5 @@ public interface ILocalCurrencySettingsService
 
     event EventHandler<LocalCurrencyChangedEventArgs>? LocalCurrencyChanged;
 
-    void ApplyLocalCurrency(string currencyCode);
+    SettingsPersistenceResult ApplyLocalCurrency(string currencyCode);
 }

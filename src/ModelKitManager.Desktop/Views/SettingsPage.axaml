@@ -4,9 +4,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:ModelKitManager.Desktop.Controls">
 
-  <Grid>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <Border Classes="card" Padding="20" HorizontalAlignment="Left" VerticalAlignment="Top" MinWidth="380" MaxWidth="560">
       <StackPanel Spacing="24">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Preference storage" Classes="section-title" />
+          <TextBlock Text="{Binding PersistenceMessage}" TextWrapping="Wrap" />
+          <Button Content="Retry settings storage"
+                  Command="{Binding RetryPersistenceCommand}"
+                  IsVisible="{Binding CanRetryPersistence}" />
+        </StackPanel>
         <StackPanel Spacing="8">
           <TextBlock Text="Theme" Classes="section-title" />
           <TextBlock Text="Choose the application palette. Dark themes use Avalonia's dark Fluent controls as their native fallback." Classes="muted" TextWrapping="Wrap" />
@@ -42,5 +49,5 @@
         </StackPanel>
       </StackPanel>
     </Border>
-  </Grid>
+  </ScrollViewer>
 </UserControl>

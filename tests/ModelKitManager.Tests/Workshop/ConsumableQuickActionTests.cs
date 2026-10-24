@@ -499,6 +499,6 @@ public sealed class ConsumableQuickActionTests
         public IReadOnlyList<LocalCurrencyOption> AvailableCurrencies => [];
         public string CurrentCurrencyCode => "UAH";
         public event EventHandler<LocalCurrencyChangedEventArgs>? LocalCurrencyChanged { add { } remove { } }
-        public void ApplyLocalCurrency(string currencyCode) { }
+        public ModelKitManager.Desktop.Configuration.SettingsPersistenceResult ApplyLocalCurrency(string currencyCode) => ModelKitManager.Desktop.Configuration.SettingsPersistenceResult.Saved;
     }
 }
