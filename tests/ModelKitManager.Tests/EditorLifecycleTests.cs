@@ -149,6 +149,7 @@ public sealed partial class EditorLifecycleTests
                 VerifyMemoEditorControls();
                 VerifySettingsThemeSwitches();
                 using var fixture = new Fixture();
+                VerifyResponsiveDesign(fixture);
                 var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
                 var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();
                 tools.OpenToolDetailsAsync(1).GetAwaiter().GetResult();

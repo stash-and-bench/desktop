@@ -11,8 +11,8 @@
           <TextBlock Text="Preference storage" Classes="section-title" />
           <TextBlock Text="{Binding PersistenceMessage}" TextWrapping="Wrap" />
           <Button Content="Retry settings storage"
-                  Command="{Binding RetryPersistenceCommand}"
-                  IsVisible="{Binding CanRetryPersistence}" />
+              Command="{Binding RetryPersistenceCommand}"
+              IsVisible="{Binding CanRetryPersistence}" />
         </StackPanel>
         <StackPanel Spacing="8">
           <TextBlock Text="Theme" Classes="section-title" />
@@ -21,7 +21,7 @@
               Classes="form-input"
               ItemsSource="{Binding Themes}"
               SelectedItem="{Binding SelectedTheme}"
-              HorizontalAlignment="Stretch">
+              HorizontalAlignment="Stretch" AutomationProperties.Name="Theme">
             <controls:WheelComboBox.ItemTemplate>
               <DataTemplate>
                 <TextBlock Text="{Binding Name}" />
@@ -38,7 +38,7 @@
               Classes="form-input"
               ItemsSource="{Binding LocalCurrencies}"
               SelectedItem="{Binding SelectedLocalCurrency}"
-              HorizontalAlignment="Stretch">
+              HorizontalAlignment="Stretch" AutomationProperties.Name="Local currency">
             <controls:WheelComboBox.ItemTemplate>
               <DataTemplate>
                 <TextBlock Text="{Binding DisplayName}" />

@@ -75,6 +75,8 @@ public sealed partial class MainWindow : Window
 
         _responsiveStateInitialized = true;
         _isCompactWidth = isCompactWidth;
+        PageContentBorder.Bind(Border.PaddingProperty, PageContentBorder.GetResourceObservable(
+            isCompactWidth ? "CompactCardPadding" : "PagePadding"));
         NavigationSplitView.DisplayMode = isCompactWidth
             ? SplitViewDisplayMode.CompactOverlay
             : SplitViewDisplayMode.CompactInline;

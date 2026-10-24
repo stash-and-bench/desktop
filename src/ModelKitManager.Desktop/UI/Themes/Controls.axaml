@@ -263,12 +263,19 @@
   </Style>
 
   <Style Selector="ComboBox.form-input">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
     <Setter Property="MaxDropDownHeight" Value="300" />
   </Style>
 
   <Style Selector="DatePicker.form-input">
     <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
+  </Style>
+
+  <Style Selector="ComboBox.form-input TextBlock">
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="ToolTip.Tip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
   </Style>
 
   <Style Selector="Border.badge">

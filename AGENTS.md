@@ -659,6 +659,29 @@ Do not test restore behavior against the user's active database casually.
   with contextual commands, filters, or content and use the shared
   `command-bar`, card, typography, input, and DataGrid style classes rather than
   repeating a page header.
+- The shell minimum is 640 by 480 logical pixels. Compact navigation and page
+  padding use the available logical width; keep all sizing independent of DPI.
+  `ResponsiveFormGrid` stacks its declared cells in row/column reading order
+  below its breakpoint and restores their original spans at wider sizes. Use
+  `ResponsiveManagerGrid` for category/location managers; below 680 logical
+  pixels it exposes Existing values/Editor tabs, with Enter/F2/Ctrl+N routes
+  into the editor. Long labels and validation feedback must wrap.
+- Inventory `FilterPanel` controls start collapsed. Search, primary controls,
+  and active filter fields stay visible; sorting and unused secondary filters
+  are revealed with the toggle. `ActiveValue` uses non-null presence (including
+  nullable false); boolean presets use `IsActive`. Keep the existing kit chips
+  and Workshop preset removal controls outside the collapsible area.
+- Editor action bars are outside the form's vertical ScrollViewer. Memo stays
+  the final data-entry section, immediately before the pinned Cancel/Reset/Save
+  bar in logical order. Keep Cancel and Reset enabled during pending work.
+- `PageKeyboard` scopes Ctrl+F (search/select all), Ctrl+N (new), F2 (edit), and
+  Ctrl+S (save) to the current page's commands and CanExecute guards. It commits
+  LostFocus bindings before saving and focuses inline field errors on failure.
+  Mark entry fields with `initial-focus`, searches with `search-input`, and
+  lookup manager targets with `new-focus`/`edit-focus`. Set accessible names
+  and bind field validation to automation help text. `InventoryKeyboard` owns
+  Enter into selected details, F6 between inventory/details, and Escape back
+  from compact details; preserve native text, popup, and dialog key handling.
 - `MessageDialogWindow` is the shared confirmation and error-dialog surface.
   Preserve its safe focus, Enter/Escape, and action-order behavior when changing
   dialogs.
@@ -695,6 +718,10 @@ dotnet test ModelKitManager.slnx -v minimal
 The minimum verification for every change is a successful full solution test
 run and build plus `git diff --check`. For UI changes, also perform focused
 manual verification when it is safe to use the active local database.
+`EditorLifecycleTests.Responsive.cs` shares the isolated STA layout fixture;
+it verifies minimum-size forms, active filter visibility, accelerators, focus,
+all five themes, and 125/150/175/200% DPI rendering with small logical viewports.
+Its PNGs are written beside the test assembly, without opening the active catalog.
 
 `KitsBrowsingTests` verifies projection SQL, all supported sorts, search/filter
 composition, selection races, details, and trash recovery with temporary SQLite

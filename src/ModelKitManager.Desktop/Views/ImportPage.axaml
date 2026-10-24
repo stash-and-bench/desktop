@@ -51,7 +51,7 @@
 
             <StackPanel Grid.Row="3" Spacing="5" Width="280" HorizontalAlignment="Left">
               <TextBlock Text="Status for imported kits" Classes="field-label" />
-              <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditOptions}">
+              <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditOptions}" AutomationProperties.Name="Status for imported kits">
                 <controls:WheelComboBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock Text="{Binding DisplayName}" />
@@ -62,7 +62,7 @@
 
             <StackPanel Grid.Row="4" Spacing="8">
               <CheckBox Content="Include rows without links (retries can add duplicate copies)"
-                        IsChecked="{Binding IncludeRowsWithoutLinks}" IsEnabled="{Binding CanEditOptions}" />
+                  IsChecked="{Binding IncludeRowsWithoutLinks}" IsEnabled="{Binding CanEditOptions}" />
               <TextBlock Text="Pre-import validation" Classes="section-title" />
               <TextBlock Text="{Binding ValidationSummary}" TextWrapping="Wrap" />
               <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" Classes="muted" />

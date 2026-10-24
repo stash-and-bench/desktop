@@ -6,8 +6,8 @@
     Icon="/Assets/app-icon.ico"
     Width="1180"
     Height="760"
-    MinWidth="760"
-    MinHeight="560"
+    MinWidth="640"
+    MinHeight="480"
     UseLayoutRounding="True"
     WindowStartupLocation="CenterScreen">
 
@@ -183,7 +183,7 @@
           </Button>
 
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock Text="{Binding CurrentPage.Title}" Classes="page-title" />
+              <TextBlock Text="{Binding CurrentPage.Title}" Classes="page-title" TextWrapping="Wrap" />
             <TextBlock
                 Text="{Binding CurrentPage.Subtitle}"
                 Margin="0,2,0,0"
@@ -195,6 +195,7 @@
 
       <Border
           Grid.Row="1"
+          x:Name="PageContentBorder"
           Padding="{DynamicResource PagePadding}"
           ClipToBounds="True">
         <ContentControl
@@ -224,8 +225,8 @@
     </Grid>
   </SplitView>
     <Border IsVisible="{Binding ShowDatabaseOperation}"
-            Background="{DynamicResource AppBackgroundBrush}"
-            Padding="32">
+        Background="{DynamicResource AppBackgroundBrush}"
+        Padding="32">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
       <Border Classes="card" Padding="24" MaxWidth="680" VerticalAlignment="Center">
         <StackPanel Spacing="16">

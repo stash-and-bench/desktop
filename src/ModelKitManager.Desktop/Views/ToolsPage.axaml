@@ -2,7 +2,12 @@
     x:Class="ModelKitManager.Desktop.Views.ToolsPage"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:ModelKitManager.Desktop.Controls">
+    xmlns:controls="using:ModelKitManager.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.PreferDetailsFocus="{Binding IsDetailsOpen}"
+    controls:PageKeyboard.NewCommand="{Binding NewToolCommand}"
+    controls:PageKeyboard.EditCommand="{Binding EditCommand}"
+    controls:PageKeyboard.EditParameter="{Binding SelectedTool}">
 
   <UserControl.Resources>
     <DataTemplate x:Key="ToolConsumableRelationshipTemplate">
@@ -66,7 +71,7 @@
 
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
     <Border Classes="command-bar">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
@@ -79,93 +84,100 @@
               <TextBlock Text="Refresh" />
             </StackPanel>
           </Button>
-          <Button Classes="primary" Command="{Binding NewToolCommand}">
+          <Button Classes="primary" ToolTip.Tip="New (Ctrl+N)" AutomationProperties.AcceleratorKey="Ctrl+N" Command="{Binding NewToolCommand}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <PathIcon Width="16" Height="16" Data="{StaticResource IconAdd}" />
               <TextBlock Text="Add tool" />
             </StackPanel>
           </Button>
         </WrapPanel>
-      </Grid>
+      </controls:ResponsiveFormGrid>
     </Border>
 
     <Border Grid.Row="1" Classes="card" Padding="16,16,4,4">
-      <StackPanel Spacing="8">
-        <UniformGrid x:Name="FilterGrid" Columns="4">
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Search" Classes="field-label" />
-            <TextBox Text="{Binding SearchText}" Classes="form-input" />
+      <Grid x:Name="FiltersLayout" RowDefinitions="Auto,*" RowSpacing="8" MaxHeight="200">
+        <ToggleButton Content="More filters and sorting" HorizontalAlignment="Left"
+            IsChecked="{Binding #FilterGrid.IsExpanded, Mode=TwoWay}"
+            AutomationProperties.Name="Show or hide secondary filters and sorting" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="8">
+            <controls:FilterPanel x:Name="FilterGrid" Columns="4">
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Search" Classes="field-label" />
+                <TextBox Text="{Binding SearchText}" Classes="form-input search-input initial-focus" AutomationProperties.Name="Search" />
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedCategoryFilter}">
+                <TextBlock Text="Category" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Category">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedManufacturerFilter}">
+                <TextBlock Text="Manufacturer" Classes="field-label" />
+                <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Manufacturer">
+                  <controls:LookupTypeSearchComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:LookupTypeSearchComboBox.ItemTemplate>
+                </controls:LookupTypeSearchComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedStatusFilter}">
+                <TextBlock Text="Status" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatusFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Status">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedConditionFilter}">
+                <TextBlock Text="Condition" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Conditions}" SelectedItem="{Binding SelectedConditionFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Condition">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedStorageLocationFilter}">
+                <TextBlock Text="Storage location" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding StorageLocations}" SelectedItem="{Binding SelectedStorageLocationFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Storage location">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell">
+                <TextBlock Text="Sort by" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" HorizontalAlignment="Stretch" AutomationProperties.Name="Sort by">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsActive="{Binding FavoritesOnly}">
+                <TextBlock Text="Options" Classes="field-label" />
+                <StackPanel Orientation="Horizontal" Spacing="12" MinHeight="34">
+                  <CheckBox Content="Favorites" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center" />
+                  <CheckBox Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Filters" Classes="field-label" />
+                <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </controls:FilterPanel>
+            <Button
+                Content="Active Tools ×"
+                Classes="compact"
+                Margin="0,0,12,12"
+                HorizontalAlignment="Left"
+                IsVisible="{Binding ActiveOnly}"
+                ToolTip.Tip="Remove the Active Tools preset"
+                AutomationProperties.Name="Remove Active Tools preset"
+                Command="{Binding ClearActiveToolsFilterCommand}" />
           </StackPanel>
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Category" Classes="field-label" />
-            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" HorizontalAlignment="Stretch">
-              <controls:WheelComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-              </controls:WheelComboBox.ItemTemplate>
-            </controls:WheelComboBox>
-          </StackPanel>
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Manufacturer" Classes="field-label" />
-            <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch">
-              <controls:LookupTypeSearchComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
-              </controls:LookupTypeSearchComboBox.ItemTemplate>
-            </controls:LookupTypeSearchComboBox>
-          </StackPanel>
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Status" Classes="field-label" />
-            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatusFilter}" HorizontalAlignment="Stretch">
-              <controls:WheelComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
-              </controls:WheelComboBox.ItemTemplate>
-            </controls:WheelComboBox>
-          </StackPanel>
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Condition" Classes="field-label" />
-            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Conditions}" SelectedItem="{Binding SelectedConditionFilter}" HorizontalAlignment="Stretch">
-              <controls:WheelComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
-              </controls:WheelComboBox.ItemTemplate>
-            </controls:WheelComboBox>
-          </StackPanel>
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Storage location" Classes="field-label" />
-            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding StorageLocations}" SelectedItem="{Binding SelectedStorageLocationFilter}" HorizontalAlignment="Stretch">
-              <controls:WheelComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-              </controls:WheelComboBox.ItemTemplate>
-            </controls:WheelComboBox>
-          </StackPanel>
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Sort by" Classes="field-label" />
-            <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" HorizontalAlignment="Stretch">
-              <controls:WheelComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
-              </controls:WheelComboBox.ItemTemplate>
-            </controls:WheelComboBox>
-          </StackPanel>
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Options" Classes="field-label" />
-            <StackPanel Orientation="Horizontal" Spacing="12" MinHeight="34">
-              <CheckBox Content="Favorites" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center" />
-              <CheckBox Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Center" />
-            </StackPanel>
-          </StackPanel>
-          <StackPanel Classes="filter-cell">
-            <TextBlock Text="Filters" Classes="field-label" />
-            <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
-          </StackPanel>
-        </UniformGrid>
-        <Button
-            Content="Active Tools ×"
-            Classes="compact"
-            Margin="0,0,12,12"
-            HorizontalAlignment="Left"
-            IsVisible="{Binding ActiveOnly}"
-            ToolTip.Tip="Remove the Active Tools preset"
-            AutomationProperties.Name="Remove Active Tools preset"
-            Command="{Binding ClearActiveToolsFilterCommand}" />
-      </StackPanel>
+        </ScrollViewer>
+      </Grid>
     </Border>
 
     <Grid x:Name="CollectionContentGrid" Grid.Row="2" ColumnDefinitions="3*,1.3*" ColumnSpacing="14">
@@ -175,6 +187,7 @@
           <Grid Grid.Row="1">
             <DataGrid
                 x:Name="ToolsGrid"
+                AutomationProperties.HelpText="Enter opens selected details; F2 edits; F6 moves between inventory and details."
                 Classes="modern-grid"
                 ItemsSource="{Binding Tools}"
                 SelectedItem="{Binding SelectedTool}"
@@ -313,7 +326,6 @@
                 <TextBlock Text="Notes" Classes="muted" Margin="0,4,0,0" />
                 <controls:MarkdownMemoViewer Markdown="{Binding SelectedToolDetails.Notes}" EmptyText="No notes." />
               </StackPanel>
-
 
               <Border Height="1" Background="{DynamicResource BorderBrush}" />
 

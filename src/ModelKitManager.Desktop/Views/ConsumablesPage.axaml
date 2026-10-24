@@ -2,7 +2,12 @@
     x:Class="ModelKitManager.Desktop.Views.ConsumablesPage"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:ModelKitManager.Desktop.Controls">
+    xmlns:controls="using:ModelKitManager.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.PreferDetailsFocus="{Binding IsDetailsOpen}"
+    controls:PageKeyboard.NewCommand="{Binding NewConsumableCommand}"
+    controls:PageKeyboard.EditCommand="{Binding EditCommand}"
+    controls:PageKeyboard.EditParameter="{Binding SelectedConsumable}">
 
   <UserControl.Resources>
     <DataTemplate x:Key="RelatedToolRelationshipTemplate">
@@ -62,7 +67,7 @@
 
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
     <Border Classes="command-bar">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding FilterSummaryText}" Classes="caption" />
@@ -73,69 +78,79 @@
           <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
           <Button Content="Add consumable" Classes="primary" Command="{Binding NewConsumableCommand}" />
         </WrapPanel>
-      </Grid>
+      </controls:ResponsiveFormGrid>
     </Border>
 
     <Border Grid.Row="1" Classes="card" Padding="16,16,4,4">
-      <UniformGrid x:Name="FilterGrid" Columns="5">
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Search" Classes="field-label" />
-          <TextBox Text="{Binding SearchText}" PlaceholderText="Name, maker, code, description, notes" Classes="form-input" />
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Category" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" Classes="form-input">
-            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Manufacturer" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" Classes="form-input">
-            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Tracking mode" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding TrackingModes}" SelectedItem="{Binding SelectedTrackingModeFilter}" Classes="form-input">
-            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Stock status" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding StockStates}" SelectedItem="{Binding SelectedStockStateFilter}" Classes="form-input">
-            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Storage" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding StorageLocations}" SelectedItem="{Binding SelectedStorageLocationFilter}" Classes="form-input">
-            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Expiration" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding ExpirationStates}" SelectedItem="{Binding SelectedExpirationStateFilter}" Classes="form-input">
-            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Sort by" Classes="field-label" />
-          <controls:WheelComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" Classes="form-input">
-            <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-          </controls:WheelComboBox>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Options" Classes="field-label" />
-          <StackPanel>
-            <CheckBox Content="Descending" IsChecked="{Binding SortDescending}" />
-            <CheckBox Content="Low or out of stock" IsChecked="{Binding NeedsRestockOnly}" />
+      <Grid x:Name="FiltersLayout" RowDefinitions="Auto,*" RowSpacing="8" MaxHeight="200">
+        <ToggleButton Content="More filters and sorting" HorizontalAlignment="Left"
+            IsChecked="{Binding #FilterGrid.IsExpanded, Mode=TwoWay}"
+            AutomationProperties.Name="Show or hide secondary filters and sorting" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="8">
+            <controls:FilterPanel x:Name="FilterGrid" Columns="5">
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Search" Classes="field-label" />
+                <TextBox Text="{Binding SearchText}" PlaceholderText="Name, maker, code, description, notes" Classes="form-input search-input initial-focus" AutomationProperties.Name="Search" />
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedCategoryFilter}">
+                <TextBlock Text="Category" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" Classes="form-input" AutomationProperties.Name="Category">
+                  <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedManufacturerFilter}">
+                <TextBlock Text="Manufacturer" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" Classes="form-input" AutomationProperties.Name="Manufacturer">
+                  <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedTrackingModeFilter}">
+                <TextBlock Text="Tracking mode" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding TrackingModes}" SelectedItem="{Binding SelectedTrackingModeFilter}" Classes="form-input" AutomationProperties.Name="Tracking mode">
+                  <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedStockStateFilter}">
+                <TextBlock Text="Stock status" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding StockStates}" SelectedItem="{Binding SelectedStockStateFilter}" Classes="form-input" AutomationProperties.Name="Stock status">
+                  <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedStorageLocationFilter}">
+                <TextBlock Text="Storage" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding StorageLocations}" SelectedItem="{Binding SelectedStorageLocationFilter}" Classes="form-input" AutomationProperties.Name="Storage">
+                  <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedExpirationStateFilter}">
+                <TextBlock Text="Expiration" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding ExpirationStates}" SelectedItem="{Binding SelectedExpirationStateFilter}" Classes="form-input" AutomationProperties.Name="Expiration">
+                  <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell">
+                <TextBlock Text="Sort by" Classes="field-label" />
+                <controls:WheelComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" Classes="form-input" AutomationProperties.Name="Sort by">
+                  <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsActive="{Binding NeedsRestockOnly}">
+                <TextBlock Text="Options" Classes="field-label" />
+                <StackPanel>
+                  <CheckBox Content="Descending" IsChecked="{Binding SortDescending}" />
+                  <CheckBox Content="Low or out of stock" IsChecked="{Binding NeedsRestockOnly}" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Filters" Classes="field-label" />
+                <Button Content="All Consumables" Command="{Binding ShowAllConsumablesCommand}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </controls:FilterPanel>
+
           </StackPanel>
-        </StackPanel>
-        <StackPanel Classes="filter-cell">
-          <TextBlock Text="Filters" Classes="field-label" />
-          <Button Content="All Consumables" Command="{Binding ShowAllConsumablesCommand}" HorizontalAlignment="Stretch" />
-        </StackPanel>
-      </UniformGrid>
+        </ScrollViewer>
+      </Grid>
     </Border>
 
     <Grid x:Name="CollectionContentGrid" Grid.Row="2" ColumnDefinitions="3*,1.35*" ColumnSpacing="14">
@@ -145,6 +160,7 @@
           <Grid Grid.Row="1">
             <DataGrid
                 x:Name="ConsumablesGrid"
+                AutomationProperties.HelpText="Enter opens selected details; F2 edits; F6 moves between inventory and details."
                 Classes="modern-grid"
                 ItemsSource="{Binding Consumables}"
                 SelectedItem="{Binding SelectedConsumable}"
@@ -321,14 +337,14 @@
                   </WrapPanel>
                   <TextBlock Text="{Binding QuantityRestrictionText}" Classes="caption" TextWrapping="Wrap" />
                   <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                    <TextBox Text="{Binding SetQuantityText}" PlaceholderText="Set quantity" Classes="form-input" IsEnabled="{Binding CanChangeQuantity}" />
+                    <TextBox Text="{Binding SetQuantityText}" PlaceholderText="Set quantity" Classes="form-input" IsEnabled="{Binding CanChangeQuantity}" AutomationProperties.Name="Stock" />
                     <TextBlock Grid.Column="1" Text="{Binding SelectedConsumableDetails.QuantityUnit}" Classes="muted" VerticalAlignment="Center" />
                     <Button Grid.Column="2" Content="Set" Command="{Binding SetQuantityCommand}" />
                   </Grid>
                 </StackPanel>
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding IsApproximateLevel}">
-                  <controls:WheelComboBox ItemsSource="{Binding ApproximateLevels}" SelectedItem="{Binding SelectedQuickApproximateLevel}" Classes="form-input" IsEnabled="{Binding CanChangeLevel}">
+                  <controls:WheelComboBox ItemsSource="{Binding ApproximateLevels}" SelectedItem="{Binding SelectedQuickApproximateLevel}" Classes="form-input" IsEnabled="{Binding CanChangeLevel}" AutomationProperties.Name="Stock">
                     <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
                   </controls:WheelComboBox>
                   <Button Grid.Column="1" Content="Set level" Command="{Binding SetApproximateLevelCommand}" />

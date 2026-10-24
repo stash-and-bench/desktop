@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Desktop.ViewModels;
+using ModelKitManager.Desktop.Controls;
 
 namespace ModelKitManager.Desktop.Views;
 
@@ -16,6 +17,15 @@ public sealed partial class KitsPage : UserControl
     public KitsPage()
     {
         InitializeComponent();
+        InventoryKeyboard.Attach(this, KitsGrid, DetailsPanel,
+            () => (DataContext as KitsListViewModel)?.ViewDetailsCommand,
+            () => _isCompactDetailsLayout,
+            () =>
+            {
+                if (_isCompactDetailsLayout && DataContext is KitsListViewModel { HasSelectedKitDetails: true })
+                    ShowCompactDetails();
+            },
+            () => { if (_isCompactDetailsLayout) ShowCompactCollection(); });
         SizeChanged += OnPageSizeChanged;
     }
 
@@ -59,12 +69,15 @@ public sealed partial class KitsPage : UserControl
         if (_isCompactDetailsLayout)
         {
             ShowCompactCollection();
+            PageKeyboard.Focus(KitsGrid);
         }
     }
 
     private void OnPageSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         var useCompactLayout = e.NewSize.Width < CompactDetailsThreshold;
+        FiltersLayout.MaxHeight = Math.Clamp(e.NewSize.Height * 0.3, 130, 260);
+        CollectionMetrics.IsVisible = !useCompactLayout;
         FilterGrid.Columns = e.NewSize.Width < 900 ? 2 : 4;
         if (useCompactLayout == _isCompactDetailsLayout)
         {
