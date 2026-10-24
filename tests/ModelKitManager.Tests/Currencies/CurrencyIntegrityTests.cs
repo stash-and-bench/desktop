@@ -315,8 +315,8 @@ public sealed class CurrencyIntegrityTests
             using var details = new ConsumableDetailsSummaryViewModel((await workshop.GetConsumableDetailsAsync(consumable.Id))!, options);
             Assert.Equal(code, details.LocalCurrencyLabel);
         }
-        var summary = new SummaryViewModel(kits, services.GetRequiredService<IWorkshopReportingService>(), new StubDialogService(), options,
-            services.GetRequiredService<ILocalCurrencySettingsService>());
+        var summary = new SummaryViewModel(services.GetRequiredService<IModelKitSummaryService>(),
+            services.GetRequiredService<IWorkshopReportingService>(), new StubDialogService());
         await summary.InitializeAsync();
         Assert.Equal(2, summary.LocalCostTotals.Count);
         foreach (var code in new[] { "UAH", "PLN" })

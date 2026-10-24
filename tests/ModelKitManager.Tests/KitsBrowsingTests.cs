@@ -19,6 +19,157 @@ namespace ModelKitManager.Tests;
 
 public sealed class KitsBrowsingTests(ITestOutputHelper output)
 {
+    [Fact]
+    public async Task SummaryHonorsCancellationAndCanBeReadAgain()
+    {
+        using var fixture = new Catalog();
+        await fixture.SeedAsync();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            fixture.SummaryService().GetSummaryAsync(cancellation.Token));
+        Assert.Equal(6, (await fixture.SummaryService().GetSummaryAsync()).TotalKits);
+    }
+
+    [Fact]
+    public async Task SummaryUsesOneNarrowQueryWithoutMaterializingKitsOrLookups()
+    {
+        using var fixture = new Catalog();
+        await fixture.SeedAsync();
+        await fixture.Store.GetByIdAsync(1);
+        Assert.True(fixture.Sql.MaterializedEntities > 0); // Verify the instrumentation observes entity reads.
+        fixture.Sql.Commands.Clear();
+        fixture.Sql.MaterializedEntities = 0;
+        var summary = await fixture.SummaryService().GetSummaryAsync();
+        Assert.Equal(6, summary.TotalKits);
+        Assert.Equal(3, summary.KitsWithRecordedCost);
+        Assert.Equal(13m, summary.TotalUsd);
+        Assert.Equal(11m, summary.TotalEur);
+        Assert.Equal(530m, Assert.Single(summary.LocalCosts).Amount);
+        Assert.Equal(0, fixture.Sql.MaterializedEntities);
+        var sql = Assert.Single(fixture.Sql.Commands);
+        foreach (var field in new[] { "Notes", "ManufacturerCode", "ManufacturerId", "SellerId", "BoughtDate",
+                     "ExternalUrl", "CreatedAt", "UpdatedAt", "ExchangeRateUpdatedAt" })
+            Assert.DoesNotContain($"\"{field}\"", sql);
+        Assert.DoesNotContain("\"m\".\"Name\"", sql);
+        Assert.DoesNotContain("JOIN \"Manufacturers\"", sql);
+        Assert.DoesNotContain("JOIN \"Sellers\"", sql);
+        Assert.Equal(new string?[] { "1:24", "1/72", "Custom", "", null }, summary.Scales.Select(item => item.Name));
+    }
+
+    [Fact]
+    public async Task EverySummaryBreakdownOpensExactlyItsCountAndReplacesUnrelatedFilters()
+    {
+        using var fixture = new Catalog();
+        await fixture.SeedAsync();
+        var summary = new SummaryViewModel(fixture.SummaryService(), new StubWorkshopReportingService(), new ConfirmingDialogs());
+        await summary.InitializeAsync();
+        var catalog = fixture.ViewModel();
+        await catalog.InitializeAsync();
+        ModelKitListQuery? destination = null;
+        summary.OpenKitViewRequested += (_, query) => destination = query;
+        foreach (var item in summary.StatusBreakdown.Concat(summary.ScaleBreakdown).Concat(summary.KitKindBreakdown))
+        {
+            catalog.SearchText = "no matches";
+            catalog.IncludeTrashed = true;
+            catalog.SelectedManufacturerFilter = catalog.Manufacturers.First();
+            catalog.SelectedSellerFilter = catalog.Sellers.First();
+            catalog.SelectedExternalLinkFilter = catalog.ExternalLinkFilters[1];
+            item.OpenCommand.Execute(null);
+            Assert.NotNull(destination);
+            await catalog.ShowSummaryAsync(destination);
+            Assert.Equal(item.Count, catalog.Kits.Count);
+            Assert.Equal(item.Count, (await fixture.Service.ListAsync(destination)).Count);
+            Assert.DoesNotContain(catalog.Kits, kit => kit.Status == KitStatus.Trashed.ToDisplayName());
+            Assert.Null(catalog.SearchText);
+            Assert.Null(catalog.SelectedManufacturerFilter);
+            Assert.Null(catalog.SelectedSellerFilter);
+            Assert.Null(catalog.SelectedExternalLinkFilter!.HasExternalUrl);
+            Assert.False(catalog.IncludeTrashed);
+            Assert.Single(catalog.ActiveFilters);
+            // Reload must retain an unassigned filter, too.
+            await catalog.ReloadAsync();
+            Assert.Equal(item.Count, catalog.Kits.Count);
+            catalog.ActiveFilters.Single().RemoveCommand.Execute(null);
+            await catalog.RefreshCommand.ExecuteAsync(null);
+            Assert.Equal(summary.TotalKits, catalog.Kits.Count);
+        }
+    }
+
+    [Fact]
+    public async Task SummaryKeepsExactSavedCurrencyTotalsAndDistinguishesMissingFromZero()
+    {
+        using var fixture = new Catalog();
+        var service = fixture.SummaryService();
+        var viewModel = new SummaryViewModel(service, new StubWorkshopReportingService(), new ConfirmingDialogs());
+        await viewModel.InitializeAsync();
+        Assert.Equal("Not recorded", viewModel.TotalUsdText);
+        Assert.Equal("Not recorded", viewModel.TotalEurText);
+        Assert.True(viewModel.HasNoOriginalCostTotals);
+        Assert.True(viewModel.HasNoLocalCostTotals);
+        await using (var db = fixture.Factory.CreateDbContext())
+        {
+            db.ModelKits.AddRange(
+                new ModelKit { Name = "Zero", CostUsd = 0, CostLocal = 0, LocalCurrencyCode = "UAH", OriginalCostAmount = 0, OriginalCostCurrency = CurrencyCode.Usd },
+                new ModelKit { Name = "PLN", CostEur = 0, CostLocal = 2.345m, LocalCurrencyCode = "PLN", OriginalCostAmount = 1.2345m, OriginalCostCurrency = new("PLN") },
+                new ModelKit { Name = "Decimal A", CostUsd = .1m, CostEur = .2m },
+                new ModelKit { Name = "Decimal B", CostUsd = .2m, CostEur = .1m, CostLocal = 3.00001m, LocalCurrencyCode = "UAH", OriginalCostAmount = 2.00001m, OriginalCostCurrency = CurrencyCode.Usd },
+                new ModelKit { Name = "Missing" },
+                new ModelKit { Name = "Legacy missing code", CostLocal = 4.5m },
+                new ModelKit { Name = "Legacy invalid code", CostLocal = 5m, LocalCurrencyCode = "X" },
+                new ModelKit { Name = "Trash", CostUsd = 999, CostEur = 999, CostLocal = 999, LocalCurrencyCode = "UAH", Status = KitStatus.Trashed });
+            await db.SaveChangesAsync();
+        }
+        var summary = await service.GetSummaryAsync();
+        Assert.Equal(7, summary.TotalKits);
+        Assert.Equal(6, summary.KitsWithRecordedCost);
+        Assert.Equal(.3m, summary.TotalUsd);
+        Assert.Equal(.3m, summary.TotalEur);
+        Assert.Equal(3, summary.UsdValuedKits);
+        Assert.Equal(3, summary.EurValuedKits);
+        Assert.Equal(new ModelKitCostTotal("UAH", 3.00001m, 2), summary.LocalCosts.Single(item => item.CurrencyCode == "UAH"));
+        Assert.Equal(new ModelKitCostTotal("PLN", 2.345m, 1), summary.LocalCosts.Single(item => item.CurrencyCode == "PLN"));
+        Assert.Equal(new ModelKitCostTotal("Currency unspecified", 9.5m, 2), summary.LocalCosts.Single(item => item.CurrencyCode == "Currency unspecified"));
+        Assert.Equal(new ModelKitCostTotal("USD", 2.00001m, 2), summary.OriginalCosts.Single(item => item.CurrencyCode == "USD"));
+        await viewModel.InitializeAsync();
+        Assert.Equal(1, viewModel.KitsMissingCost);
+        Assert.Contains("3 of 7 kits valued; 4 missing", viewModel.UsdCoverageText);
+        await using (var db = fixture.Factory.CreateDbContext())
+        {
+            await db.ModelKits.Where(kit => kit.Name != "Zero" && kit.Name != "Missing").ExecuteDeleteAsync();
+        }
+        await viewModel.InitializeAsync();
+        Assert.Equal(0m.ToString("N2", System.Globalization.CultureInfo.CurrentCulture), viewModel.TotalUsdText);
+        Assert.Equal("Not recorded", viewModel.TotalEurText);
+        Assert.Equal(1, viewModel.KitsWithRecordedCost);
+        Assert.Equal(1, viewModel.KitsMissingCost);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SummaryRejectsObsoleteResultsAndErrorsWhenReturning(bool failOldRequest)
+    {
+        var old = new TaskCompletionSource<ModelKitSummaryDto>();
+        var service = new DelayedSummaryService(old.Task);
+        var viewModel = new SummaryViewModel(service, new StubWorkshopReportingService(), new ConfirmingDialogs());
+        var first = viewModel.InitializeAsync();
+        await viewModel.InitializeAsync();
+        if (failOldRequest) old.SetException(new IOException("obsolete failure"));
+        else old.SetResult(new() { TotalKits = 99 });
+        await first;
+        Assert.Equal(2, viewModel.TotalKits);
+        Assert.Equal("Ready", viewModel.StatusText);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    private sealed class DelayedSummaryService(Task<ModelKitSummaryDto> old) : IModelKitSummaryService
+    {
+        private int _calls;
+        public Task<ModelKitSummaryDto> GetSummaryAsync(CancellationToken cancellationToken = default) =>
+            ++_calls == 1 ? old : Task.FromResult(new ModelKitSummaryDto { TotalKits = 2 });
+    }
+
     [Theory]
     [InlineData("falcon", 1)]
     [InlineData(" zx-42 ", 2)]
@@ -319,7 +470,7 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         var query = new ModelKitListQuery { IncludeTrashed = true };
         await fixture.Store.ListAsync(query);
         await fixture.Service.ListAsync(query);
-        async Task Measure(string label, Func<Task<int>> action)
+        async Task Measure(string label, Func<Task<int>> action, int expectedCount)
         {
             var elapsed = new List<double>();
             var allocations = new List<long>();
@@ -327,14 +478,25 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
             {
                 var before = GC.GetTotalAllocatedBytes(true);
                 var watch = Stopwatch.StartNew();
-                Assert.Equal(size, await action());
+                Assert.Equal(expectedCount, await action());
                 elapsed.Add(watch.Elapsed.TotalMilliseconds);
                 allocations.Add(GC.GetTotalAllocatedBytes(true) - before);
             }
             output.WriteLine($"{label}: median {elapsed.Order().ElementAt(2):F1} ms; allocated {allocations.Order().ElementAt(2) / 1024d / 1024:F1} MiB");
         }
-        await Measure("Full entity list with Notes", async () => (await fixture.Store.ListAsync(query)).Count);
-        await Measure("Projected list + C# sort + DTO mapping", async () => (await fixture.Service.ListAsync(query)).Count);
+        await Measure("Full entity list with Notes", async () => (await fixture.Store.ListAsync(query)).Count, size);
+        await Measure("Projected list + C# sort + DTO mapping", async () => (await fixture.Service.ListAsync(query)).Count, size);
+        fixture.Sql.Commands.Clear();
+        fixture.Sql.MaterializedEntities = 0;
+        var summaryService = fixture.SummaryService();
+        await Measure("Streaming kit summary (18,000 non-trashed kits)", async () =>
+            (await summaryService.GetSummaryAsync()).TotalKits, size * 9 / 10);
+        Assert.Equal(0, fixture.Sql.MaterializedEntities);
+        Assert.All(fixture.Sql.Commands, sql => Assert.DoesNotContain("\"Notes\"", sql));
+        var summary = await summaryService.GetSummaryAsync();
+        Assert.Equal(size * 9 / 10, Assert.Single(summary.Statuses).Count);
+        Assert.Equal(summary.TotalKits, Assert.Single(summary.Scales).Count);
+        Assert.Equal(summary.TotalKits, Assert.Single(summary.KitKinds).Count);
         var vm = fixture.ViewModel();
         var timer = Stopwatch.StartNew();
         await vm.InitializeAsync();
@@ -380,9 +542,10 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         public Catalog()
         {
             Directory.CreateDirectory(_directory);
+            MaterializationCapture.Instance.Current.Value = Sql;
             Factory = new(new DbContextOptionsBuilder<ModelKitManagerDbContext>()
                 .UseSqlite($"Data Source={Path.Combine(_directory, "kits.db")};Pooling=False")
-                .AddInterceptors(Sql).Options);
+                .AddInterceptors(Sql, MaterializationCapture.Instance).Options);
             using (var db = Factory.CreateDbContext()) db.Database.EnsureCreated();
             Store = new(Factory);
             var manufacturers = new EfLookupStore<Manufacturer>(Factory);
@@ -396,6 +559,8 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         public KitsListViewModel ViewModel(IModelKitService? service = null) =>
             new(service ?? Service, Lookups, new ConfirmingDialogs(), new StubExternalLinkService(),
                 new CurrencyOptions(), new StubLocalCurrencySettingsService());
+
+        public ModelKitSummaryService SummaryService() => new(new EfModelKitSummaryStore(Factory));
 
         public async Task SeedAsync()
         {
@@ -424,8 +589,22 @@ public sealed class KitsBrowsingTests(ITestOutputHelper output)
         public void Dispose() => Directory.Delete(_directory, true);
     }
 
+    // EF treats materialization interceptors as singleton services. Reuse one
+    // instance while routing observations to each isolated test's async context.
+    private sealed class MaterializationCapture : IMaterializationInterceptor
+    {
+        public static MaterializationCapture Instance { get; } = new();
+        public AsyncLocal<SqlCapture?> Current { get; } = new();
+        public object InitializedInstance(MaterializationInterceptionData materializationData, object entity)
+        {
+            if (Current.Value is { } capture) capture.MaterializedEntities++;
+            return entity;
+        }
+    }
+
     private sealed class SqlCapture : DbCommandInterceptor
     {
+        public int MaterializedEntities { get; set; }
         public List<string> Commands { get; } = [];
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
             CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)

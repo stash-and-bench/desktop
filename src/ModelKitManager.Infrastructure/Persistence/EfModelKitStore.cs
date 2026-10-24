@@ -205,6 +205,9 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
             query = query.Where(modelKit => modelKit.ScaleId == filter.ScaleId.Value);
         }
 
+        if (filter.OnlyWithoutScale)
+            query = query.Where(modelKit => modelKit.ScaleId == null);
+
         if (filter.SellerId.HasValue)
         {
             query = query.Where(modelKit => modelKit.SellerId == filter.SellerId.Value);
@@ -214,6 +217,9 @@ public sealed class EfModelKitStore(IDbContextFactory<ModelKitManagerDbContext> 
         {
             query = query.Where(modelKit => modelKit.KitKindId == filter.KitKindId.Value);
         }
+
+        if (filter.OnlyWithoutKitKind)
+            query = query.Where(modelKit => modelKit.KitKindId == null);
 
         if (filter.Status.HasValue)
         {

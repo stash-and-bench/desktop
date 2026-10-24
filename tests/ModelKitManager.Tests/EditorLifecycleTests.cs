@@ -3,6 +3,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +29,114 @@ namespace ModelKitManager.Tests;
 public sealed class EditorLifecycleTests
 {
     [Fact]
-    public async Task Relationships_LayoutRevealsDetailsBeforeAttachmentAndAcrossCompactTransitions()
+    public async Task Summary_DrilldownsMatchCatalogAndReturningRefreshesEditsTrashAndLookupChanges()
+    {
+        using var fixture = new Fixture(seedInventory: false);
+        var services = fixture.Services;
+        var factory = services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>();
+        int scaleId, kindId;
+        await using (var db = factory.CreateDbContext())
+        {
+            var scale = new Scale { Name = "", IsActive = false };
+            var kind = db.KitKinds.First();
+            kind.IsActive = false;
+            db.Scales.Add(scale);
+            await db.SaveChangesAsync();
+            scaleId = scale.Id;
+            kindId = kind.Id;
+            db.ModelKits.AddRange(Enum.GetValues<KitStatus>().Select(status => new ModelKit
+            {
+                Name = status.ToString(), Status = status,
+                ScaleId = (int)status % 2 == 0 ? scaleId : null,
+                KitKindId = (int)status % 3 == 0 ? kindId : null,
+                Notes = new string('m', 4000)
+            }));
+            await db.SaveChangesAsync();
+        }
+        var navigation = services.GetRequiredService<NavigationViewModel>();
+        var summary = services.GetRequiredService<SummaryViewModel>();
+        var kits = services.GetRequiredService<KitsListViewModel>();
+        await kits.InitializeAsync();
+        fixture.Kits.Overrides["ListAsync"] = (_, _) => throw new Xunit.Sdk.XunitException("Summary must not read the catalog list");
+        fixture.Kits.Overrides["GetDetailsAsync"] = (_, _) => throw new Xunit.Sdk.XunitException("Summary must not read kit details");
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Summary));
+        fixture.Kits.Overrides.Clear();
+        Assert.Equal(11, summary.TotalKits);
+        var rows = summary.StatusBreakdown.Concat(summary.ScaleBreakdown).Concat(summary.KitKindBreakdown).ToArray();
+        foreach (var row in rows)
+        {
+            // Existing catalog filters must not narrow a whole-collection shortcut.
+            kits.SearchText = "excluded";
+            kits.IncludeTrashed = true;
+            var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnOpened(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(navigation.CurrentPage) && navigation.CurrentPage == kits)
+                    opened.TrySetResult();
+            }
+            navigation.PropertyChanged += OnOpened;
+            try
+            {
+                row.OpenCommand.Execute(null);
+                await opened.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.Equal(row.Count, kits.Kits.Count);
+                Assert.Single(kits.ActiveFilters);
+                Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Summary));
+            }
+            finally { navigation.PropertyChanged -= OnOpened; }
+        }
+
+        Assert.True(await navigation.OpenKitSummaryViewAsync(new() { ScaleId = scaleId }));
+        await using (var db = factory.CreateDbContext())
+        {
+            (await db.Scales.FindAsync(scaleId))!.Name = "1/12345";
+            (await db.KitKinds.FindAsync(kindId))!.Name = "Renamed historical kind";
+            var kit = await db.ModelKits.SingleAsync(item => item.Status == KitStatus.Wishlist);
+            kit.Status = KitStatus.Trashed;
+            kit.CostUsd = 0m;
+            db.ModelKits.Add(new ModelKit { Name = "Added kit", Status = KitStatus.Completed, ScaleId = scaleId, KitKindId = kindId, CostUsd = 12.345m });
+            await db.SaveChangesAsync();
+        }
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Summary));
+        Assert.Equal(11, summary.TotalKits); // One removed and one added.
+        Assert.DoesNotContain(summary.StatusBreakdown, row => row.Label == "Wishlist");
+        Assert.Equal(2, summary.CompletedCount);
+        Assert.Contains(summary.ScaleBreakdown, row => row.Label == "1/12345");
+        Assert.Contains(summary.KitKindBreakdown, row => row.Label == "Renamed historical kind");
+        Assert.Equal(12.345m.ToString("N2", CultureInfo.CurrentCulture), summary.TotalUsdText);
+        Assert.Equal(1, summary.KitsWithRecordedCost);
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Kits));
+        Assert.Equal(scaleId, kits.SelectedScaleFilter?.Id);
+        Assert.Equal("1/12345", kits.SelectedScaleFilter?.Name);
+        Assert.Contains(kits.Kits, kit => kit.Name == "Added kit");
+        Assert.DoesNotContain(kits.Kits, kit => kit.Name == "Wishlist");
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Summary_ReturningAfterGuardedSaveRefreshesCountsAndValuations()
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var summary = fixture.Services.GetRequiredService<SummaryViewModel>();
+        await navigation.NavigateToPageAsync(NavigationPageKey.Summary);
+        Assert.Equal(0, summary.CompletedCount);
+        Assert.True(await navigation.OpenKitAsync(1));
+        var editor = fixture.Services.GetRequiredService<KitEditViewModel>();
+        editor.SelectedStatus = editor.Statuses.Single(status => status.Status == KitStatus.Completed);
+        editor.CostUsdText = "0";
+        fixture.Dialogs.Choice = UnsavedChangesChoice.Save;
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Summary));
+        Assert.Same(summary, navigation.CurrentPage);
+        Assert.Equal(1, summary.CompletedCount);
+        Assert.Equal(1, summary.TotalKits);
+        Assert.Equal(0m.ToString("N2", CultureInfo.CurrentCulture), summary.TotalUsdText);
+        Assert.Contains("1 of 1 kits valued; 0 missing", summary.UsdCoverageText);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task RelationshipsAndSummary_LayoutPreservesDetailsAndBindsDrilldownButtons()
     {
         if (!OperatingSystem.IsWindows()) return;
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -45,6 +154,24 @@ public sealed class EditorLifecycleTests
                     () => tools.IsDetailsOpen, value => tools.IsDetailsOpen = value);
                 Verify(new ModelKitManager.Desktop.Views.ConsumablesPage(), consumables,
                     () => consumables.IsDetailsOpen, value => consumables.IsDetailsOpen = value);
+                var summary = fixture.Services.GetRequiredService<SummaryViewModel>();
+                summary.InitializeAsync().GetAwaiter().GetResult();
+                var page = new ModelKitManager.Desktop.Views.SummaryPage { DataContext = summary };
+                var preview = new Window { Content = page, Width = 1200, Height = 1100, Opacity = 0,
+                    ShowInTaskbar = false, ShowActivated = false };
+                try
+                {
+                    preview.Show();
+                    page.Measure(new Size(1200, 1100));
+                    page.Arrange(new Rect(0, 0, 1200, 1100));
+                    var buttons = page.GetVisualDescendants().OfType<Button>().ToArray();
+                    foreach (var row in summary.StatusBreakdown.Concat(summary.ScaleBreakdown).Concat(summary.KitKindBreakdown))
+                        Assert.Same(row.OpenCommand, Assert.Single(buttons, button => ReferenceEquals(button.DataContext, row)).Command);
+                    using var bitmap = new RenderTargetBitmap(new PixelSize(1200, 1100), new Vector(96, 96));
+                    bitmap.Render(page);
+                    bitmap.Save(Path.Combine(AppContext.BaseDirectory, "summary-preview.png"), PngBitmapEncoderOptions.Default);
+                }
+                finally { preview.Close(); }
                 completed.SetResult();
             }
             catch (Exception ex) { completed.SetException(ex); }
@@ -115,6 +242,7 @@ public sealed class EditorLifecycleTests
             var styles = resources.Styles.ToArray();
             resources.Styles.Clear();
             foreach (var style in styles) Styles.Add(style);
+            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
         }
     }
 

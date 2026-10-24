@@ -13,6 +13,9 @@ namespace ModelKitManager.Desktop.ViewModels;
 
 public sealed partial class KitsListViewModel : PageViewModelBase
 {
+    // Filter-only choices. Persisted lookup IDs are positive; zero means no assignment.
+    private static readonly LookupItemDto WithoutScale = new(0, "Unspecified (no scale)", true);
+    private static readonly LookupItemDto WithoutKitKind = new(0, "Unspecified (no kit kind)", true);
     private readonly IUserDialogService _dialogs;
     private readonly IExternalLinkService _externalLinks;
     private readonly CurrencyOptions _currencyOptions;
@@ -208,6 +211,30 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         }
 
         if (!await LoadLookupsAsync(cancellationToken)) return;
+        await RefreshCoreAsync(cancellationToken);
+    }
+
+    public async Task ShowSummaryAsync(ModelKitListQuery query, CancellationToken cancellationToken = default)
+    {
+        ++_refreshVersion;
+        _refreshDebounce?.Cancel();
+        if (!await LoadLookupsAsync(cancellationToken)) return;
+        _suppressRefresh = true;
+        try
+        {
+            ResetFilters();
+            SelectedStatusFilter = Statuses.FirstOrDefault(value => value.Status == query.Status);
+            SelectedScaleFilter = query.OnlyWithoutScale ? WithoutScale
+                : Scales.FirstOrDefault(value => value.Id == query.ScaleId);
+            SelectedKitKindFilter = query.OnlyWithoutKitKind ? WithoutKitKind
+                : KitKinds.FirstOrDefault(value => value.Id == query.KitKindId);
+            // A drill-down starts a new result set; do not load an unrelated retained memo.
+            SelectedKit = null;
+            SelectedKitDetails = null;
+            _isInitialized = true;
+        }
+        finally { _suppressRefresh = false; }
+        UpdateActiveFilters();
         await RefreshCoreAsync(cancellationToken);
     }
 
@@ -433,7 +460,13 @@ public sealed partial class KitsListViewModel : PageViewModelBase
     private void ClearFilters()
     {
         _suppressRefresh = true;
+        ResetFilters();
+        _suppressRefresh = false;
+        RequestRefresh();
+    }
 
+    private void ResetFilters()
+    {
         SearchText = null;
         SelectedManufacturerFilter = null;
         SelectedStatusFilter = null;
@@ -442,9 +475,6 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         SelectedSellerFilter = null;
         SelectedExternalLinkFilter = ExternalLinkFilters.FirstOrDefault();
         IncludeTrashed = false;
-
-        _suppressRefresh = false;
-        RequestRefresh();
     }
 
     private async Task<bool> LoadLookupsAsync(CancellationToken cancellationToken)
@@ -462,15 +492,23 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         try
         {
             SelectedManufacturerFilter = LookupChoices.Replace(Manufacturers, manufacturers, SelectedManufacturerFilter, false);
-            SelectedScaleFilter = LookupChoices.Replace(Scales, scales, SelectedScaleFilter, false, scales: true);
+            SelectedScaleFilter = ReplaceFilterChoices(Scales, scales, SelectedScaleFilter, WithoutScale, true);
             SelectedSellerFilter = LookupChoices.Replace(Sellers, sellers, SelectedSellerFilter, false);
-            SelectedKitKindFilter = LookupChoices.Replace(KitKinds, kinds, SelectedKitKindFilter, false);
+            SelectedKitKindFilter = ReplaceFilterChoices(KitKinds, kinds, SelectedKitKindFilter, WithoutKitKind);
         }
         finally
         {
             _suppressRefresh = false;
         }
         return true;
+    }
+
+    private static LookupItemDto? ReplaceFilterChoices(ObservableCollection<LookupItemDto> target,
+        IReadOnlyList<LookupItemDto> values, LookupItemDto? selected, LookupItemDto unassigned, bool scales = false)
+    {
+        var result = LookupChoices.Replace(target, values, selected?.Id == 0 ? null : selected, false, scales);
+        target.Add(unassigned);
+        return selected?.Id == 0 ? unassigned : result;
     }
 
     private async Task RefreshCoreAsync(CancellationToken cancellationToken)
@@ -488,8 +526,10 @@ public sealed partial class KitsListViewModel : PageViewModelBase
                     SearchText = SearchText,
                     ManufacturerId = SelectedManufacturerFilter?.Id,
                     Status = SelectedStatusFilter?.Status,
-                    ScaleId = SelectedScaleFilter?.Id,
-                    KitKindId = SelectedKitKindFilter?.Id,
+                    ScaleId = SelectedScaleFilter is { Id: > 0 } scale ? scale.Id : null,
+                    OnlyWithoutScale = SelectedScaleFilter?.Id == 0,
+                    KitKindId = SelectedKitKindFilter is { Id: > 0 } kind ? kind.Id : null,
+                    OnlyWithoutKitKind = SelectedKitKindFilter?.Id == 0,
                     SellerId = SelectedSellerFilter?.Id,
                     HasExternalUrl = SelectedExternalLinkFilter?.HasExternalUrl,
                     IncludeTrashed = IncludeTrashed,
