@@ -50,7 +50,7 @@ Link
 
 ### Scalemates field mapping
 
-| Scalemates column | Model Kit Manager destination | Special handling |
+| Scalemates column | Stash & Bench destination | Special handling |
 | ----------------- | ----------------------------- | ---------------- |
 | Title | Name | Required; up to 200 characters. |
 | Brand | Manufacturer | A non-empty value not already present is created as a lookup. |
@@ -97,6 +97,9 @@ Import is an add operation, not a two-way synchronization or record merge. It do
 ![Export page explaining Excel and CSV coverage](images/export.png)
 
 The suggested name includes a timestamp, for example `model-kits-20260819-143000.xlsx`. If a save picker is unavailable, the file is written to **Model Kit Manager Exports** under Documents, or under the application folder when Documents is unavailable. Existing names are preserved: another export uses a numbered name such as `model-kits-20260819-143000 (1).xlsx`. The completion path shows the actual name used.
+
+The fallback folder deliberately retains its former name so earlier exports
+remain together after the Stash & Bench update.
 
 The page reports creation, saving progress, waiting for disk writes, and finalizing the save. Use **Cancel export** to cancel before the final save commits. A save that has already committed is reported as saved even if Cancel was just pressed. Workbook creation and the system file picker may need to finish their current operation before cancellation takes effect.
 

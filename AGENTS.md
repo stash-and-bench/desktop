@@ -1,12 +1,12 @@
-# Model Kit Manager agent guide
+# Stash & Bench agent guide
 
 This file applies to the entire repository. Treat the checkout, including any
 uncommitted user changes, as the source of truth.
 
 ## Project overview
 
-Model Kit Manager is a local-first Windows desktop application for cataloging a
-scale-model collection. It has no web server or remote database. The current
+Stash & Bench is a local-first Windows desktop application: **Scale-model
+collection and workshop organizer**. It has no web server or remote database. The current
 application supports kit management, filtering and summary views, lookup
 management, Scalemates CSV import, CSV/Excel export, SQLite backup and restore,
 theme selection, configurable local currency, Markdown-formatted kit memos,
@@ -30,16 +30,27 @@ Current platform and main libraries:
 
 ## Repository structure and dependency direction
 
-The solution entry point is `ModelKitManager.slnx` and contains four production
+The product name is **Stash & Bench** (escape the ampersand in XML/XAML).
+Technical names use `StashAndBench`; Desktop's root namespace is
+`StashAndBench.Desktop`, but its assembly is `StashAndBench` so publishing
+produces `StashAndBench.exe`. Application resource URIs must use the assembly
+name. Storage paths deliberately retain `ModelKitManager`, the export fallback
+retains `Model Kit Manager Exports`, and diagnostics retain
+`model-kit-manager.log` and `Local\ModelKitManagerLogs-{hash}`. Never rename
+these during branding work. See `docs/BRANDING.md` for compatibility and icon
+maintenance. The rebrand changed only CLR references in EF metadata/snapshots;
+migration IDs, tables, columns, and import/export contracts remain unchanged.
+
+The solution entry point is `StashAndBench.slnx` and contains four production
 projects plus one test project:
 
 | Project | Responsibility |
 | --- | --- |
-| `ModelKitManager.Domain` | Entities, enums, value objects, and domain display helpers. It has no project dependencies. |
-| `ModelKitManager.Application` | Use cases, validation, DTOs, persistence abstractions, Workshop services, import/export, backup contracts, and currency conversion. It depends only on Domain. |
-| `ModelKitManager.Infrastructure` | EF Core stores, SQLite mapping/migrations for kits and Workshop data, database initialization, backup, and restore. It depends on Application and Domain. |
-| `ModelKitManager.Desktop` | Avalonia views, controls, view models, dialogs, file pickers, desktop settings, navigation, and the composition root. It depends on Application and Infrastructure. |
-| `ModelKitManager.Tests` | xUnit tests for domain rules, application validation and ordering, EF persistence/migrations, and focused desktop view-model behavior. It references Domain, Application, Infrastructure, and Desktop. |
+| `StashAndBench.Domain` | Entities, enums, value objects, and domain display helpers. It has no project dependencies. |
+| `StashAndBench.Application` | Use cases, validation, DTOs, persistence abstractions, Workshop services, import/export, backup contracts, and currency conversion. It depends only on Domain. |
+| `StashAndBench.Infrastructure` | EF Core stores, SQLite mapping/migrations for kits and Workshop data, database initialization, backup, and restore. It depends on Application and Domain. |
+| `StashAndBench.Desktop` | Avalonia views, controls, view models, dialogs, file pickers, desktop settings, navigation, and the composition root. It depends on Application and Infrastructure. |
+| `StashAndBench.Tests` | xUnit tests for domain rules, application validation and ordering, EF persistence/migrations, and focused desktop view-model behavior. It references Domain, Application, Infrastructure, and Desktop. |
 
 Keep this direction intact. Domain must not reference EF Core or Avalonia.
 Application services must work through interfaces such as `IModelKitStore` and
@@ -62,7 +73,7 @@ behavior in Desktop.
   touch the catalog or create its directory.
 - View models are currently singletons. Be careful with event subscriptions and
   retained state when adding navigation or page lifecycle behavior.
-- `ModelKitManagerDatabaseInitializer.Initialize()` runs synchronously at
+- `StashAndBenchDatabaseInitializer.Initialize()` runs synchronously at
   startup. It bootstraps migration history for compatible legacy databases,
   applies EF migrations, normalizes legacy date values, and seeds missing
   lookup rows.
@@ -195,13 +206,13 @@ Important behavior:
 - Trash and restore change only kit status through `SetStatusAsync`. Restore
   accepts only a currently trashed kit and returns it to `Owned` (displayed as
   Stash); it does not infer a previous status or require unrelated editor fields.
-- `ModelKitManagerDbContext` owns field lengths, relationships, SQLite value
+- `StashAndBenchDbContext` owns field lengths, relationships, SQLite value
   conversions, and timestamp updates. Dates and currency amounts are stored in
   SQLite `TEXT` columns through explicit converters.
 - `CreatedAt` is preserved during updates and `UpdatedAt` is refreshed by the
   DbContext.
 - Migrations live in
-  `src/ModelKitManager.Infrastructure/Persistence/Migrations` and are applied at
+  `src/StashAndBench.Infrastructure/Persistence/Migrations` and are applied at
   application startup.
 
 The Workshop module adds:
@@ -433,7 +444,7 @@ and the scale-ordering tests, using delayed services and isolated databases.
 
 Scale lookup values are stored and displayed through `Scale.Name`; sorting must
 never normalize, trim, or rewrite that value. The reusable rule lives in
-`src/ModelKitManager.Domain/Scales`:
+`src/StashAndBench.Domain/Scales`:
 
 - `ModelScaleParser` accepts only the complete grammar
   `1[/:][1-9][0-9]*` with an `int`-range denominator. Whitespace, leading
@@ -534,7 +545,7 @@ main-image edge, 5 MB stored main image, a 256-pixel thumbnail edge, and a
 and cross-limit relationships during startup.
 
 Configuration identifiers live in the shared
-`ModelKitManager.Application/Configuration/ConfigurationNames.cs`, including
+`StashAndBench.Application/Configuration/ConfigurationNames.cs`, including
 section names, relative property names, and names used in validation messages.
 `DesktopOptionsConfiguration` retains the packaged JSON reader's case-sensitive
 names, token handling, defaults, and replacement-array semantics before binding.
@@ -663,7 +674,7 @@ the saved currency, and all detail labels use the record's code.
   `DatabaseBackupOptions.UseOneDriveWhenAvailable` to `false`; never let backup
   tests write into a user's OneDrive or active application-data folder.
 - Restore is an exclusive application operation. Runtime contexts must come
-  from the registered `IDbContextFactory<ModelKitManagerDbContext>`;
+  from the registered `IDbContextFactory<StashAndBenchDbContext>`;
   `CoordinatedDbContextFactory` holds a `DatabaseOperationCoordinator` lease
   until context disposal. Restore rejects new contexts and drains existing
   contexts before touching the active database. Do not bypass this gate with
@@ -696,7 +707,7 @@ Do not test restore behavior against the user's active database casually.
 
 - Compiled bindings are disabled, so the project uses classic binding syntax.
 - `App.axaml` loads the base Fluent and DataGrid themes, then merges the
-  application design system under `src/ModelKitManager.Desktop/UI/Themes`.
+  application design system under `src/StashAndBench.Desktop/UI/Themes`.
   Keep semantic colors in `Colors.axaml`, dimensions in `Metrics.axaml`, shared
   icon paths in `Icons.axaml`, shared pane-gradient geometry in
   `PaneGradients.axaml`, and class-scoped styles in the remaining theme files.
@@ -765,14 +776,14 @@ Do not test restore behavior against the user's active database casually.
 Restore and build:
 
 ```powershell
-dotnet restore ModelKitManager.slnx
-dotnet build ModelKitManager.slnx -v minimal
+dotnet restore StashAndBench.slnx
+dotnet build StashAndBench.slnx -v minimal
 ```
 
 Run automated tests with:
 
 ```powershell
-dotnet test ModelKitManager.slnx -v minimal
+dotnet test StashAndBench.slnx -v minimal
 ```
 
 The minimum verification for every change is a successful full solution test
@@ -789,7 +800,7 @@ the test assembly. Its six-minute watchdog accommodates the expanded matrix.
 
 The illustrated user manual starts at `docs/UserManual/README.md`.
 `ManualCoverage.md` records chapter coverage and the screenshot refresh command.
-Set `MKM_MANUAL_SCREENSHOTS` to the manual's `images` directory when running
+Set `STASH_AND_BENCH_MANUAL_SCREENSHOTS` to the manual's `images` directory when running
 the shared STA layout test to opt into `EditorLifecycleTests.ManualScreenshots.cs`.
 It renders real controls with synthetic data in temporary databases and settings;
 never capture the active catalog or invoke native pickers for manual assets.
@@ -802,7 +813,7 @@ and reports median query time and managed allocation over five warm runs, plus
 view-model load/refresh timings and the streaming kit summary. Summary query
 checks also assert that no kit or lookup entities are materialized. Run it
 separately for measurements with
-`dotnet test ModelKitManager.slnx -c Release --filter Category=Performance --logger "console;verbosity=detailed"`.
+`dotnet test StashAndBench.slnx -c Release --filter Category=Performance --logger "console;verbosity=detailed"`.
 These timings exclude visual rendering and are observations, not CI thresholds.
 
 For memo-editor changes, explicitly verify both paths: formatting with no
@@ -821,16 +832,16 @@ Create a migration with the Infrastructure project as both target and startup:
 
 ```powershell
 dotnet ef migrations add <MigrationName> `
-  --project src/ModelKitManager.Infrastructure `
-  --startup-project src/ModelKitManager.Infrastructure `
-  --context ModelKitManagerDbContext `
+  --project src/StashAndBench.Infrastructure `
+  --startup-project src/StashAndBench.Infrastructure `
+  --context StashAndBenchDbContext `
   --output-dir Persistence/Migrations
 ```
 
 Publish the configured Windows build with:
 
 ```powershell
-dotnet publish src/ModelKitManager.Desktop/ModelKitManager.Desktop.csproj `
+dotnet publish src/StashAndBench.Desktop/StashAndBench.Desktop.csproj `
   -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 

@@ -1,0 +1,90 @@
+<Application
+    x:Class="StashAndBench.Desktop.App"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:StashAndBench.Desktop.Services"
+    xmlns:views="using:StashAndBench.Desktop.Views"
+    xmlns:vm="using:StashAndBench.Desktop.ViewModels">
+
+  <Application.DataTemplates>
+    <DataTemplate DataType="{x:Type vm:KitsListViewModel}">
+      <views:KitsPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SummaryViewModel}">
+      <views:SummaryPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:KitEditViewModel}">
+      <views:AddKitPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LookupsViewModel}">
+      <views:LookupsPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToolsListViewModel}">
+      <views:ToolsPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToolEditViewModel}">
+      <views:ToolEditPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToolCategoriesViewModel}">
+      <views:ToolCategoriesPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:MaintenanceEditViewModel}">
+      <views:MaintenanceEditPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:MaintenanceDueViewModel}">
+      <views:MaintenanceDuePage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ConsumablesListViewModel}">
+      <views:ConsumablesPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ConsumableEditViewModel}">
+      <views:ConsumableEditPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:StorageLocationsViewModel}">
+      <views:StorageLocationsPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ConsumableCategoriesViewModel}">
+      <views:ConsumableCategoriesPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToolConsumableRelationshipEditViewModel}">
+      <views:ToolConsumableRelationshipEditPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ImportViewModel}">
+      <views:ImportPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ExportViewModel}">
+      <views:ExportPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:BackupViewModel}">
+      <views:BackupPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+      <views:SettingsPage />
+    </DataTemplate>
+  </Application.DataTemplates>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceInclude
+            x:Key="{x:Static services:AppThemeVariants.BootstrapDark}"
+            Source="/UI/Themes/BootstrapDarkTheme.axaml" />
+      </ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/UI/Themes/Colors.axaml" />
+        <ResourceInclude Source="/UI/Themes/PaneGradients.axaml" />
+        <ResourceInclude Source="/UI/Themes/Metrics.axaml" />
+        <ResourceInclude Source="/UI/Themes/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+    <StyleInclude Source="/UI/Themes/Typography.axaml" />
+    <StyleInclude Source="/UI/Themes/Controls.axaml" />
+    <StyleInclude Source="/UI/Themes/Navigation.axaml" />
+    <StyleInclude Source="/UI/Themes/DataGrid.axaml" />
+  </Application.Styles>
+</Application>

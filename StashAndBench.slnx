@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StashAndBench.Application/StashAndBench.Application.csproj" />
+    <Project Path="src/StashAndBench.Desktop/StashAndBench.Desktop.csproj" />
+    <Project Path="src/StashAndBench.Domain/StashAndBench.Domain.csproj" />
+    <Project Path="src/StashAndBench.Infrastructure/StashAndBench.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StashAndBench.Tests/StashAndBench.Tests.csproj" />
+  </Folder>
+</Solution>

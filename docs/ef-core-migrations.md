@@ -12,9 +12,9 @@ Create a migration:
 
 ```powershell
 dotnet ef migrations add <MigrationName> `
-  --project src/ModelKitManager.Infrastructure `
-  --startup-project src/ModelKitManager.Infrastructure `
-  --context ModelKitManagerDbContext `
+  --project src/StashAndBench.Infrastructure `
+  --startup-project src/StashAndBench.Infrastructure `
+  --context StashAndBenchDbContext `
   --output-dir Persistence/Migrations
 ```
 
@@ -22,9 +22,9 @@ Apply migrations manually:
 
 ```powershell
 dotnet ef database update `
-  --project src/ModelKitManager.Infrastructure `
-  --startup-project src/ModelKitManager.Infrastructure `
-  --context ModelKitManagerDbContext
+  --project src/StashAndBench.Infrastructure `
+  --startup-project src/StashAndBench.Infrastructure `
+  --context StashAndBenchDbContext
 ```
 
 The app also applies pending migrations automatically during startup and seeds missing lookup rows.

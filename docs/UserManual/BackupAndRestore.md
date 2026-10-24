@@ -48,7 +48,7 @@ Select **Backup file name**, **Modified**, **Created**, or **Size** in the backu
 
 A normal backup name begins with `model-kits-backup-` and contains a timestamp. If that name already exists, the application adds a suffix instead of overwriting it.
 
-Keep more than one recent backup. A synchronized OneDrive folder can provide another copy, but synchronization behavior is controlled by OneDrive, not by Model Kit Manager.
+Keep more than one recent backup. A synchronized OneDrive folder can provide another copy, but synchronization behavior is controlled by OneDrive, not by Stash & Bench.
 
 ## Restore a backup
 
@@ -62,7 +62,7 @@ Keep more than one recent backup. A synchronized OneDrive folder can provide ano
 6. Read the replacement warning, selected path, safety-backup promise, and restart note.
 7. Select **Restore selected backup** in the confirmation dialog.
 8. Wait for **Last restore result**.
-9. After a successful restore, select **Close application** and reopen Model Kit Manager. Normal work stays blocked until restart, and unsaved editor changes are discarded.
+9. After a successful restore, select **Close application** and reopen Stash & Bench. Normal work stays blocked until restart, and unsaved editor changes are discarded.
 
 ![Restore confirmation with replacement warning and safety-backup folder](images/restore-confirmation.png)
 
@@ -86,7 +86,7 @@ The restore source must:
 - exist and have a `.db` extension;
 - be different from the currently active database file;
 - be an intact SQLite database;
-- contain a compatible Model Kit Manager catalog.
+- contain a compatible Stash & Bench catalog.
 
 Compatible older catalogs can be accepted, including catalogs created before Workshop or consumable photos were added. Their upgrade is tested and applied on the staged copy before replacing the active catalog. Catalogs from unsupported newer schemas, incomplete schemas, and catalogs with invalid relationships are rejected.
 
@@ -106,7 +106,7 @@ Before selecting the final restore button, confirm all of the following:
 
 - The active database path is the catalog you intend to replace.
 - The selected backup path and date are correct.
-- No other Model Kit Manager window or database tool is using the active catalog.
+- No other Stash & Bench window or database tool is using the active catalog.
 - There is enough writable disk space for the safety backup and replacement.
 - You are prepared to restart the application after success.
 

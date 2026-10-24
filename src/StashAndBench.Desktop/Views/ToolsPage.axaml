@@ -1,0 +1,506 @@
+<UserControl
+    x:Class="StashAndBench.Desktop.Views.ToolsPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:StashAndBench.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.PreferDetailsFocus="{Binding IsDetailsOpen}"
+    controls:PageKeyboard.NewCommand="{Binding NewToolCommand}"
+    controls:PageKeyboard.EditCommand="{Binding EditCommand}"
+    controls:PageKeyboard.EditParameter="{Binding SelectedTool}">
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="ToolConsumableRelationshipTemplate">
+      <Border
+          Margin="0,0,0,8"
+          Padding="10"
+          CornerRadius="{DynamicResource ControlCornerRadius}"
+          BorderBrush="{DynamicResource BorderBrush}"
+          BorderThickness="1"
+          Background="{DynamicResource SubtleSurfaceBrush}">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel>
+              <TextBlock Text="{Binding ConsumableName}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding RelationshipType}" Classes="caption" />
+            </StackPanel>
+            <TextBlock
+                Grid.Column="1"
+                Text="{Binding StockState}"
+                FontWeight="SemiBold"
+                VerticalAlignment="Center" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="3">
+            <TextBlock Text="Manufacturer" Classes="muted" />
+            <TextBlock Grid.Column="1" Text="{Binding ConsumableManufacturer}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="1" Text="Product code" Classes="muted" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ConsumableProductCode}" TextWrapping="Wrap" />
+            <TextBlock Grid.Row="2" Text="Current stock" Classes="muted" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CurrentStock}" />
+            <TextBlock Grid.Row="3" Text="Storage" Classes="muted" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding StorageLocation}" />
+          </Grid>
+          <TextBlock Text="{Binding Notes}" Classes="muted" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button
+                Content="Open"
+                Classes="compact"
+                Command="{Binding DataContext.OpenConsumableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}" />
+            <Button
+                Classes="compact icon"
+                ToolTip.Tip="Edit relationship"
+                AutomationProperties.Name="Edit relationship"
+                Command="{Binding DataContext.EditConsumableRelationshipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}">
+              <PathIcon Data="{StaticResource IconEdit}" />
+            </Button>
+            <Button
+                Classes="compact icon danger"
+                ToolTip.Tip="Remove relationship"
+                AutomationProperties.Name="Remove relationship"
+                Command="{Binding DataContext.RemoveConsumableRelationshipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                CommandParameter="{Binding}">
+              <PathIcon Data="{StaticResource IconDelete}" />
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+    <Border Classes="command-bar">
+      <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StatusText}" Classes="caption" Margin="0,2,0,0" />
+        </StackPanel>
+        <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Command="{Binding ManageCategoriesCommand}" Margin="0,0,8,0" Content="Manage categories" />
+          <Button Command="{Binding RefreshCommand}" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Width="16" Height="16" Data="{StaticResource IconRefresh}" />
+              <TextBlock Text="Refresh" />
+            </StackPanel>
+          </Button>
+          <Button Classes="primary" ToolTip.Tip="New (Ctrl+N)" AutomationProperties.AcceleratorKey="Ctrl+N" Command="{Binding NewToolCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Width="16" Height="16" Data="{StaticResource IconAdd}" />
+              <TextBlock Text="Add tool" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+      </controls:ResponsiveFormGrid>
+    </Border>
+
+    <Border Grid.Row="1" Classes="card" Padding="16,16,4,4">
+      <Grid x:Name="FiltersLayout" RowDefinitions="Auto,*" RowSpacing="8" MaxHeight="200">
+        <ToggleButton Content="More filters and sorting" HorizontalAlignment="Left"
+            IsChecked="{Binding #FilterGrid.IsExpanded, Mode=TwoWay}"
+            AutomationProperties.Name="Show or hide secondary filters and sorting" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="8">
+            <controls:FilterPanel x:Name="FilterGrid" Columns="4">
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Search" Classes="field-label" />
+                <TextBox Text="{Binding SearchText}" Classes="form-input search-input initial-focus" AutomationProperties.Name="Search" />
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedCategoryFilter}">
+                <TextBlock Text="Category" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Category">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedManufacturerFilter}">
+                <TextBlock Text="Manufacturer" Classes="field-label" />
+                <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturerFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Manufacturer">
+                  <controls:LookupTypeSearchComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:LookupTypeSearchComboBox.ItemTemplate>
+                </controls:LookupTypeSearchComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedStatusFilter}">
+                <TextBlock Text="Status" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatusFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Status">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedConditionFilter}">
+                <TextBlock Text="Condition" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Conditions}" SelectedItem="{Binding SelectedConditionFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Condition">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding SelectedStorageLocationFilter}">
+                <TextBlock Text="Storage location" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding StorageLocations}" SelectedItem="{Binding SelectedStorageLocationFilter}" HorizontalAlignment="Stretch" AutomationProperties.Name="Storage location">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell">
+                <TextBlock Text="Sort by" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" HorizontalAlignment="Stretch" AutomationProperties.Name="Sort by">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsActive="{Binding FavoritesOnly}">
+                <TextBlock Text="Options" Classes="field-label" />
+                <StackPanel Orientation="Horizontal" Spacing="12" MinHeight="34">
+                  <CheckBox Content="Favorites" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center" />
+                  <CheckBox Content="Descending" IsChecked="{Binding SortDescending}" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
+                <TextBlock Text="Filters" Classes="field-label" />
+                <Button Content="Clear all" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </controls:FilterPanel>
+            <Button
+                Content="Active Tools ×"
+                Classes="compact"
+                Margin="0,0,12,12"
+                HorizontalAlignment="Left"
+                IsVisible="{Binding ActiveOnly}"
+                ToolTip.Tip="Remove the Active Tools preset"
+                AutomationProperties.Name="Remove Active Tools preset"
+                Command="{Binding ClearActiveToolsFilterCommand}" />
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Grid x:Name="CollectionContentGrid" Grid.Row="2" ColumnDefinitions="3*,1.3*" ColumnSpacing="14">
+      <Border x:Name="CollectionPanel" Classes="card">
+        <Grid RowDefinitions="Auto,*">
+          <ProgressBar Classes="page-progress" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+          <Grid Grid.Row="1">
+            <DataGrid
+                x:Name="ToolsGrid"
+                AutomationProperties.HelpText="Enter opens selected details; F2 edits; F6 moves between inventory and details."
+                Classes="modern-grid"
+                ItemsSource="{Binding Tools}"
+                SelectedItem="{Binding SelectedTool}"
+                AutoGenerateColumns="False"
+                IsReadOnly="True"
+                HeadersVisibility="Column"
+                BorderThickness="0"
+                Margin="1"
+                IsVisible="{Binding HasTools}"
+                DoubleTapped="ToolsGrid_OnDoubleTapped"
+                ScrollViewer.HorizontalScrollBarVisibility="Auto">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Favorite" Binding="{Binding FavoriteIndicator}" Width="70" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="210" />
+                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="160" />
+                <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="145" />
+                <DataGridTextColumn Header="Product code" Binding="{Binding ProductCode}" Width="120" />
+                <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity}" Width="80" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="120" />
+                <DataGridTextColumn Header="Condition" Binding="{Binding Condition}" Width="105" />
+                <DataGridTextColumn Header="Storage" Binding="{Binding StorageLocation}" Width="140" />
+                <DataGridTextColumn Header="Next maintenance" Binding="{Binding NextMaintenanceDateText}" Width="135" />
+                <DataGridTemplateColumn Header="Actions" Width="116">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button
+                            Classes="compact icon"
+                            ToolTip.Tip="View details"
+                            AutomationProperties.Name="View tool details"
+                            Click="ViewDetailsButton_OnClick"
+                            Command="{Binding DataContext.ViewDetailsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource IconView}" />
+                        </Button>
+                        <Button
+                            Classes="compact icon"
+                            ToolTip.Tip="Edit tool"
+                            AutomationProperties.Name="Edit tool"
+                            Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource IconEdit}" />
+                        </Button>
+                        <Button
+                            Classes="compact icon danger"
+                            ToolTip.Tip="Delete tool"
+                            AutomationProperties.Name="Delete tool"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                            CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource IconDelete}" />
+                        </Button>
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <Border IsVisible="{Binding HasNoTools}" Margin="18" Classes="empty-state">
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                <PathIcon Width="28" Height="28" Data="{StaticResource IconSearch}" Foreground="{DynamicResource MutedTextBrush}" />
+                <TextBlock Text="No tools found" Classes="section-title" HorizontalAlignment="Center" />
+                <TextBlock Text="Add a tool or clear filters to show more results." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <Border x:Name="DetailsPanel" Grid.Column="1" Classes="card" Padding="18">
+        <Grid>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelectedToolDetails}">
+            <StackPanel Spacing="14">
+              <Button Content="{Binding RelationshipOriginLabel}" Command="{Binding BackToRelationshipOriginCommand}"
+                  IsVisible="{Binding HasRelationshipOrigin}" HorizontalAlignment="Left" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <StackPanel>
+                  <TextBlock Text="{Binding SelectedToolDetails.Name}" Classes="section-title" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding SelectedToolDetails.Category}" Classes="muted" Margin="0,3,0,0" />
+                </StackPanel>
+                <Button
+                    x:Name="CloseDetailsButton"
+                    Grid.Column="1"
+                    Classes="icon"
+                    ToolTip.Tip="Back to tools"
+                    AutomationProperties.Name="Back to tools"
+                    IsVisible="False"
+                    Click="CloseDetailsButton_OnClick">
+                  <PathIcon Data="{StaticResource IconBack}" />
+                </Button>
+              </Grid>
+
+              <WrapPanel Orientation="Horizontal">
+                <Border Classes="badge secondary" Classes.danger="{Binding SelectedToolDetails.NeedsStatusAttention}" Margin="0,0,8,6">
+                  <TextBlock Text="{Binding SelectedToolDetails.Status}" FontWeight="SemiBold" />
+                </Border>
+                <Border Classes="badge secondary" Margin="0,0,8,6">
+                  <TextBlock Text="{Binding SelectedToolDetails.Condition, StringFormat='Condition: {0}'}" />
+                </Border>
+              </WrapPanel>
+
+              <Border Classes="alert info" Classes.warning="{Binding SelectedToolDetails.NeedsMaintenanceAttention}">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="Maintenance" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Add record" Classes="compact" Command="{Binding AddMaintenanceCommand}" />
+                  </Grid>
+                  <TextBlock Text="{Binding SelectedToolDetails.MaintenanceState}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding SelectedToolDetails.NextMaintenanceDate, StringFormat='Next maintenance: {0}'}" />
+                  <TextBlock Text="{Binding SelectedToolDetails.MaintenanceExplanation}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="alert info" Classes.warning="{Binding HasRequiredStockShortages}">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Required stock" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding RequiredStockSummaryText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
+              <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+              <StackPanel Spacing="8">
+                <TextBlock Text="Overview" Classes="field-label" />
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                  <TextBlock Text="Manufacturer" Classes="muted" /><TextBlock Grid.Column="1" Text="{Binding SelectedToolDetails.Manufacturer}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="1" Text="Product code" Classes="muted" /><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedToolDetails.ProductCode}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="2" Text="Description" Classes="muted" /><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedToolDetails.Description}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="3" Text="Quantity" Classes="muted" /><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedToolDetails.Quantity}" />
+                  <TextBlock Grid.Row="4" Text="Status" Classes="muted" /><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedToolDetails.Status}" />
+                  <TextBlock Grid.Row="5" Text="Condition" Classes="muted" /><TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SelectedToolDetails.Condition}" />
+                  <TextBlock Grid.Row="6" Text="Storage" Classes="muted" /><TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedToolDetails.StorageLocation}" />
+                  <TextBlock Grid.Row="7" Text="Favorite" Classes="muted" /><TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedToolDetails.Favorite}" />
+                  <TextBlock Grid.Row="8" Text="Updated" Classes="muted" /><TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding SelectedToolDetails.UpdatedAt}" />
+                </Grid>
+                <TextBlock Text="Notes" Classes="muted" Margin="0,4,0,0" />
+                <controls:MarkdownMemoViewer Markdown="{Binding SelectedToolDetails.Notes}" EmptyText="No notes." />
+              </StackPanel>
+
+              <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock Text="Consumables" Classes="field-label" />
+                    <TextBlock
+                        Text="Informational links only; relationships never change stock automatically."
+                        Classes="caption"
+                        TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button
+                      Grid.Column="1"
+                      Content="Add relationship"
+                      Classes="compact"
+                      Command="{Binding AddConsumableRelationshipCommand}" />
+                </Grid>
+
+                <Border
+                    IsVisible="{Binding HasRequiredConsumables}"
+                    Padding="10"
+                    CornerRadius="{DynamicResource ControlCornerRadius}"
+                    Background="{DynamicResource PrimarySubtleBrush}"
+                    BorderBrush="{DynamicResource SelectionBorderBrush}"
+                    BorderThickness="1">
+                  <StackPanel Spacing="7">
+                    <TextBlock Text="Required consumables" FontWeight="SemiBold" />
+                    <ItemsControl
+                        ItemsSource="{Binding RequiredConsumables}"
+                        ItemTemplate="{StaticResource ToolConsumableRelationshipTemplate}" />
+                  </StackPanel>
+                </Border>
+
+                <StackPanel IsVisible="{Binding HasReplacementPartConsumables}" Spacing="6">
+                  <TextBlock Text="Replacement Parts" FontWeight="SemiBold" />
+                  <ItemsControl
+                      ItemsSource="{Binding ReplacementPartConsumables}"
+                      ItemTemplate="{StaticResource ToolConsumableRelationshipTemplate}" />
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding HasRecommendedConsumables}" Spacing="6">
+                  <TextBlock Text="Recommended" FontWeight="SemiBold" />
+                  <ItemsControl
+                      ItemsSource="{Binding RecommendedConsumables}"
+                      ItemTemplate="{StaticResource ToolConsumableRelationshipTemplate}" />
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding HasCompatibleConsumables}" Spacing="6">
+                  <TextBlock Text="Compatible" FontWeight="SemiBold" />
+                  <ItemsControl
+                      ItemsSource="{Binding CompatibleConsumables}"
+                      ItemTemplate="{StaticResource ToolConsumableRelationshipTemplate}" />
+                </StackPanel>
+
+                <Border
+                    IsVisible="{Binding HasNoConsumableRelationships}"
+                    Classes="empty-state"
+                    Padding="12">
+                  <TextBlock
+                      Text="No consumables are linked to this tool."
+                      Classes="muted"
+                      HorizontalAlignment="Center" />
+                </Border>
+              </StackPanel>
+
+              <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+              <Expander Header="Maintenance history and costs" IsExpanded="False" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="10" Margin="0,10,0,0">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                    <TextBlock Text="Tracking" Classes="muted" /><TextBlock Grid.Column="1" Text="{Binding SelectedToolDetails.MaintenanceTracking}" />
+                    <TextBlock Grid.Row="1" Text="Last maintenance" Classes="muted" /><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedToolDetails.LastMaintenanceDate}" />
+                    <TextBlock Grid.Row="2" Text="Last type" Classes="muted" /><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedToolDetails.LastMaintenanceType}" />
+                    <TextBlock Grid.Row="3" Text="Next maintenance" Classes="muted" /><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedToolDetails.NextMaintenanceDate}" />
+                    <TextBlock Grid.Row="4" Text="State" Classes="muted" /><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedToolDetails.MaintenanceState}" />
+                  </Grid>
+                  <TextBlock Text="{Binding MaintenanceCostSummaryText}" Classes="muted" TextWrapping="Wrap" />
+                  <TextBlock Text="The latest maintenance date is active; the greatest record ID breaks same-date ties. Only its next date controls the schedule, even if that date is empty. Older records do not supply a fallback date. Tracking must be enabled for due calculations." Classes="muted" TextWrapping="Wrap" />
+
+                  <ItemsControl ItemsSource="{Binding MaintenanceHistory}" IsVisible="{Binding HasMaintenanceHistory}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border
+                            Margin="0,0,0,8"
+                            Padding="10"
+                            CornerRadius="{DynamicResource ControlCornerRadius}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            Background="{DynamicResource SubtleSurfaceBrush}">
+                          <StackPanel Spacing="7">
+                            <Border Classes="badge info" IsVisible="{Binding IsActive}" HorizontalAlignment="Left">
+                              <TextBlock Text="Active maintenance record" FontWeight="SemiBold" />
+                            </Border>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                              <StackPanel>
+                                <TextBlock Text="{Binding MaintenanceDateText}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding MaintenanceType}" Classes="muted" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                <Button
+                                    Classes="compact icon"
+                                    ToolTip.Tip="Edit maintenance record"
+                                    AutomationProperties.Name="Edit maintenance record"
+                                    Command="{Binding DataContext.EditMaintenanceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}">
+                                  <PathIcon Data="{StaticResource IconEdit}" />
+                                </Button>
+                                <Button
+                                    Classes="compact icon danger"
+                                    ToolTip.Tip="Delete maintenance record"
+                                    AutomationProperties.Name="Delete maintenance record"
+                                    Command="{Binding DataContext.DeleteMaintenanceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}">
+                                  <PathIcon Data="{StaticResource IconDelete}" />
+                                </Button>
+                              </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="4">
+                              <TextBlock Text="Parts" Classes="muted" /><TextBlock Grid.Column="1" Text="{Binding PartsReplaced}" TextWrapping="Wrap" />
+                              <TextBlock Grid.Row="1" Text="Original" Classes="muted" /><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding OriginalCost}" />
+                              <TextBlock Grid.Row="2" Text="USD" Classes="muted" /><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CostUsd}" />
+                              <TextBlock Grid.Row="3" Text="EUR" Classes="muted" /><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CostEur}" />
+                              <TextBlock Grid.Row="4" Text="{Binding LocalCurrencyCode}" Classes="muted" /><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding CostLocal}" />
+                              <TextBlock Grid.Row="5" Text="Performed by" Classes="muted" /><TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding PerformedBy}" TextWrapping="Wrap" />
+                              <TextBlock Grid.Row="6" Text="Next" Classes="muted" /><TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding NextMaintenanceDate}" />
+                              <TextBlock Grid.Row="7" Text="Notes" Classes="muted" /><TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Notes}" TextWrapping="Wrap" />
+                            </Grid>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Border IsVisible="{Binding HasNoMaintenanceHistory}" Classes="empty-state" Padding="12">
+                    <TextBlock Text="No maintenance history." Classes="muted" HorizontalAlignment="Center" />
+                  </Border>
+                </StackPanel>
+              </Expander>
+
+              <Border Height="1" Background="{DynamicResource BorderBrush}" />
+
+              <Expander Header="Purchase and warranty" IsExpanded="False" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="8" Margin="0,10,0,0">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                    <TextBlock Text="Purchase date" Classes="muted" /><TextBlock Grid.Column="1" Text="{Binding SelectedToolDetails.PurchaseDate}" />
+                    <TextBlock Grid.Row="1" Text="Seller" Classes="muted" /><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedToolDetails.Seller}" />
+                    <TextBlock Grid.Row="2" Text="Original cost" Classes="muted" /><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedToolDetails.OriginalCost}" />
+                    <TextBlock Grid.Row="3" Text="USD" Classes="muted" /><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedToolDetails.CostUsd}" />
+                    <TextBlock Grid.Row="4" Text="EUR" Classes="muted" /><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedToolDetails.CostEur}" />
+                    <TextBlock Grid.Row="5" Text="{Binding SelectedToolDetails.LocalCurrencyLabel}" Classes="muted" /><TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SelectedToolDetails.CostLocal}" />
+                    <TextBlock Grid.Row="6" Text="Rates updated" Classes="muted" /><TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedToolDetails.ExchangeRateUpdatedAt}" />
+                    <TextBlock Grid.Row="7" Text="Serial number" Classes="muted" /><TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedToolDetails.SerialNumber}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="8" Text="Warranty expires" Classes="muted" /><TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding SelectedToolDetails.WarrantyExpirationDate}" />
+                    <TextBlock Grid.Row="9" Text="Warranty state" Classes="muted" /><TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding SelectedToolDetails.WarrantyState}" />
+                  </Grid>
+                  <TextBlock Text="{Binding SelectedToolDetails.ProductUrl}" Classes="muted" TextWrapping="Wrap" />
+                  <Button
+                      Content="Open product URL"
+                      HorizontalAlignment="Left"
+                      Command="{Binding OpenProductUrlCommand}"
+                      IsVisible="{Binding SelectedToolDetails.HasProductUrl}" />
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+          </ScrollViewer>
+
+          <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding HasNoSelectedToolDetails}">
+            <PathIcon Width="28" Height="28" Data="{StaticResource IconView}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+            <TextBlock Text="Select a tool" Classes="section-title" HorizontalAlignment="Center" />
+            <TextBlock Text="Select a row to show details here." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

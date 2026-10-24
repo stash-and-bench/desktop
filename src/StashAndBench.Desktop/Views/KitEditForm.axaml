@@ -1,0 +1,225 @@
+<UserControl
+    x:Class="StashAndBench.Desktop.Views.KitEditForm"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:StashAndBench.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.SaveCommand="{Binding SaveCommand}">
+
+  <UserControl.Styles>
+    <Style Selector="Border.form-section">
+      <Setter Property="IsEnabled" Value="{Binding IsEditingEnabled}" />
+    </Style>
+    <Style Selector="Button.save-editor">
+      <Setter Property="IsEnabled" Value="{Binding IsEditingEnabled}" />
+    </Style>
+    <Style Selector="Grid.field-label-row">
+      <Setter Property="MinHeight" Value="22" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="*,Auto" RowSpacing="12">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="16" MaxWidth="980">
+        <Border Classes="form-section">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Basic information" Classes="section-title" />
+              <TextBlock Text="Identify the kit and choose how it appears in the collection." Classes="muted" />
+            </StackPanel>
+
+            <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Name *" Classes="field-label" />
+                <TextBox Text="{Binding Name}" MaxLength="200" Classes="initial-focus form-input" AutomationProperties.Name="Name *" AutomationProperties.HelpText="{Binding NameValidationMessage}" />
+                <TextBlock Text="{Binding NameValidationMessage}" Classes="validation" IsVisible="{Binding HasNameValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="1" Spacing="5">
+                <TextBlock Text="Status *" Classes="field-label" />
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}" HorizontalAlignment="Stretch" AutomationProperties.Name="Status *" AutomationProperties.HelpText="{Binding StatusValidationMessage}">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+                <TextBlock Text="{Binding StatusValidationMessage}" Classes="validation" IsVisible="{Binding HasStatusValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
+                  <TextBlock Text="Manufacturer *" Classes="field-label" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearManufacturerCommand}" />
+                </Grid>
+                <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturer}" HorizontalAlignment="Stretch" AutomationProperties.Name="Manufacturer *" AutomationProperties.HelpText="{Binding ManufacturerValidationMessage}">
+                  <controls:LookupTypeSearchComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:LookupTypeSearchComboBox.ItemTemplate>
+                </controls:LookupTypeSearchComboBox>
+                <TextBlock Text="{Binding ManufacturerValidationMessage}" Classes="validation" IsVisible="{Binding HasManufacturerValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
+                <Grid Classes="field-label-row">
+                  <TextBlock Text="Manufacturer Code" Classes="field-label" VerticalAlignment="Center" />
+                </Grid>
+                <TextBox Text="{Binding ManufacturerCode}" MaxLength="100" Classes="form-input" AutomationProperties.Name="Manufacturer Code" AutomationProperties.HelpText="{Binding ManufacturerCodeValidationMessage}" />
+                <TextBlock Text="{Binding ManufacturerCodeValidationMessage}" Classes="validation" IsVisible="{Binding HasManufacturerCodeValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="2" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
+                  <TextBlock Text="Scale *" Classes="field-label" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearScaleCommand}" />
+                </Grid>
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Scales}" SelectedItem="{Binding SelectedScale}" HorizontalAlignment="Stretch" AutomationProperties.Name="Scale *" AutomationProperties.HelpText="{Binding ScaleValidationMessage}">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+                <TextBlock Text="{Binding ScaleValidationMessage}" Classes="validation" IsVisible="{Binding HasScaleValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="2" Grid.Column="1" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
+                  <TextBlock Text="Kit type / kind *" Classes="field-label" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearKitKindCommand}" />
+                </Grid>
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding KitKinds}" SelectedItem="{Binding SelectedKitKind}" HorizontalAlignment="Stretch" AutomationProperties.Name="Kit type / kind *" AutomationProperties.HelpText="{Binding KitKindValidationMessage}">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+                <TextBlock Text="{Binding KitKindValidationMessage}" Classes="validation" IsVisible="{Binding HasKitKindValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="5">
+                <TextBlock Text="External link" Classes="field-label" />
+                <TextBox Text="{Binding ExternalUrl}" Classes="form-input" AutomationProperties.Name="External link" AutomationProperties.HelpText="{Binding ExternalUrlValidationMessage}" />
+                <TextBlock Text="{Binding ExternalUrlValidationMessage}" Classes="validation" IsVisible="{Binding HasExternalUrlValidationMessage}" />
+              </StackPanel>
+            </controls:ResponsiveFormGrid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="form-section">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Purchase information" Classes="section-title" />
+              <TextBlock Text="Record the purchase and any saved currency conversion values." Classes="muted" />
+            </StackPanel>
+
+            <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Bought date" Classes="field-label" />
+                <DatePicker SelectedDate="{Binding BoughtDate}" Classes="form-input" HorizontalAlignment="Left" AutomationProperties.Name="Bought date" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="1" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
+                  <TextBlock Text="Seller" Classes="field-label" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearSellerCommand}" />
+                </Grid>
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSeller}" HorizontalAlignment="Stretch" AutomationProperties.Name="Seller">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Spacing="5">
+                <Grid Classes="field-label-row">
+                  <TextBlock Text="Original cost amount" Classes="field-label" VerticalAlignment="Center" />
+                </Grid>
+                <TextBox Text="{Binding OriginalCostAmountText, UpdateSourceTrigger=LostFocus}" Classes="form-input" AutomationProperties.Name="Original cost amount" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto" Classes="field-label-row">
+                  <TextBlock Text="Original cost currency" Classes="field-label" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Content="Clear" Classes="link" Command="{Binding ClearOriginalCostCurrencyCommand}" />
+                </Grid>
+                <controls:WheelComboBox Classes="form-input" ItemsSource="{Binding Currencies}" SelectedItem="{Binding SelectedOriginalCostCurrency}" HorizontalAlignment="Stretch" AutomationProperties.Name="Original cost currency">
+                  <controls:WheelComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                  </controls:WheelComboBox.ItemTemplate>
+                </controls:WheelComboBox>
+              </StackPanel>
+
+              <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="5">
+                <TextBlock Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding HasOriginalCostValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="5">
+                <Button
+                    Content="Recalculate using preferred currency"
+                    HorizontalAlignment="Left"
+                    Command="{Binding RecalculateCurrenciesCommand}" />
+                <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding HasConvertedCostValidationMessage}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="4" Spacing="5">
+                <TextBlock Text="Cost USD" Classes="field-label" />
+                <TextBox Text="{Binding CostUsdText, UpdateSourceTrigger=LostFocus}" Classes="form-input" AutomationProperties.Name="Cost USD" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="4" Grid.Column="1" Spacing="5">
+                <TextBlock Text="Cost EUR" Classes="field-label" />
+                <TextBox Text="{Binding CostEurText, UpdateSourceTrigger=LostFocus}" Classes="form-input" AutomationProperties.Name="Cost EUR" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="5" Spacing="5">
+                <TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" />
+                <TextBox Text="{Binding CostLocalText, UpdateSourceTrigger=LostFocus}" Classes="form-input" AutomationProperties.Name="{Binding LocalCurrencyCostLabel}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="5" Grid.Column="1" Spacing="5">
+                <TextBlock Text="Exchange rate updated at" Classes="field-label" />
+                <DatePicker SelectedDate="{Binding ExchangeRateUpdatedAt}" Classes="form-input" HorizontalAlignment="Left" AutomationProperties.Name="Exchange rate updated at" />
+              </StackPanel>
+            </controls:ResponsiveFormGrid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="form-section">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Memo" Classes="section-title" />
+              <TextBlock Text="Use the toolbar to format Markdown while keeping the source editable." Classes="muted" />
+            </StackPanel>
+            <StackPanel Spacing="5">
+              <TextBlock Text="Formatted memo (up to 4,000 characters)" Classes="field-label" />
+              <controls:MarkdownMemoEditor Text="{Binding Notes, Mode=TwoWay}" />
+              <TextBlock Text="{Binding NotesValidationMessage}" Classes="validation" IsVisible="{Binding HasNotesValidationMessage}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="1" Classes="form-actions">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding FormValidationMessage}" Classes="validation" TextWrapping="Wrap"
+            IsVisible="{Binding HasFormValidationMessage}" AutomationProperties.LiveSetting="Polite" />
+        <WrapPanel HorizontalAlignment="Right">
+          <Button Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,0" />
+          <Button Content="Reset" Command="{Binding ResetCommand}" Margin="0,0,8,0" />
+          <Button Content="{Binding SaveButtonText}" Classes="primary save-editor" Command="{Binding SaveCommand}"
+              ToolTip.Tip="Save (Ctrl+S)" AutomationProperties.AcceleratorKey="Ctrl+S" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

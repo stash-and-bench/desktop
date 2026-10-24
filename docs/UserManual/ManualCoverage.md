@@ -17,9 +17,14 @@ This is the maintainer checklist for the [user manual](README.md), updated again
 | [Settings](Settings.md) | Five palettes; supported currencies; saved amount/code pairs; immediate session application; storage feedback, retry, and recovery; preferences separate from database backups. |
 | [Troubleshooting](Troubleshooting.md) | Current filter terminology; validation and quick-action conflicts; photo retries; partial imports; settings recovery; startup diagnostics and selectable paths; destructive consequences and absent features. |
 
-Source checks use the actual views and controls in `src/ModelKitManager.Desktop`, their view models and services, application validators/contracts, and focused tests. In particular, preserve the distinction between kit soft deletion and Workshop permanent deletion, and between a database backup and a one-way report export.
+Source checks use the actual views and controls in `src/StashAndBench.Desktop`, their view models and services, application validators/contracts, and focused tests. In particular, preserve the distinction between kit soft deletion and Workshop permanent deletion, and between a database backup and a one-way report export.
 
 ## Screenshot set
+
+The Stash & Bench rebrand refreshes all 35 captures, including the expanded and
+compact shell, startup recovery, and Light/Bootstrap Dark branding. The product
+subtitle describes both collection and workshop organization. Legacy data paths
+in prose remain intentional; see [branding compatibility](../BRANDING.md).
 
 Images are PNGs in [images](images/). They render the application's actual Avalonia controls with synthetic data in an isolated SQLite catalog. They show the client area, without Windows title bars or native file pickers. Captures normally use Light; Settings also illustrates Bootstrap Dark. The sample consumable image is a generated label, not an external product photograph. Dates are fixed to 24 October 2026; displayed database/backup paths are temporary demonstration locations.
 
@@ -49,15 +54,15 @@ A screenshot is an example viewport, not an exhaustive view of a long page. Expl
 On Windows, from the repository root:
 
 ```powershell
-$env:MKM_MANUAL_SCREENSHOTS = Join-Path (Get-Location) 'docs/UserManual/images'
+$env:STASH_AND_BENCH_MANUAL_SCREENSHOTS = Join-Path (Get-Location) 'docs/UserManual/images'
 try {
-    dotnet test ModelKitManager.slnx --filter FullyQualifiedName~RelationshipsAndSummary_LayoutPreservesDetailsAndBindsDrilldownButtons -v minimal
+    dotnet test StashAndBench.slnx --filter FullyQualifiedName~RelationshipsAndSummary_LayoutPreservesDetailsAndBindsDrilldownButtons -v minimal
 } finally {
-    Remove-Item Env:MKM_MANUAL_SCREENSHOTS
+    Remove-Item Env:STASH_AND_BENCH_MANUAL_SCREENSHOTS
 }
 ```
 
-The opt-in renderer is `tests/ModelKitManager.Tests/EditorLifecycleTests.ManualScreenshots.cs`, called by the existing shared STA layout test. With the variable unset, ordinary tests do not generate manual assets. No new package, desktop launch, native picker interaction, active database, user photo, or user preference file is needed. Backup capture writes only into the fixture's temporary directory; restore capture displays the real warning and declines the restore. The fixture removes its temporary catalog after capture.
+The opt-in renderer is `tests/StashAndBench.Tests/EditorLifecycleTests.ManualScreenshots.cs`, called by the existing shared STA layout test. With the variable unset, ordinary tests do not generate manual assets. No new package, desktop launch, native picker interaction, active database, user photo, or user preference file is needed. Backup capture writes only into the fixture's temporary directory; restore capture displays the real warning and declines the restore. The fixture removes its temporary catalog after capture.
 
 The environment may need normal write access to existing build outputs. If Avalonia build telemetry cannot write its machine-local log, `-p:UsedAvaloniaProducts=` disables that build task for the command without changing project files.
 

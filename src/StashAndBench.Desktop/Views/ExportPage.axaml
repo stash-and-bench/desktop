@@ -1,0 +1,44 @@
+<UserControl
+    x:Class="StashAndBench.Desktop.Views.ExportPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="16">
+    <Border Classes="card" Padding="20" MaxWidth="860" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="16">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Export contents" Classes="section-title" />
+          <TextBlock
+              Text="{Binding ExportColumnsText}"
+              TextWrapping="Wrap"
+              Classes="muted" />
+        </StackPanel>
+
+        <WrapPanel Grid.Row="1" Orientation="Horizontal">
+          <Button Content="Export to Excel" Classes="primary" Command="{Binding ExportExcelCommand}" Margin="0,0,8,0" />
+          <Button Content="Export to CSV" Command="{Binding ExportCsvCommand}" Margin="0,0,8,0" />
+          <Button Content="Cancel export" Command="{Binding CancelExportCommand}" IsVisible="{Binding IsBusy}" />
+        </WrapPanel>
+
+        <ProgressBar
+            Grid.Row="2"
+            IsIndeterminate="{Binding IsProgressIndeterminate}"
+            Value="{Binding ProgressValue}"
+            IsVisible="{Binding IsBusy}"
+            Classes="page-progress" />
+
+        <TextBlock
+            Grid.Row="3"
+            Text="{Binding StatusText}"
+            TextWrapping="Wrap"
+            Classes="muted" />
+
+        <SelectableTextBlock
+            Grid.Row="4"
+            Text="{Binding SavedLocation}"
+            IsVisible="{Binding HasSavedLocation}"
+            TextWrapping="Wrap" />
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>
