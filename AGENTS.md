@@ -737,7 +737,9 @@ Do not test restore behavior against the user's active database casually.
   with contextual commands, filters, or content and use the shared
   `command-bar`, card, typography, input, and DataGrid style classes rather than
   repeating a page header.
-- The shell minimum is 640 by 480 logical pixels. Compact navigation and page
+- The shell minimum is 640 by 800 logical pixels, leaving at least three full
+  kit rows visible even with expanded filters. The shared STA layout fixture
+  checks compact and wide layouts across all themes. Compact navigation and page
   padding use the available logical width; keep all sizing independent of DPI.
   `ResponsiveFormGrid` stacks its declared cells in row/column reading order
   below its breakpoint and restores their original spans at wider sizes. Use

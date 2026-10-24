@@ -88,7 +88,7 @@ public sealed partial class EditorLifecycleTests
             Assert.Contains(shell.GetVisualDescendants().OfType<Image>(), image => image.Source is not null);
             using (var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://StashAndBench/Assets/app-icon.ico")))
                 Assert.True(icon.Length > 0);
-            Assert.Equal(480, shell.MinHeight);
+            Assert.Equal(800, shell.MinHeight);
             Assert.False(shell.ExtendClientAreaToDecorationsHint);
             foreach (var kind in new[] { "Kit", "Tool", "Consumable", "Maintenance", "Relationship" })
             {
@@ -107,7 +107,7 @@ public sealed partial class EditorLifecycleTests
                     Assert.True(themes.ApplyTheme(theme).IsSaved);
                     foreach (var width in new[] { 640, 1180, 760, 640 })
                     {
-                        Resize(width, width == 1180 ? 760 : 480);
+                        Resize(width, shell.MinHeight);
                         var footer = page.GetLogicalDescendants().OfType<Border>()
                             .Single(border => border.Classes.Contains("form-actions"));
                         var save = footer.GetLogicalDescendants().OfType<Button>()
@@ -138,7 +138,7 @@ public sealed partial class EditorLifecycleTests
                     // small logical viewport of a 1920x1080 desktop at each scale.
                     foreach (var scale in new[] { 1.25, 1.5, 1.75, 2.0 })
                     {
-                        Resize(Math.Max(640, Math.Floor(1920 / scale)), Math.Max(480, Math.Floor(960 / scale)));
+                        Resize(Math.Max(shell.MinWidth, Math.Floor(1920 / scale)), Math.Max(shell.MinHeight, Math.Floor(960 / scale)));
                         var size = ((Control)shell.Content!).Bounds.Size;
                         using var bitmap = new RenderTargetBitmap(
                             new PixelSize((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale)),
@@ -149,7 +149,7 @@ public sealed partial class EditorLifecycleTests
                     }
                 }
 
-                Resize(640, 480);
+                Resize(shell.MinWidth, shell.MinHeight);
                 // Failed keyboard save retains the draft and puts focus at the first field error.
                 var source = page.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
                 if (source is not null)
@@ -202,7 +202,7 @@ public sealed partial class EditorLifecycleTests
         {
             shell.FindControl<Border>("PageContentBorder")!.Child = page;
             shell.Width = 640;
-            shell.Height = 480;
+            shell.Height = shell.MinHeight;
             Dispatcher.UIThread.RunJobs();
             shell.UpdateLayout();
             var managerTabs = page.GetVisualDescendants().OfType<TabControl>()

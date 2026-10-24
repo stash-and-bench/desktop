@@ -5,9 +5,9 @@
     Title="{Binding ApplicationTitle}"
     Icon="/Assets/app-icon.ico"
     Width="1180"
-    Height="760"
+    Height="800"
     MinWidth="640"
-    MinHeight="480"
+    MinHeight="800"
     UseLayoutRounding="True"
     WindowStartupLocation="CenterScreen">
 
