@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ModelKitManager.Application.Lookups;
+using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Application.Workshop;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Desktop.UI;
@@ -134,6 +135,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _relationshipEditor.CancelRequested += OnRelationshipCanceled;
         _summary.OpenWorkshopViewRequested +=
             OnWorkshopSummaryViewRequested;
+        _summary.OpenKitViewRequested += OnKitSummaryViewRequested;
         import.ImportCompleted += OnImportCompleted;
 
         PrimaryItems = new ObservableCollection<NavigationItemViewModel>
@@ -315,6 +317,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
             key switch
             {
                 NavigationPageKey.AddKit => () => _addKit.StartNewAsync(),
+                NavigationPageKey.Kits => async () => { await _kits.ReloadAsync(); return true; },
+                NavigationPageKey.Summary => async () => { await _summary.InitializeAsync(); return true; },
                 // Related Workshop data can change while this singleton page is away,
                 // including guarded saves that suppress normal Saved navigation events.
                 NavigationPageKey.Tools => async () => { await _tools.ReloadAsync(); return true; },
@@ -331,6 +335,15 @@ public sealed partial class NavigationViewModel : ViewModelBase
         var item = WorkshopItems.First(x => x.PageKey == key);
         return TransitionAsync(item.Page, item, async () => { await load(); return true; });
     }
+
+    public Task<bool> OpenKitSummaryViewAsync(ModelKitListQuery query)
+    {
+        var item = PrimaryItems.First(x => x.PageKey == NavigationPageKey.Kits);
+        return TransitionAsync(_kits, item, async () => { await _kits.ShowSummaryAsync(query); return true; });
+    }
+
+    private void OnKitSummaryViewRequested(object? sender, ModelKitListQuery query) =>
+        RunNavigationTask(() => OpenKitSummaryViewAsync(query), "Could not open kit summary view");
 
     private async Task<bool> TransitionAsync(PageViewModelBase page,
         NavigationItemViewModel owner, Func<Task<bool>>? load = null,
@@ -987,8 +1000,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Kits);
-            await _kits.ReloadAsync();
+            await NavigateToPageAsync(NavigationPageKey.Kits);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

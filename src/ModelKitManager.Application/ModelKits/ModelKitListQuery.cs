@@ -10,9 +10,13 @@ public sealed record ModelKitListQuery
 
     public int? ScaleId { get; init; }
 
+    public bool OnlyWithoutScale { get; init; }
+
     public int? SellerId { get; init; }
 
     public int? KitKindId { get; init; }
+
+    public bool OnlyWithoutKitKind { get; init; }
 
     public KitStatus? Status { get; init; }
 

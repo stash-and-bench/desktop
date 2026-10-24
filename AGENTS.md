@@ -22,7 +22,7 @@ Current platform and main libraries:
 - EF Core 10 with SQLite.
 - CsvHelper and ClosedXML for import/export.
 - Markdig 1.3.2 for parsing the supported Markdown memo subset.
-- SkiaSharp 4.150.1 for cross-platform consumable-photo decoding,
+- SkiaSharp 4.152.0 for cross-platform consumable-photo decoding,
   orientation, resizing, and re-encoding. It is isolated in Infrastructure.
 - Central package management in `Directory.Packages.props`.
 - `NuGet.Config` clears inherited package sources and uses only `nuget.org`.
@@ -130,6 +130,21 @@ Important behavior:
   focused details. `EfModelKitStore` owns filtering; `ModelKitService` sorts the
   projected values in C# and supplies display names. Preserve nullable raw lookup
   names until sorting, then normalize missing display names to empty strings.
+- Kit Summary uses `IModelKitSummaryService` and the dedicated
+  `IModelKitSummaryStore`/`EfModelKitSummaryStore` scalar stream. Read all kits
+  outside trash in one query, independently of catalog filters. Never use the
+  kit list/details or entity graphs for dashboard totals. Sum decoded decimals
+  in C# (SQLite amounts are TEXT), retaining only aggregates; preserve nullable
+  amounts so missing valuations differ from recorded zero. Group local amounts
+  by their saved currency, labeling missing/invalid codes as unspecified.
+  Order raw scale names with `ModelScaleComparer` and key breakdowns by lookup
+  ID, including null assignments, rather than display labels.
+- Summary status/scale/kind rows open Kits with just the matching filter.
+  `OnlyWithoutScale`/`OnlyWithoutKitKind` represent unassigned lookups; the
+  catalog's filter-only zero-ID choices never become persisted IDs. Both Kits
+  and Summary reload on navigation entry. Reject obsolete Summary results and
+  errors when refreshes overlap. `KitsBrowsingTests` and `EditorLifecycleTests`
+  cover count parity, query shape, valuations, and return refreshes.
 - Kit search matches name, manufacturer code, or manufacturer name using an
   escaped literal substring. An explicit `Trashed` status includes trash even
   when `IncludeTrashed` is false. The UI enables Include trash when Trashed is
@@ -646,7 +661,9 @@ manual verification when it is safe to use the active local database.
 composition, selection races, details, and trash recovery with temporary SQLite
 databases. Its Performance test creates 20,000 kits with 4,000-character memos
 and reports median query time and managed allocation over five warm runs, plus
-view-model load/refresh timings. Run it separately for measurements with
+view-model load/refresh timings and the streaming kit summary. Summary query
+checks also assert that no kit or lookup entities are materialized. Run it
+separately for measurements with
 `dotnet test ModelKitManager.slnx -c Release --filter Category=Performance --logger "console;verbosity=detailed"`.
 These timings exclude visual rendering and are observations, not CI thresholds.
 

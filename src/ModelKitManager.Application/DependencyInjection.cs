@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IExchangeRateProvider, MockExchangeRateProvider>();
         services.TryAddSingleton<ICurrencyConversionService, CurrencyConversionService>();
         services.AddSingleton<IModelKitService, ModelKitService>();
+        services.AddSingleton<IModelKitSummaryService, ModelKitSummaryService>();
         services.AddSingleton<IKitLookupService, KitLookupService>();
         services.AddSingleton<ILookupManagementService, LookupManagementService>();
         services.AddSingleton<IWorkshopService, WorkshopService>();

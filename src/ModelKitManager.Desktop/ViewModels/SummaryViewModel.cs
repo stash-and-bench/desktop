@@ -2,12 +2,11 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ModelKitManager.Application.Currencies;
 using ModelKitManager.Application.ModelKits;
 using ModelKitManager.Application.Workshop;
 using ModelKitManager.Desktop.Services;
 using ModelKitManager.Domain.Enums;
-using ModelKitManager.Domain.Scales;
+using ModelKitManager.Domain.Extensions;
 
 namespace ModelKitManager.Desktop.ViewModels;
 
@@ -16,8 +15,9 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private const string UnspecifiedLabel = "Unspecified";
 
     private readonly IUserDialogService _dialogs;
-    private readonly IModelKitService _modelKitService;
+    private readonly IModelKitSummaryService _summaryService;
     private readonly IWorkshopReportingService _workshopReporting;
+    private long _loadVersion;
 
     private int totalKits;
     private int ownedCount;
@@ -32,8 +32,8 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private int outOfStockConsumableCount;
     private int expiredConsumableCount;
     private int expiringSoonConsumableCount;
-    private string totalUsdText = FormatAmount(0m);
-    private string totalEurText = FormatAmount(0m);
+    private string totalUsdText = "Not recorded";
+    private string totalEurText = "Not recorded";
     private string refreshedAtText = "Not loaded";
 
     [ObservableProperty]
@@ -43,17 +43,14 @@ public sealed partial class SummaryViewModel : PageViewModelBase
     private string statusText = "Ready";
 
     public SummaryViewModel(
-        IModelKitService modelKitService,
+        IModelKitSummaryService summaryService,
         IWorkshopReportingService workshopReporting,
-        IUserDialogService dialogs,
-        CurrencyOptions currencyOptions,
-        ILocalCurrencySettingsService localCurrencySettings)
+        IUserDialogService dialogs)
         : base("Summary", "Collection statistics and cost totals")
     {
-        _modelKitService = modelKitService;
+        _summaryService = summaryService;
         _workshopReporting = workshopReporting;
         _dialogs = dialogs;
-        CurrencyOptionsValidator.ValidateAndNormalize(currencyOptions);
     }
 
     public ObservableCollection<SummaryBreakdownItemViewModel> StatusBreakdown { get; } = new();
@@ -68,6 +65,14 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
     public event EventHandler<WorkshopSummaryNavigationTarget>?
         OpenWorkshopViewRequested;
+
+    public event EventHandler<ModelKitListQuery>? OpenKitViewRequested;
+
+    [ObservableProperty]
+    private string usdCoverageText = "Not loaded";
+
+    [ObservableProperty]
+    private string eurCoverageText = "Not loaded";
 
     public int TotalKits
     {
@@ -173,6 +178,8 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
     public bool HasNoOriginalCostTotals => OriginalCostTotals.Count == 0;
 
+    public bool HasNoLocalCostTotals => LocalCostTotals.Count == 0;
+
     public Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         return LoadAsync(cancellationToken);
@@ -237,22 +244,18 @@ public sealed partial class SummaryViewModel : PageViewModelBase
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        if (IsBusy)
-        {
-            return;
-        }
-
+        var version = ++_loadVersion;
         IsBusy = true;
         StatusText = "Loading summary";
 
         try
         {
-            var kitsTask = _modelKitService.ListAsync(
-                new ModelKitListQuery { IncludeTrashed = false },
-                cancellationToken);
+            var kitsTask = _summaryService.GetSummaryAsync(cancellationToken);
             var workshopSummaryTask =
                 _workshopReporting.GetSummaryAsync(cancellationToken);
             await Task.WhenAll(kitsTask, workshopSummaryTask);
+
+            if (version != _loadVersion || cancellationToken.IsCancellationRequested) return;
 
             ApplySummary(await kitsTask);
             ApplyWorkshopSummary(await workshopSummaryTask);
@@ -261,10 +264,11 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Summary refresh canceled";
+            if (version == _loadVersion) StatusText = "Summary refresh canceled";
         }
         catch (Exception ex)
         {
+            if (version != _loadVersion || cancellationToken.IsCancellationRequested) return;
             StatusText = "Failed to load summary";
             await _dialogs.ShowErrorAsync(
                 "Failed to load summary",
@@ -273,8 +277,11 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         }
         finally
         {
-            IsBusy = false;
-            NotifyAvailabilityChanged();
+            if (version == _loadVersion)
+            {
+                IsBusy = false;
+                NotifyAvailabilityChanged();
+            }
         }
     }
 
@@ -294,87 +301,56 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         OpenWorkshopViewRequested?.Invoke(this, target);
     }
 
-    private void ApplySummary(IReadOnlyCollection<ModelKitListItemDto> kits)
+    private void ApplySummary(ModelKitSummaryDto summary)
     {
-        TotalKits = kits.Count;
-        OwnedCount = kits.Count(kit => kit.Status == KitStatus.Owned);
-        InProgressCount = kits.Count(kit => kit.Status is KitStatus.Started or KitStatus.OnHold);
-        CompletedCount = kits.Count(kit => kit.Status == KitStatus.Completed);
-        KitsWithRecordedCost = kits.Count(HasRecordedCost);
-        KitsMissingCost = kits.Count - KitsWithRecordedCost;
+        TotalKits = summary.TotalKits;
+        OwnedCount = summary.Statuses.Where(item => item.Status == KitStatus.Owned).Sum(item => item.Count);
+        InProgressCount = summary.Statuses.Where(item => item.Status is KitStatus.Started or KitStatus.OnHold).Sum(item => item.Count);
+        CompletedCount = summary.Statuses.Where(item => item.Status == KitStatus.Completed).Sum(item => item.Count);
+        KitsWithRecordedCost = summary.KitsWithRecordedCost;
+        KitsMissingCost = TotalKits - KitsWithRecordedCost;
 
-        TotalUsdText = FormatAmount(kits.Sum(kit => kit.CostUsd ?? 0m));
-        TotalEurText = FormatAmount(kits.Sum(kit => kit.CostEur ?? 0m));
-        Replace(
-            LocalCostTotals,
-            kits.Where(kit => kit.CostLocal.HasValue)
-                .GroupBy(kit => string.IsNullOrWhiteSpace(kit.LocalCurrencyCode)
-                    ? "Currency unspecified" : kit.LocalCurrencyCode.Trim().ToUpperInvariant())
-                .OrderBy(group => group.Key, StringComparer.Ordinal)
-                .Select(group => new OriginalCostTotalViewModel(
-                    group.Key,
-                    group.Sum(kit => kit.CostLocal!.Value),
-                    group.Count())));
+        TotalUsdText = FormatAmount(summary.TotalUsd);
+        TotalEurText = FormatAmount(summary.TotalEur);
+        UsdCoverageText = Coverage(summary.UsdValuedKits, TotalKits);
+        EurCoverageText = Coverage(summary.EurValuedKits, TotalKits);
+        Replace(LocalCostTotals, summary.LocalCosts.Select(CostTotal));
 
         Replace(
             StatusBreakdown,
-            kits.GroupBy(kit => new { kit.Status, kit.StatusDisplayName })
-                .OrderBy(group => group.Key.Status)
-                .Select(group => new SummaryBreakdownItemViewModel(group.Key.StatusDisplayName, group.Count(), kits.Count)));
+            summary.Statuses.Select(item => Breakdown(item.Status.ToDisplayName(), item.Count,
+                new ModelKitListQuery { Status = item.Status })));
 
         Replace(
             KitKindBreakdown,
-            BuildNamedBreakdown(kits, kit => kit.KitKind));
+            summary.KitKinds.Select(item => Breakdown(ToBreakdownLabel(item), item.Count,
+                new ModelKitListQuery { KitKindId = item.Id, OnlyWithoutKitKind = item.Id is null })));
 
         Replace(
             ScaleBreakdown,
-            BuildScaleBreakdown(kits));
+            summary.Scales.Select(item => Breakdown(ToBreakdownLabel(item), item.Count,
+                new ModelKitListQuery { ScaleId = item.Id, OnlyWithoutScale = item.Id is null })));
 
         Replace(
             OriginalCostTotals,
-            kits.Where(kit => kit.OriginalCostAmount.HasValue)
-                .GroupBy(kit => kit.OriginalCostCurrency?.Value ?? UnspecifiedLabel)
-                .OrderBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
-                .Select(group => new OriginalCostTotalViewModel(
-                    group.Key,
-                    group.Sum(kit => kit.OriginalCostAmount ?? 0m),
-                    group.Count())));
+            summary.OriginalCosts.Select(CostTotal));
 
         NotifyAvailabilityChanged();
     }
 
-    private static IEnumerable<SummaryBreakdownItemViewModel> BuildNamedBreakdown(
-        IReadOnlyCollection<ModelKitListItemDto> kits,
-        Func<ModelKitListItemDto, string?> labelSelector)
-    {
-        return kits.GroupBy(kit => ToBreakdownLabel(labelSelector(kit)))
-            .OrderByDescending(group => group.Count())
-            .ThenBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
-            .Select(group => new SummaryBreakdownItemViewModel(group.Key, group.Count(), kits.Count));
-    }
+    private SummaryBreakdownItemViewModel Breakdown(string label, int count, ModelKitListQuery query) =>
+        new(label, count, TotalKits, new RelayCommand(() => OpenKitViewRequested?.Invoke(this, query)));
 
-    private static IEnumerable<SummaryBreakdownItemViewModel> BuildScaleBreakdown(
-        IReadOnlyCollection<ModelKitListItemDto> kits)
-    {
-        return kits.GroupBy(kit => kit.Scale)
-            .OrderBy(group => group.Key, ModelScaleComparer.Instance)
-            .Select(group => new SummaryBreakdownItemViewModel(
-                ToBreakdownLabel(group.Key),
-                group.Count(),
-                kits.Count));
-    }
+    private static OriginalCostTotalViewModel CostTotal(ModelKitCostTotal total) =>
+        new(total.CurrencyCode, total.Amount, total.KitCount);
 
-    private static bool HasRecordedCost(ModelKitListItemDto kit)
-    {
-        return kit.OriginalCostAmount.HasValue
-            || kit.CostUsd.HasValue
-            || kit.CostEur.HasValue
-            || kit.CostLocal.HasValue;
-    }
+    private static string Coverage(int valued, int total) =>
+        $"{valued:N0} of {total:N0} kits valued; {total - valued:N0} missing";
 
-    private static string ToBreakdownLabel(string? value)
+    private static string ToBreakdownLabel(ModelKitLookupCount item)
     {
-        return string.IsNullOrWhiteSpace(value) ? UnspecifiedLabel : value;
+        return item.Id is null ? UnspecifiedLabel
+            : string.IsNullOrWhiteSpace(item.Name) ? "(empty name)" : item.Name;
     }
 
     private static void Replace<T>(
@@ -389,9 +365,9 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         }
     }
 
-    private static string FormatAmount(decimal amount)
+    private static string FormatAmount(decimal? amount)
     {
-        return amount.ToString("N2", CultureInfo.CurrentCulture);
+        return amount?.ToString("N2", CultureInfo.CurrentCulture) ?? "Not recorded";
     }
 
     private void NotifyAvailabilityChanged()
@@ -400,6 +376,7 @@ public sealed partial class SummaryViewModel : PageViewModelBase
         OnPropertyChanged(nameof(HasNoKits));
         OnPropertyChanged(nameof(HasOriginalCostTotals));
         OnPropertyChanged(nameof(HasNoOriginalCostTotals));
+        OnPropertyChanged(nameof(HasNoLocalCostTotals));
     }
 
     partial void OnIsBusyChanged(bool value)
@@ -422,16 +399,19 @@ public enum WorkshopSummaryNavigationTarget
 
 public sealed class SummaryBreakdownItemViewModel
 {
-    public SummaryBreakdownItemViewModel(string label, int count, int totalCount)
+    public SummaryBreakdownItemViewModel(string label, int count, int totalCount, IRelayCommand openCommand)
     {
         Label = label;
         Count = count;
         CountText = count.ToString("N0", CultureInfo.CurrentCulture);
         Share = totalCount == 0 ? 0d : count * 100d / totalCount;
         ShareText = $"{Share.ToString("0.#", CultureInfo.CurrentCulture)}%";
+        OpenCommand = openCommand;
     }
 
     public string Label { get; }
+
+    public IRelayCommand OpenCommand { get; }
 
     public int Count { get; }
 

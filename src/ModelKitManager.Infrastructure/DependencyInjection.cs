@@ -37,6 +37,7 @@ public static class DependencyInjection
             serviceProvider.GetRequiredService<SqliteDatabaseBackupService>());
         services.AddSingleton<IDatabaseRestoreService, SqliteDatabaseRestoreService>();
         services.AddSingleton<IModelKitStore, EfModelKitStore>();
+        services.AddSingleton<IModelKitSummaryStore, EfModelKitSummaryStore>();
         services.AddSingleton<IWorkshopStore, EfWorkshopStore>();
         services.AddSingleton<IConsumablePhotoStore, EfConsumablePhotoStore>();
         services.AddSingleton<IWorkshopReportingStore, EfWorkshopReportingStore>();

@@ -5,9 +5,9 @@
 ## Review the collection on Summary
 
 1. Open **Summary** under **COLLECTION**.
-2. Select **Refresh** when you want to reload the figures.
+2. Figures reload when you enter or return to Summary. Select **Refresh** to reload them while staying here.
 3. Review kit counts, saved cost totals, and the status, kind, and scale breakdowns.
-4. Select a Workshop card to open the related filtered list.
+4. Select a kit status, kind, or scale breakdown row, or a Workshop card, to open the related filtered list.
 
 <!-- SCREENSHOT: SS-007 | Summary showing active-kit metrics, Cost summary, status/kind/scale breakdowns, original cost totals, and all Workshop overview cards -->
 
@@ -24,12 +24,16 @@
 
 **By status**, **By kit kind**, and **By scale** show a count and share of active kits. The scale breakdown uses model-scale ordering rather than plain alphabetical ordering.
 
+Kit counts and percentages cover the **whole collection outside trash**, independently of any catalog search or filters. This includes wishlist, sold, and other non-trashed statuses. Each breakdown row opens Kits with that status or lookup assignment and clears unrelated filters, so its count matches the destination at the time of the summary. **Unspecified** opens kits without that lookup assignment; an assigned empty lookup name appears separately as **(empty name)**. Inactive lookups remain filterable. Catalog results describe the filtered subset; returning to Summary refreshes the collection totals after changes.
+
 ### Cost figures
 
 - **Total USD** and **Total EUR** add the corresponding saved values on active kits. **Saved local [currency]** totals group local amounts by their saved currency code; for example, UAH and PLN appear separately. Changing preferences does not convert these historical totals.
 - **Original cost totals** group original amounts by their saved currency codes.
 - Refreshing Summary does not fetch exchange rates or recalculate records.
 - A missing converted value is not inferred from the original amount.
+- Missing amounts are excluded from totals. **Not recorded** means there are no saved amounts in that valuation; a saved zero displays **0.00** and counts as valued. USD and EUR show how many kits have that saved valuation and how many are missing it. Original and local groups show their contributing kit counts, so totals may represent only part of the collection.
+- A legacy local amount without a valid saved currency code appears under **Currency unspecified**. It is never assigned the current preferred currency.
 
 See [Build and manage the kit collection](ManagingKits.md) for the fixed conversion rates and recalculation procedure.
 

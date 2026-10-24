@@ -171,36 +171,39 @@ public sealed class ScaleOrderingIntegrationTests
         await viewModel.ReloadAsync();
 
         Assert.Same(scale72, viewModel.SelectedScaleFilter);
-        Assert.Equal(["1/24", "1/35", "1/72"], viewModel.Scales.Select(value => value.Name));
+        Assert.Equal(["1/24", "1/35", "1/72"], viewModel.Scales.Where(value => value.Id > 0).Select(value => value.Name));
     }
 
     [Fact]
     public async Task SummaryScaleBreakdown_UsesNumericScaleOrderingInsteadOfKitCount()
     {
-        var modelKits = new StubModelKitService
-        {
-            ListResult =
-            [
-                ListItem(1, "1/100"),
-                ListItem(2, "1/12"),
-                ListItem(3, "1/72"),
-                ListItem(4, "1/72"),
-                ListItem(5, "Custom"),
-                ListItem(6, "")
-            ]
-        };
+        var modelKits = new ModelKitSummaryService(new SummaryInputs());
         var viewModel = new SummaryViewModel(
             modelKits,
             new StubWorkshopReportingService(),
-            new StubDialogService(),
-            new CurrencyOptions(),
-            new StubLocalCurrencySettingsService());
+            new StubDialogService());
 
         await viewModel.InitializeAsync();
 
         Assert.Equal(
-            ["1/12", "1/72", "1/100", "Custom", "Unspecified"],
+            ["1/12", "1/72", "1/100", "Custom", "(empty name)", "Unspecified"],
             viewModel.ScaleBreakdown.Select(value => value.Label));
+    }
+
+    private sealed class SummaryInputs : ModelKitManager.Application.Persistence.IModelKitSummaryStore
+    {
+        public async IAsyncEnumerable<ModelKitSummaryInput> ReadAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            string?[] names = ["1/100", "1/12", "1/72", "1/72", "Custom", "", null];
+            foreach (var name in names)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return new(KitStatus.Owned, name is null ? null : Array.IndexOf(names, name) + 1,
+                    name, null, null, null, null, null, null, null, null);
+            }
+        }
     }
 
     private static KitLookupService CreateKitLookupService(FakeLookupStore<Scale> scales)
@@ -256,18 +259,6 @@ public sealed class ScaleOrderingIntegrationTests
                     Id = id,
                     Name = scale
                 }
-        };
-    }
-
-    private static ModelKitListItemDto ListItem(int id, string scale)
-    {
-        return new ModelKitListItemDto
-        {
-            Id = id,
-            Name = $"Kit {id}",
-            Scale = scale,
-            Status = KitStatus.Owned,
-            StatusDisplayName = "Owned"
         };
     }
 }
