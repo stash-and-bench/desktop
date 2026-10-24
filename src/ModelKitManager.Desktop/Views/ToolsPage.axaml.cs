@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -53,24 +54,27 @@ public sealed partial class ToolsPage : UserControl
     {
         if (_subscribedViewModel is not null)
         {
-            _subscribedViewModel.ExternalToolDetailsOpened -=
-                OnExternalToolDetailsOpened;
+            _subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
         _subscribedViewModel = viewModel;
         if (_subscribedViewModel is not null)
         {
-            _subscribedViewModel.ExternalToolDetailsOpened +=
-                OnExternalToolDetailsOpened;
+            _subscribedViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            ApplyDetailsIntent();
         }
     }
 
-    private void OnExternalToolDetailsOpened(object? sender, EventArgs e)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_isCompactDetailsLayout)
-        {
-            ShowCompactDetails();
-        }
+        if (e.PropertyName == nameof(ToolsListViewModel.IsDetailsOpen)) ApplyDetailsIntent();
+    }
+
+    private void ApplyDetailsIntent()
+    {
+        if (!_isCompactDetailsLayout) return;
+        if (_subscribedViewModel?.IsDetailsOpen == true) ShowCompactDetails();
+        else ShowCompactCollection();
     }
 
     private void ToolsGrid_OnDoubleTapped(object? sender, TappedEventArgs e)
@@ -92,14 +96,12 @@ public sealed partial class ToolsPage : UserControl
 
     private void ViewDetailsButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        if (_isCompactDetailsLayout)
-        {
-            ShowCompactDetails();
-        }
+        ApplyDetailsIntent();
     }
 
     private void CloseDetailsButton_OnClick(object? sender, RoutedEventArgs e)
     {
+        if (DataContext is ToolsListViewModel viewModel) viewModel.IsDetailsOpen = false;
         if (_isCompactDetailsLayout)
         {
             ShowCompactCollection();
@@ -118,7 +120,7 @@ public sealed partial class ToolsPage : UserControl
         _isCompactDetailsLayout = compact;
         if (compact)
         {
-            ShowCompactCollection();
+            ApplyDetailsIntent();
             return;
         }
 

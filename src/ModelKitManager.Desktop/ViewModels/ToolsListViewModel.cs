@@ -113,6 +113,20 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         SelectedSortOption = SortOptions[0];
     }
 
+    [ObservableProperty]
+    private bool isDetailsOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRelationshipOrigin))]
+    private string? relationshipOriginLabel;
+
+    public bool HasRelationshipOrigin => RelationshipOriginLabel is not null;
+
+    public event EventHandler? RelationshipBackRequested;
+
+    [RelayCommand]
+    private void BackToRelationshipOrigin() => RelationshipBackRequested?.Invoke(this, EventArgs.Empty);
+
     public event EventHandler? NewToolRequested;
 
     public event EventHandler<int>? EditToolRequested;
@@ -332,7 +346,11 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             existing?.Name ?? "tool",
             requireSelectedTool: false,
             cancellationToken);
-        ExternalToolDetailsOpened?.Invoke(this, EventArgs.Empty);
+        if (SelectedToolDetails?.Id == toolId && !cancellationToken.IsCancellationRequested)
+        {
+            IsDetailsOpen = true;
+            ExternalToolDetailsOpened?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     [RelayCommand]
@@ -527,6 +545,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         }
 
         await SelectAndLoadDetailsAsync(tool, cancellationToken);
+        if (SelectedToolDetails?.Id == tool.Id) IsDetailsOpen = true;
     }
 
     [RelayCommand]
@@ -1011,8 +1030,11 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         _ = LoadDetailsAsync(value, CancellationToken.None);
     }
 
-    partial void OnSelectedToolDetailsChanged(ToolDetailsSummaryViewModel? value) =>
+    partial void OnSelectedToolDetailsChanged(ToolDetailsSummaryViewModel? value)
+    {
+        if (value is null) IsDetailsOpen = false;
         OnSummaryChanged();
+    }
 
     partial void OnIsBusyChanged(bool value) => OnSummaryChanged();
 

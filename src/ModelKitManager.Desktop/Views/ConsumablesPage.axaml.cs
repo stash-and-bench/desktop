@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -11,11 +12,57 @@ public sealed partial class ConsumablesPage : UserControl
 {
     private const double CompactDetailsThreshold = 720;
     private bool _isCompactDetailsLayout;
+    private bool _isAttachedToVisualTree;
+    private ConsumablesListViewModel? _subscribedViewModel;
 
     public ConsumablesPage()
     {
         InitializeComponent();
         SizeChanged += OnPageSizeChanged;
+        DataContextChanged += OnDataContextChanged;
+        AttachedToVisualTree += OnAttachedToVisualTree;
+        DetachedFromVisualTree += OnDetachedFromVisualTree;
+    }
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (_isAttachedToVisualTree) SubscribeToViewModel(DataContext as ConsumablesListViewModel);
+    }
+
+    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _isAttachedToVisualTree = true;
+        SubscribeToViewModel(DataContext as ConsumablesListViewModel);
+    }
+
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _isAttachedToVisualTree = false;
+        SubscribeToViewModel(null);
+    }
+
+    private void SubscribeToViewModel(ConsumablesListViewModel? viewModel)
+    {
+        if (_subscribedViewModel is not null)
+            _subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _subscribedViewModel = viewModel;
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            ApplyDetailsIntent();
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ConsumablesListViewModel.IsDetailsOpen)) ApplyDetailsIntent();
+    }
+
+    private void ApplyDetailsIntent()
+    {
+        if (!_isCompactDetailsLayout) return;
+        if (_subscribedViewModel?.IsDetailsOpen == true) ShowCompactDetails();
+        else ShowCompactCollection();
     }
 
     private void ConsumablesGrid_OnDoubleTapped(object? sender, TappedEventArgs e)
@@ -59,14 +106,12 @@ public sealed partial class ConsumablesPage : UserControl
 
     private void ViewDetailsButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        if (_isCompactDetailsLayout)
-        {
-            ShowCompactDetails();
-        }
+        ApplyDetailsIntent();
     }
 
     private void CloseDetailsButton_OnClick(object? sender, RoutedEventArgs e)
     {
+        if (DataContext is ConsumablesListViewModel viewModel) viewModel.IsDetailsOpen = false;
         if (_isCompactDetailsLayout)
         {
             ShowCompactCollection();
@@ -91,7 +136,7 @@ public sealed partial class ConsumablesPage : UserControl
         _isCompactDetailsLayout = compact;
         if (compact)
         {
-            ShowCompactCollection();
+            ApplyDetailsIntent();
             return;
         }
 

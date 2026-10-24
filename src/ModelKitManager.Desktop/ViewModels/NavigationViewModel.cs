@@ -32,6 +32,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private EditorViewModelBase? _openingEditor;
     private bool _confirmingDeparture;
     private bool _isUpdatingSelection;
+    private readonly Stack<RelationshipReturnTarget> _relationshipTrail = new();
+
+    private sealed record RelationshipReturnTarget(NavigationPageKey Page, int Id, string Name);
 
     [ObservableProperty]
     private PageViewModelBase? currentPage;
@@ -122,6 +125,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _consumables.EditToolRelationshipRequested +=
             OnEditToolRelationshipRequested;
         _consumables.OpenToolRequested += OnConsumableToolOpenRequested;
+        _tools.RelationshipBackRequested += OnRelationshipBackRequested;
+        _consumables.RelationshipBackRequested += OnRelationshipBackRequested;
         _consumableEditor.Saved += OnConsumableSaved;
         _consumableEditor.CancelRequested += OnConsumableEditCanceled;
         _consumableCategories.CloseRequested += OnConsumableCategoriesClosed;
@@ -328,14 +333,23 @@ public sealed partial class NavigationViewModel : ViewModelBase
     }
 
     private async Task<bool> TransitionAsync(PageViewModelBase page,
-        NavigationItemViewModel owner, Func<Task<bool>>? load = null)
+        NavigationItemViewModel owner, Func<Task<bool>>? load = null,
+        bool preserveRelationshipTrail = false)
     {
         if (_confirmingDeparture || DepartureEditor is { IsDecisionPending: true }
             || CurrentPage == _storageLocations && _storageLocations.IsBusy) return false;
         var version = ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
-        if (ReferenceEquals(CurrentPage, page) && load is null) return true;
+        if (ReferenceEquals(CurrentPage, page) && load is null)
+        {
+            if (!preserveRelationshipTrail)
+            {
+                _relationshipTrail.Clear();
+                UpdateRelationshipBackLabels();
+            }
+            return true;
+        }
         if (DepartureEditor is { } current)
         {
             _confirmingDeparture = true;
@@ -364,6 +378,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
         SelectedItem = owner;
         RestoreSelection();
         CurrentPage = page;
+        if (!preserveRelationshipTrail)
+        {
+            _relationshipTrail.Clear();
+            UpdateRelationshipBackLabels();
+        }
         if (load is null) OnPageSelected(owner);
         return true;
     }
@@ -372,8 +391,72 @@ public sealed partial class NavigationViewModel : ViewModelBase
         NavigationPageKey ownerKey = NavigationPageKey.Tools)
     {
         var owner = PrimaryItems.Concat(WorkshopItems).First(x => x.PageKey == ownerKey);
-        return TransitionAsync(editor, owner, load);
+        return TransitionAsync(editor, owner, load, preserveRelationshipTrail: true);
     }
+
+    public Task<bool> OpenRelatedConsumableAsync(int consumableId) =>
+        OpenRelatedRecordAsync(NavigationPageKey.Consumables, consumableId);
+
+    public Task<bool> OpenRelatedToolAsync(int toolId) =>
+        OpenRelatedRecordAsync(NavigationPageKey.Tools, toolId);
+
+    private async Task<bool> OpenRelatedRecordAsync(NavigationPageKey page, int id)
+    {
+        RelationshipReturnTarget? origin = CurrentPage switch
+        {
+            ToolsListViewModel when _tools.SelectedToolDetails is { } tool =>
+                new(NavigationPageKey.Tools, tool.Id, tool.Name),
+            ConsumablesListViewModel when _consumables.SelectedConsumableDetails is { } consumable =>
+                new(NavigationPageKey.Consumables, consumable.Id, consumable.Name),
+            _ => null
+        };
+        if (origin is null || origin.Page == page) return false;
+        if (!await OpenWorkshopRecordAsync(page, id)) return false;
+        _relationshipTrail.Push(origin);
+        UpdateRelationshipBackLabels();
+        return true;
+    }
+
+    private Task<bool> OpenWorkshopRecordAsync(NavigationPageKey page, int id)
+    {
+        var owner = WorkshopItems.First(item => item.PageKey == page);
+        var version = _navigationVersion + 1;
+        return TransitionAsync(owner.Page, owner, async () =>
+        {
+            if (page == NavigationPageKey.Tools)
+            {
+                await _tools.ReloadAsync();
+                if (version != _navigationVersion) return false;
+                await _tools.OpenToolDetailsAsync(id);
+                return _tools.SelectedToolDetails?.Id == id;
+            }
+            await _consumables.ReloadAsync();
+            if (version != _navigationVersion) return false;
+            await _consumables.OpenConsumableDetailsAsync(id);
+            return _consumables.SelectedConsumableDetails?.Id == id;
+        }, preserveRelationshipTrail: true);
+    }
+
+    public async Task<bool> ReturnToRelationshipOriginAsync()
+    {
+        if (!_relationshipTrail.TryPeek(out var origin)) return false;
+        if (!await OpenWorkshopRecordAsync(origin.Page, origin.Id)) return false;
+        _relationshipTrail.Pop();
+        UpdateRelationshipBackLabels();
+        return true;
+    }
+
+    private void UpdateRelationshipBackLabels()
+    {
+        var label = _relationshipTrail.TryPeek(out var origin)
+            ? $"Back to {origin.Name} ({(origin.Page == NavigationPageKey.Tools ? "tool" : "consumable")})"
+            : null;
+        _tools.RelationshipOriginLabel = label;
+        _consumables.RelationshipOriginLabel = label;
+    }
+
+    private void OnRelationshipBackRequested(object? sender, EventArgs e) =>
+        RunNavigationTask(() => ReturnToRelationshipOriginAsync(), "Could not return to relationship origin");
 
     public async Task<bool> CanCloseAsync()
     {
@@ -625,8 +708,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Consumables);
-            await _consumables.OpenConsumableDetailsAsync(consumableId);
+            await OpenRelatedConsumableAsync(consumableId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -670,8 +752,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            if (await NavigateToPageAsync(NavigationPageKey.Tools))
-                await _tools.OpenToolDetailsAsync(toolId);
+            await OpenRelatedToolAsync(toolId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -689,13 +770,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
         {
             if (e.Origin == RelationshipEditorOrigin.Tool)
             {
-                if (await NavigateToPageAsync(NavigationPageKey.Tools))
-                    await _tools.OpenToolDetailsAsync(e.ToolId);
+                await OpenWorkshopRecordAsync(NavigationPageKey.Tools, e.ToolId);
             }
             else
             {
-                NavigateTo(NavigationPageKey.Consumables);
-                await _consumables.OpenConsumableDetailsAsync(e.ConsumableId);
+                await OpenWorkshopRecordAsync(NavigationPageKey.Consumables, e.ConsumableId);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -714,18 +793,16 @@ public sealed partial class NavigationViewModel : ViewModelBase
         {
             if (e.Origin == RelationshipEditorOrigin.Tool)
             {
-                if (await NavigateToPageAsync(NavigationPageKey.Tools) && e.ToolId > 0)
+                if (e.ToolId > 0)
                 {
-                    await _tools.OpenToolDetailsAsync(e.ToolId);
+                    await OpenWorkshopRecordAsync(NavigationPageKey.Tools, e.ToolId);
                 }
             }
             else
             {
-                NavigateTo(NavigationPageKey.Consumables);
                 if (e.ConsumableId > 0)
                 {
-                    await _consumables.OpenConsumableDetailsAsync(
-                        e.ConsumableId);
+                    await OpenWorkshopRecordAsync(NavigationPageKey.Consumables, e.ConsumableId);
                 }
             }
         }

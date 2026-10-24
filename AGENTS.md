@@ -279,12 +279,22 @@ history:
   stock summary. Consumable details expose the reverse Related Tools list.
   Both directions support add, edit type/notes, confirmed removal, and direct
   navigation to the other entity.
+  Relationship navigation loads the destination before publishing its page,
+  preserves filters, opens details even outside those filters, and retains a
+  labeled record-return trail. Explicit main navigation clears the trail.
+  Both lists retain `IsDetailsOpen` across attachment and width changes; compact
+  inventory-back actions clear it. Views subscribe only while attached.
 - `ToolConsumableRelationshipEditViewModel` is the shared hidden editor. New
   links use projected, debounced candidate searches limited to 50 rows; tool-side
   search covers consumable name/manufacturer/product code and includes computed
   stock, while consumable-side search covers the corresponding tool fields.
   Candidate queries exclude only the already-linked combination of tool,
   consumable, and selected relationship type.
+  Candidate responses and errors must match the current editor operation,
+  request version, origin, endpoint IDs, search, and type before publication.
+  Invalidate rows and selection immediately on search/type changes or session
+  end. Empty results explain type exclusion and duplicate feedback suggests
+  choosing another type or editing the existing link.
 - Relationship list, candidate, and distinct-count reads are projected queries
   in `EfWorkshopStore`; do not replace them with complete inventory or entity
   graph loads. `WorkshopService` applies `ConsumableStockStateCalculator` to

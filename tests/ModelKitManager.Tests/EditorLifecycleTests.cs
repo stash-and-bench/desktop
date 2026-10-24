@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Data.Sqlite;
@@ -25,6 +26,398 @@ namespace ModelKitManager.Tests;
 
 public sealed class EditorLifecycleTests
 {
+    [Fact]
+    public async Task Relationships_LayoutRevealsDetailsBeforeAttachmentAndAcrossCompactTransitions()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                AppBuilder.Configure<RelationshipLayoutApplication>().UsePlatformDetect().SetupWithoutStarting();
+                using var fixture = new Fixture();
+                var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
+                var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();
+                tools.OpenToolDetailsAsync(1).GetAwaiter().GetResult();
+                consumables.OpenConsumableDetailsAsync(1).GetAwaiter().GetResult();
+                Verify(new ModelKitManager.Desktop.Views.ToolsPage(), tools,
+                    () => tools.IsDetailsOpen, value => tools.IsDetailsOpen = value);
+                Verify(new ModelKitManager.Desktop.Views.ConsumablesPage(), consumables,
+                    () => consumables.IsDetailsOpen, value => consumables.IsDetailsOpen = value);
+                completed.SetResult();
+            }
+            catch (Exception ex) { completed.SetException(ex); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.IsBackground = true;
+        thread.Start();
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        static void Verify(Avalonia.Controls.UserControl page, object viewModel,
+            Func<bool> isOpen, Action<bool> setOpen)
+        {
+            page.DataContext = viewModel;
+            var window = new Avalonia.Controls.Window
+            {
+                Content = page, Width = 1100, Height = 800, Opacity = 0,
+                ShowInTaskbar = false, ShowActivated = false
+            };
+            try
+            {
+                window.Show();
+                var collection = page.FindControl<Avalonia.Controls.Control>("CollectionPanel")!;
+                var details = page.FindControl<Avalonia.Controls.Control>("DetailsPanel")!;
+                void Resize(double width)
+                {
+                    page.Measure(new Size(width, 800));
+                    page.Arrange(new Rect(0, 0, width, 800));
+                }
+                Resize(1100);
+                Assert.True(collection.IsVisible);
+                Assert.True(details.IsVisible);
+                Resize(600);
+                Assert.True(isOpen());
+                Assert.False(collection.IsVisible);
+                Assert.True(details.IsVisible);
+                setOpen(false); // The compact Back to inventory action.
+                Assert.True(collection.IsVisible);
+                Assert.False(details.IsVisible);
+                Resize(1100);
+                Assert.True(collection.IsVisible);
+                Assert.True(details.IsVisible);
+                Resize(600);
+                Assert.True(collection.IsVisible);
+                setOpen(true); // A related record opened while the page is attached.
+                Assert.False(collection.IsVisible);
+                Assert.True(details.IsVisible);
+                window.Content = null;
+                setOpen(false);
+                window.Content = page;
+                Resize(600);
+                Assert.True(collection.IsVisible);
+                Assert.False(details.IsVisible);
+            }
+            finally { window.Close(); }
+        }
+    }
+
+    public sealed class RelationshipLayoutApplication : Avalonia.Application
+    {
+        public override void Initialize()
+        {
+            // Load only resources; never invoke the desktop composition root or active database.
+            var resources = new ModelKitManager.Desktop.App();
+            resources.Initialize();
+            var dictionary = resources.Resources;
+            resources.Resources = new Avalonia.Controls.ResourceDictionary();
+            Resources = dictionary;
+            var styles = resources.Styles.ToArray();
+            resources.Styles.Clear();
+            foreach (var style in styles) Styles.Add(style);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Relationships_OpenFilteredDestinationAndReturnToFilteredOrigin(bool fromTool)
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
+        var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();
+        await tools.InitializeAsync();
+        await consumables.InitializeAsync();
+        tools.SearchText = "excluded tool";
+        consumables.SearchText = "excluded consumable";
+        await tools.ReloadAsync();
+        await consumables.ReloadAsync();
+        await navigation.NavigateToPageAsync(fromTool ? NavigationPageKey.Tools : NavigationPageKey.Consumables);
+        if (fromTool) await tools.OpenToolDetailsAsync(1);
+        else await consumables.OpenConsumableDetailsAsync(1);
+
+        Assert.True(fromTool ? await navigation.OpenRelatedConsumableAsync(1) : await navigation.OpenRelatedToolAsync(1));
+        Assert.Same(fromTool ? (object)consumables : tools, navigation.CurrentPage);
+        Assert.True(fromTool ? consumables.IsDetailsOpen : tools.IsDetailsOpen);
+        Assert.Equal(1, fromTool ? consumables.SelectedConsumableDetails?.Id : tools.SelectedToolDetails?.Id);
+        Assert.Null(tools.SelectedTool);
+        Assert.Null(consumables.SelectedConsumable);
+        Assert.Equal(fromTool ? "Back to Tool (tool)" : "Back to Consumable (consumable)",
+            fromTool ? consumables.RelationshipOriginLabel : tools.RelationshipOriginLabel);
+        await tools.ReloadAsync();
+        await consumables.ReloadAsync();
+        Assert.Equal(1, tools.SelectedToolDetails?.Id);
+        Assert.Equal(1, consumables.SelectedConsumableDetails?.Id);
+
+        Assert.True(await navigation.ReturnToRelationshipOriginAsync());
+        Assert.Same(fromTool ? (object)tools : consumables, navigation.CurrentPage);
+        Assert.True(fromTool ? tools.IsDetailsOpen : consumables.IsDetailsOpen);
+        Assert.False(tools.HasRelationshipOrigin);
+        Assert.False(consumables.HasRelationshipOrigin);
+        Assert.Equal("excluded tool", tools.SearchText);
+        Assert.Equal("excluded consumable", consumables.SearchText);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Relationships_BackTrailSupportsBothDirectionsAndClearsOnUnrelatedNavigation()
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
+        var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();
+        await navigation.NavigateToPageAsync(NavigationPageKey.Tools);
+        await tools.OpenToolDetailsAsync(1);
+        Assert.True(await navigation.OpenRelatedConsumableAsync(1));
+        Assert.True(await navigation.OpenRelatedToolAsync(1));
+        Assert.True(await navigation.ReturnToRelationshipOriginAsync());
+        Assert.Same(consumables, navigation.CurrentPage);
+        Assert.True(consumables.HasRelationshipOrigin);
+        Assert.True(await navigation.ReturnToRelationshipOriginAsync());
+        Assert.Same(tools, navigation.CurrentPage);
+        Assert.False(tools.HasRelationshipOrigin);
+        Assert.True(await navigation.OpenRelatedConsumableAsync(1));
+        Assert.False(await navigation.OpenRelatedToolAsync(999));
+        Assert.Same(consumables, navigation.CurrentPage);
+        Assert.True(consumables.HasRelationshipOrigin);
+        await navigation.NavigateToPageAsync(NavigationPageKey.Settings);
+        Assert.False(await navigation.ReturnToRelationshipOriginAsync());
+        Assert.False(consumables.HasRelationshipOrigin);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Relationships_SearchDiscardsObsoleteResultsErrorsAndSelections(bool fromTool)
+    {
+        using var fixture = new Fixture();
+        var editor = fixture.Services.GetRequiredService<ToolConsumableRelationshipEditViewModel>();
+        Assert.True(fromTool ? await editor.StartAddForToolAsync(1, "Tool")
+            : await editor.StartAddForConsumableAsync(1, "Consumable"));
+        var compatible = editor.RelationshipTypes.Single(x => x.RelationshipType == ToolConsumableRelationshipType.Compatible);
+        editor.SelectedRelationshipType = compatible;
+        await editor.RefreshCandidatesCommand.ExecuteAsync(null);
+        Assert.Single(fromTool ? editor.ConsumableCandidates.Cast<object>() : editor.ToolCandidates.Cast<object>());
+        if (fromTool) editor.SelectedConsumableCandidate = editor.ConsumableCandidates.Single();
+        else editor.SelectedToolCandidate = editor.ToolCandidates.Single();
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var method = fromTool ? nameof(IWorkshopService.SearchConsumableRelationshipCandidatesAsync)
+            : nameof(IWorkshopService.SearchToolRelationshipCandidatesAsync);
+        var service = (IWorkshopService)fixture.Workshop.Target;
+        var capturedOrigin = 0;
+        var capturedType = ToolConsumableRelationshipType.Required;
+        fixture.Workshop.Overrides[method] = (_, args) =>
+        {
+            capturedOrigin = (int)args[0]!;
+            capturedType = (ToolConsumableRelationshipType)args[1]!;
+            entered.TrySetResult();
+            return fromTool ? (object)DelayedConsumables() : DelayedTools();
+        };
+        async Task<IReadOnlyList<ConsumableRelationshipCandidateDto>> DelayedConsumables()
+        {
+            var rows = await service.SearchConsumableRelationshipCandidatesAsync(1, compatible.RelationshipType, null);
+            await release.Task; // Deliberately ignores cancellation.
+            return rows;
+        }
+        async Task<IReadOnlyList<ToolRelationshipCandidateDto>> DelayedTools()
+        {
+            var rows = await service.SearchToolRelationshipCandidatesAsync(1, compatible.RelationshipType, null);
+            await release.Task;
+            return rows;
+        }
+        editor.SearchText = "old";
+        Assert.Null(editor.SelectedConsumableCandidate);
+        Assert.Null(editor.SelectedToolCandidate);
+        Assert.Empty(editor.ConsumableCandidates);
+        Assert.Empty(editor.ToolCandidates);
+        var old = editor.RefreshCandidatesCommand.ExecuteAsync(null);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, capturedOrigin);
+        Assert.Equal(compatible.RelationshipType, capturedType);
+        editor.SearchText = "new";
+        editor.SelectedRelationshipType = editor.RelationshipTypes[0];
+        fixture.Workshop.Overrides.Remove(method);
+        release.SetResult();
+        await old;
+        Assert.Empty(editor.ConsumableCandidates);
+        Assert.Empty(editor.ToolCandidates);
+        await editor.RefreshCandidatesCommand.ExecuteAsync(null);
+        Assert.True(fromTool ? editor.HasNoConsumableCandidates : editor.HasNoToolCandidates);
+        Assert.Contains("another type", editor.EmptySearchMessage);
+
+        // An obsolete failing response must not overwrite a new session's state.
+        entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Workshop.Overrides[method] = (_, _) =>
+        {
+            entered.TrySetResult();
+            return fromTool ? (object)FailedConsumables() : FailedTools();
+        };
+        async Task<IReadOnlyList<ConsumableRelationshipCandidateDto>> FailedConsumables()
+        { await release.Task; throw new InvalidOperationException("obsolete"); }
+        async Task<IReadOnlyList<ToolRelationshipCandidateDto>> FailedTools()
+        { await release.Task; throw new InvalidOperationException("obsolete"); }
+        old = editor.RefreshCandidatesCommand.ExecuteAsync(null);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        editor.EndSession();
+        fixture.Workshop.Overrides.Remove(method);
+        Assert.True(fromTool ? await editor.StartAddForConsumableAsync(1, "Consumable")
+            : await editor.StartAddForToolAsync(1, "Tool"));
+        var status = editor.StatusText;
+        release.SetResult();
+        await old;
+        Assert.Equal(status, editor.StatusText);
+        Assert.Null(editor.FormValidationMessage);
+        Assert.Empty(fixture.Dialogs.Errors);
+        editor.EndSession();
+    }
+
+    [Theory]
+    [InlineData(RelationshipEditorOrigin.Tool)]
+    [InlineData(RelationshipEditorOrigin.Consumable)]
+    public async Task Relationships_TypeCollisionKeepsDraftAndBothEndpoints(RelationshipEditorOrigin origin)
+    {
+        using var fixture = new Fixture();
+        var service = fixture.Services.GetRequiredService<IWorkshopService>();
+        Assert.True((await service.AddToolConsumableAsync(new ToolConsumable
+        { ToolId = 1, ConsumableId = 1, RelationshipType = ToolConsumableRelationshipType.Compatible })).IsSuccess);
+        var relationship = (await service.ListToolConsumableRelationshipsForToolAsync(1))
+            .Single(x => x.RelationshipType == ToolConsumableRelationshipType.Compatible);
+        var editor = fixture.Services.GetRequiredService<ToolConsumableRelationshipEditViewModel>();
+        Assert.True(await editor.StartEditAsync(relationship, origin));
+        editor.SelectedRelationshipType = editor.RelationshipTypes[0];
+        editor.Notes = "keep draft";
+        await editor.SaveCommand.ExecuteAsync(null);
+        Assert.Contains("already linked", editor.RelationshipTypeValidationMessage);
+        Assert.Equal("keep draft", editor.Notes);
+        Assert.True(editor.IsDirty);
+        Assert.Equal(2, (await service.ListToolConsumableRelationshipsForToolAsync(1)).Count);
+        await service.DeleteToolConsumableAsync(1, 1, ToolConsumableRelationshipType.Compatible);
+        Assert.NotNull(await service.GetToolDetailsAsync(1));
+        Assert.NotNull(await service.GetConsumableDetailsAsync(1));
+        Assert.Single(await service.ListToolConsumableRelationshipsForToolAsync(1));
+        editor.EndSession();
+    }
+
+    [Fact]
+    public async Task Relationships_CandidateQueriesKeepFiftyResultLimitInBothDirections()
+    {
+        using var fixture = new Fixture();
+        using (var db = fixture.Services.GetRequiredService<IDbContextFactory<ModelKitManagerDbContext>>().CreateDbContext())
+        {
+            var toolCategory = db.ToolCategories.First().Id;
+            var consumableCategory = db.ConsumableCategories.First().Id;
+            for (var i = 0; i < 60; i++)
+            {
+                db.Tools.Add(new Tool { Name = $"Candidate tool {i:00}", ToolCategoryId = toolCategory });
+                db.Consumables.Add(new Consumable { Name = $"Candidate consumable {i:00}", ConsumableCategoryId = consumableCategory });
+            }
+            db.SaveChanges();
+        }
+        var service = fixture.Services.GetRequiredService<IWorkshopService>();
+        var consumables = await service.SearchConsumableRelationshipCandidatesAsync(1, ToolConsumableRelationshipType.Required, null);
+        var tools = await service.SearchToolRelationshipCandidatesAsync(1, ToolConsumableRelationshipType.Required, null);
+        Assert.Equal(50, consumables.Count);
+        Assert.Equal(50, tools.Count);
+        Assert.DoesNotContain(consumables, row => row.Id == 1);
+        Assert.DoesNotContain(tools, row => row.Id == 1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Relationships_LateSearchCannotReplaceNewerResultsOrSelection(bool fromTool)
+    {
+        using var fixture = new Fixture();
+        var editor = fixture.Services.GetRequiredService<ToolConsumableRelationshipEditViewModel>();
+        Assert.True(fromTool ? await editor.StartAddForToolAsync(1, "Tool")
+            : await editor.StartAddForConsumableAsync(1, "Consumable"));
+        editor.SelectedRelationshipType = editor.RelationshipTypes.Single(x => x.RelationshipType == ToolConsumableRelationshipType.Compatible);
+        var method = fromTool ? nameof(IWorkshopService.SearchConsumableRelationshipCandidatesAsync)
+            : nameof(IWorkshopService.SearchToolRelationshipCandidatesAsync);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = (IWorkshopService)fixture.Workshop.Target;
+        fixture.Workshop.Overrides[method] = (_, _) =>
+        {
+            entered.TrySetResult();
+            return fromTool ? (object)OldConsumables() : OldTools();
+        };
+        async Task<IReadOnlyList<ConsumableRelationshipCandidateDto>> OldConsumables()
+        {
+            await release.Task;
+            var rows = await service.SearchConsumableRelationshipCandidatesAsync(1, ToolConsumableRelationshipType.Compatible, null);
+            finished.TrySetResult();
+            return rows;
+        }
+        async Task<IReadOnlyList<ToolRelationshipCandidateDto>> OldTools()
+        {
+            await release.Task;
+            var rows = await service.SearchToolRelationshipCandidatesAsync(1, ToolConsumableRelationshipType.Compatible, null);
+            finished.TrySetResult();
+            return rows;
+        }
+        editor.SearchText = "old search";
+        // Let the debounce start a request that ignores its canceled token.
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        fixture.Workshop.Overrides.Remove(method);
+        editor.SearchText = fromTool ? "Consumable" : "Tool";
+        await editor.RefreshCandidatesCommand.ExecuteAsync(null);
+        if (fromTool) editor.SelectedConsumableCandidate = Assert.Single(editor.ConsumableCandidates);
+        else editor.SelectedToolCandidate = Assert.Single(editor.ToolCandidates);
+        var selection = fromTool ? (object?)editor.SelectedConsumableCandidate : editor.SelectedToolCandidate;
+        var status = editor.StatusText;
+        release.SetResult();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        // Also cross the pending debounce boundary: Refresh must cancel it.
+        await Task.Delay(350);
+        Assert.Same(selection, fromTool ? (object?)editor.SelectedConsumableCandidate : editor.SelectedToolCandidate);
+        Assert.Equal(status, editor.StatusText);
+        Assert.Null(editor.FormValidationMessage);
+        Assert.Empty(fixture.Dialogs.Errors);
+        editor.EndSession();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Relationships_ObsoleteNavigationDoesNotPublishDestinationOrBackTrail(bool fromTool)
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var tools = fixture.Services.GetRequiredService<ToolsListViewModel>();
+        var consumables = fixture.Services.GetRequiredService<ConsumablesListViewModel>();
+        await tools.InitializeAsync();
+        await consumables.InitializeAsync();
+        await navigation.NavigateToPageAsync(fromTool ? NavigationPageKey.Tools : NavigationPageKey.Consumables);
+        if (fromTool) await tools.OpenToolDetailsAsync(1);
+        else await consumables.OpenConsumableDetailsAsync(1);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Workshop.Overrides[fromTool ? nameof(IWorkshopService.ListConsumableItemsAsync)
+            : nameof(IWorkshopService.ListToolItemsAsync)] = (_, _) =>
+        {
+            entered.TrySetResult();
+            return fromTool ? (object)DelayedConsumables() : DelayedTools();
+        };
+        async Task<IReadOnlyList<ConsumableListItemDto>> DelayedConsumables()
+        { await release.Task; return []; }
+        async Task<IReadOnlyList<ToolListItemDto>> DelayedTools()
+        { await release.Task; return []; }
+        var opening = fromTool ? navigation.OpenRelatedConsumableAsync(1) : navigation.OpenRelatedToolAsync(1);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await navigation.NavigateToPageAsync(NavigationPageKey.Settings);
+        release.SetResult();
+        Assert.False(await opening);
+        Assert.IsType<SettingsViewModel>(navigation.CurrentPage);
+        Assert.False(tools.HasRelationshipOrigin);
+        Assert.False(consumables.HasRelationshipOrigin);
+    }
+
     [Fact]
     public async Task MaintenanceDue_RefreshesCategoryChangesAndRevisitsPreservingValidFilters()
     {

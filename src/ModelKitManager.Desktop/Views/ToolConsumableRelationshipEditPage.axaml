@@ -125,7 +125,7 @@
                   Classes="empty-state"
                   Padding="18">
                 <TextBlock
-                    Text="No matching consumables are available for this relationship type."
+                    Text="{Binding EmptySearchMessage}"
                     Classes="muted"
                     TextAlignment="Center"
                     TextWrapping="Wrap" />
@@ -156,7 +156,7 @@
                   Classes="empty-state"
                   Padding="18">
                 <TextBlock
-                    Text="No matching tools are available for this relationship type."
+                    Text="{Binding EmptySearchMessage}"
                     Classes="muted"
                     TextAlignment="Center"
                     TextWrapping="Wrap" />

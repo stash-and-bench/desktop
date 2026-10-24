@@ -173,6 +173,20 @@ public sealed partial class ConsumablesListViewModel
         SelectedSortOption = SortOptions[0];
     }
 
+    [ObservableProperty]
+    private bool isDetailsOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRelationshipOrigin))]
+    private string? relationshipOriginLabel;
+
+    public bool HasRelationshipOrigin => RelationshipOriginLabel is not null;
+
+    public event EventHandler? RelationshipBackRequested;
+
+    [RelayCommand]
+    private void BackToRelationshipOrigin() => RelationshipBackRequested?.Invoke(this, EventArgs.Empty);
+
     public event EventHandler? NewConsumableRequested;
 
     public event EventHandler<int>? EditConsumableRequested;
@@ -360,6 +374,8 @@ public sealed partial class ConsumablesListViewModel
         }
 
         await LoadDetailsCoreAsync(consumableId, cancellationToken);
+        if (SelectedConsumableDetails?.Id == consumableId && !cancellationToken.IsCancellationRequested)
+            IsDetailsOpen = true;
     }
 
     public async Task LoadThumbnailAsync(
@@ -581,6 +597,7 @@ public sealed partial class ConsumablesListViewModel
         }
 
         await LoadDetailsCoreAsync(consumable.Id, cancellationToken);
+        if (SelectedConsumableDetails?.Id == consumable.Id) IsDetailsOpen = true;
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeInventory))]
@@ -1198,7 +1215,11 @@ public sealed partial class ConsumablesListViewModel
     }
 
     partial void OnSelectedConsumableDetailsChanged(
-        ConsumableDetailsSummaryViewModel? value) => NotifyStateChanged();
+        ConsumableDetailsSummaryViewModel? value)
+    {
+        if (value is null) IsDetailsOpen = false;
+        NotifyStateChanged();
+    }
 
     partial void OnIsBusyChanged(bool value) => NotifyStateChanged();
 

@@ -233,6 +233,8 @@
         <Grid>
           <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasSelectedConsumableDetails}">
             <StackPanel Spacing="14">
+              <Button Content="{Binding RelationshipOriginLabel}" Command="{Binding BackToRelationshipOriginCommand}"
+                  IsVisible="{Binding HasRelationshipOrigin}" HorizontalAlignment="Left" />
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel>
                   <TextBlock Text="{Binding SelectedConsumableDetails.Name}" Classes="section-title" TextWrapping="Wrap" />

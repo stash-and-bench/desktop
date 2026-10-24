@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ModelKitManager.Application.Results;
@@ -16,6 +17,8 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     private readonly IWorkshopService _workshop;
     private readonly IUserDialogService _dialogs;
     private CancellationTokenSource? _searchDebounce;
+    private long _candidateRequestVersion;
+    private bool _isSearchPending;
     private RelationshipEditorOrigin _origin;
     private bool _isEditMode;
     private bool _suppressSearch;
@@ -104,11 +107,16 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     public bool HasConsumableCandidates => ConsumableCandidates.Count > 0;
 
     public bool HasNoConsumableCandidates =>
-        ConsumableCandidates.Count == 0 && !IsBusy;
+        ConsumableCandidates.Count == 0 && !IsBusy && !_isSearchPending;
 
     public bool HasToolCandidates => ToolCandidates.Count > 0;
 
-    public bool HasNoToolCandidates => ToolCandidates.Count == 0 && !IsBusy;
+    public bool HasNoToolCandidates => ToolCandidates.Count == 0 && !IsBusy && !_isSearchPending;
+
+    public string EmptySearchMessage =>
+        $"No matching {(ShowsConsumableCandidates ? "consumables" : "tools")}. "
+        + "Try a different search or relationship type. Items already linked with this type are excluded; "
+        + "the same pair can use another type.";
 
     public string SaveButtonText =>
         _isEditMode ? "Save relationship" : "Add relationship";
@@ -148,7 +156,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         ResetForm();
         EndpointSummary = $"Tool: {tool.Name}";
         UpdatePageText();
-        if (!await RefreshCandidatesCoreAsync(cancellationToken, loading: true)) return false;
+        if (!await RefreshCandidatesCoreAsync(cancellationToken, operation)) return false;
         if (!operation.IsCurrent) return false;
         AcceptDraft();
         return true;
@@ -185,7 +193,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         ResetForm();
         EndpointSummary = $"Consumable: {consumable.Name}";
         UpdatePageText();
-        if (!await RefreshCandidatesCoreAsync(cancellationToken, loading: true)) return false;
+        if (!await RefreshCandidatesCoreAsync(cancellationToken, operation)) return false;
         if (!operation.IsCurrent) return false;
         AcceptDraft();
         return true;
@@ -267,8 +275,14 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     }
 
     [RelayCommand]
-    private Task RefreshCandidatesAsync(CancellationToken cancellationToken) =>
-        RefreshCandidatesCoreAsync(cancellationToken);
+    private Task RefreshCandidatesAsync(CancellationToken cancellationToken)
+    {
+        // An explicit refresh supersedes the scheduled search as well as its response.
+        _searchDebounce?.Cancel();
+        _searchDebounce?.Dispose();
+        _searchDebounce = null;
+        return RefreshCandidatesCoreAsync(cancellationToken);
+    }
 
     [RelayCommand]
     private async Task SaveAsync(CancellationToken cancellationToken)
@@ -290,12 +304,13 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         }
 
         if (!_isEditMode && ShowsConsumableCandidates
-            && SelectedConsumableCandidate is null)
+            && (SelectedConsumableCandidate is null || !ConsumableCandidates.Contains(SelectedConsumableCandidate)))
         {
             CandidateValidationMessage = "Select a consumable.";
         }
 
-        if (!_isEditMode && ShowsToolCandidates && SelectedToolCandidate is null)
+        if (!_isEditMode && ShowsToolCandidates
+            && (SelectedToolCandidate is null || !ToolCandidates.Contains(SelectedToolCandidate)))
         {
             CandidateValidationMessage = "Select a tool.";
         }
@@ -407,29 +422,46 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     }
 
     private async Task<bool> RefreshCandidatesCoreAsync(
-        CancellationToken cancellationToken, bool loading = false)
+        CancellationToken cancellationToken, EditorOperation? loadOperation = null)
     {
-        using var operation = loading ? null : BeginSearch(cancellationToken);
-        if (!loading && operation is null) return false;
-        cancellationToken = operation?.Token ?? cancellationToken;
+        using var searchOperation = loadOperation is null ? BeginSearch(cancellationToken) : null;
+        var operation = loadOperation ?? searchOperation;
+        if (operation is null) return false;
+        cancellationToken = operation.Token;
         if (_isEditMode || SelectedRelationshipType is null)
         {
             return false;
         }
 
+        var version = ++_candidateRequestVersion;
+        var origin = _origin;
+        var toolId = _toolId;
+        var consumableId = _consumableId;
+        var type = SelectedRelationshipType.RelationshipType;
+        var search = SearchText;
+        bool IsCurrent() => operation.IsCurrent && version == _candidateRequestVersion
+            && !_isEditMode && origin == _origin && toolId == _toolId && consumableId == _consumableId
+            && type == SelectedRelationshipType?.RelationshipType && search == SearchText;
+        _isSearchPending = true;
+        ConsumableCandidates.Clear();
+        ToolCandidates.Clear();
+        SelectedConsumableCandidate = null;
+        SelectedToolCandidate = null;
+        NotifyCandidateStateChanged();
         StatusText = "Searching";
         CandidateValidationMessage = null;
+        FormValidationMessage = null;
         try
         {
-            if (ShowsConsumableCandidates)
+            if (origin == RelationshipEditorOrigin.Tool)
             {
                 var candidates =
                     await _workshop.SearchConsumableRelationshipCandidatesAsync(
-                        _toolId,
-                        SelectedRelationshipType.RelationshipType,
-                        SearchText,
+                        toolId,
+                        type,
+                        search,
                         cancellationToken);
-                cancellationToken.ThrowIfCancellationRequested();
+                if (!IsCurrent()) return false;
                 ConsumableCandidates.Clear();
                 foreach (var candidate in candidates)
                 {
@@ -443,11 +475,11 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
             {
                 var candidates =
                     await _workshop.SearchToolRelationshipCandidatesAsync(
-                        _consumableId,
-                        SelectedRelationshipType.RelationshipType,
-                        SearchText,
+                        consumableId,
+                        type,
+                        search,
                         cancellationToken);
-                cancellationToken.ThrowIfCancellationRequested();
+                if (!IsCurrent()) return false;
                 ToolCandidates.Clear();
                 foreach (var candidate in candidates)
                 {
@@ -458,13 +490,15 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
                 SelectedToolCandidate = null;
             }
 
-            StatusText = "Showing up to 50 matching items";
+            var count = origin == RelationshipEditorOrigin.Tool ? ConsumableCandidates.Count : ToolCandidates.Count;
+            StatusText = count == 0 ? EmptySearchMessage
+                : $"Showing {count} matching items (up to 50). Already-linked types are excluded.";
             return true;
         }
         catch (OperationCanceledException) { return false; }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (cancellationToken.IsCancellationRequested) return false;
+            if (!IsCurrent()) return false;
             FormValidationMessage =
                 "Relationship candidates could not be searched.";
             StatusText = "Could not search";
@@ -476,19 +510,27 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         }
         finally
         {
-            NotifyCandidateStateChanged();
+            if (operation.OwnsSession && version == _candidateRequestVersion)
+            {
+                _isSearchPending = false;
+                if (cancellationToken.IsCancellationRequested) StatusText = "Search canceled. Refresh to try again.";
+                NotifyCandidateStateChanged();
+            }
         }
     }
 
     private void RequestCandidateRefresh()
     {
-        if (_suppressSearch || _isEditMode)
+        if (_suppressSearch || _isEditMode || (_toolId <= 0 && _consumableId <= 0))
         {
             return;
         }
 
-        _searchDebounce?.Cancel();
-        _searchDebounce?.Dispose();
+        InvalidateCandidateSearch();
+        if (!IsSessionReady) return;
+        _isSearchPending = true;
+        StatusText = "Searching";
+        NotifyCandidateStateChanged();
         _searchDebounce = new CancellationTokenSource();
         _ = RefreshAfterDelayAsync(_searchDebounce.Token);
     }
@@ -582,6 +624,27 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         OnPropertyChanged(nameof(HasNoConsumableCandidates));
         OnPropertyChanged(nameof(HasToolCandidates));
         OnPropertyChanged(nameof(HasNoToolCandidates));
+        OnPropertyChanged(nameof(EmptySearchMessage));
+    }
+
+    private void InvalidateCandidateSearch()
+    {
+        ++_candidateRequestVersion;
+        _searchDebounce?.Cancel();
+        _searchDebounce?.Dispose();
+        _searchDebounce = null;
+        _isSearchPending = false;
+        ConsumableCandidates.Clear();
+        ToolCandidates.Clear();
+        SelectedConsumableCandidate = null;
+        SelectedToolCandidate = null;
+        ClearValidation();
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName == nameof(IsBusy)) NotifyCandidateStateChanged();
     }
 
     private void AddRelationshipType(
@@ -610,9 +673,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
 
     protected override void OnSessionEnded()
     {
-        _searchDebounce?.Cancel();
-        _searchDebounce?.Dispose();
-        _searchDebounce = null;
+        InvalidateCandidateSearch();
         ResetForm();
         _toolId = 0;
         _consumableId = 0;

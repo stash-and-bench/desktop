@@ -619,7 +619,7 @@ public sealed class WorkshopService : IWorkshopService
         {
             errors.Add(new ValidationError(
                 nameof(toolConsumable.RelationshipType),
-                "This tool-consumable relationship already exists."));
+                "This pair is already linked with this relationship type. Choose another type or edit the existing link."));
         }
 
         if (errors.Count > 0)
@@ -768,7 +768,7 @@ public sealed class WorkshopService : IWorkshopService
         {
             errors.Add(new ValidationError(
                 nameof(ToolConsumable.RelationshipType),
-                "This tool-consumable relationship already exists."));
+                "This pair is already linked with this relationship type. Choose another type or edit the existing link."));
         }
 
         if (errors.Count > 0)
