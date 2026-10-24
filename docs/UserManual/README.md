@@ -4,6 +4,10 @@ Model Kit Manager is a Windows desktop application for organizing a scale-model 
 
 Use this manual to add and find kits, track tools and consumables, plan maintenance, protect photos, exchange data, and back up the complete catalog.
 
+Updated for the current application on **24 October 2026**. Screenshots use an isolated sample catalog; your records, paths, regional number/date formatting, and selected theme may differ. Long forms and details panes scroll, so each image shows the relevant part of the workflow.
+
+Editor examples show saved records. Creating a record uses the same fields, with **Create Kit**, **Add tool**, **Add consumable**, or **Add record** in place of the save-changes action.
+
 > **Protect your catalog.** Create database backups regularly. CSV and Excel exports are useful snapshots, but they are not complete backups and do not contain consumable photo files.
 
 ## Contents

@@ -17,7 +17,11 @@ Import adds model kits from a Scalemates **My stash** CSV. It does not import to
 9. Select **Export error report (CSV)** to save the file name, operation, outcome, partial counts, CSV record numbers, error kinds, and reasons. Record zero denotes a file/catalog error. The report uses the same safe local save process as other CSV exports.
 10. Correct the source file, reselect it if edited, and validate before retrying. **Validate selected file** rereads the selected in-memory file and current catalog; reselecting loads changed file contents.
 
-<!-- SCREENSHOT: SS-021 | Import showing file selection, imported-kit status, field mapping, selected file, result counts, and a sample invalid-row reason -->
+![Import validation with a sample CSV and a read-only validation summary](images/import-validation.png)
+
+Scroll to **Last validation or import result** to inspect counts and row errors before saving any kits:
+
+![Validation result counts, invalid-row reason, and CSV error-report action](images/import-results.png)
 
 Canceling the file picker changes no data. Each kit is committed separately. Invalid individual rows are skipped. Malformed CSV or a storage failure stops processing at that record; Cancel stops at the next cancellation point. Kits committed before stopping remain saved, and their counts and earlier row errors remain visible. Lookup values are saved separately and can remain even if the associated kit is never saved. A canceled kit transaction rolls back that kit; cancellation after its commit still counts it as imported. Affected lists, filters, lookups, and Summary refresh whenever any kit or lookup was committed.
 
@@ -90,13 +94,13 @@ Import is an add operation, not a two-way synchronization or record merge. It do
 4. Confirm an overwrite if Windows asks.
 5. Check the completion message for the saved size and selectable file path.
 
-<!-- SCREENSHOT: SS-022 | Export showing Excel and CSV choices, their coverage descriptions, progress/status, and a completed saved path -->
+![Export page explaining Excel and CSV coverage](images/export.png)
 
 The suggested name includes a timestamp, for example `model-kits-20260819-143000.xlsx`. If a save picker is unavailable, the file is written to **Model Kit Manager Exports** under Documents, or under the application folder when Documents is unavailable. Existing names are preserved: another export uses a numbered name such as `model-kits-20260819-143000 (1).xlsx`. The completion path shows the actual name used.
 
 The page reports creation, saving progress, waiting for disk writes, and finalizing the save. Use **Cancel export** to cancel before the final save commits. A save that has already committed is reported as saved even if Cancel was just pressed. Workbook creation and the system file picker may need to finish their current operation before cancellation takes effect.
 
-Local exports are written and flushed to a temporary file in the selected folder before atomically replacing the destination. Cancellation or a write, disk-space, or replacement failure leaves an existing export intact. Storage providers that cannot supply a local file path are rejected before writing; choose a local folder when prompted.
+Local exports are written and flushed to a temporary file in the selected folder before atomically replacing the destination. Cancellation before commit and known failures before replacement leave an existing export intact. An unexpected failure may require checking the destination; follow the reported outcome. Storage providers that cannot supply a local file path are rejected before writing; choose a local folder when prompted.
 
 ## Choose CSV or Excel
 

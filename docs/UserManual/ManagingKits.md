@@ -13,7 +13,7 @@
 
 After a successful save, the application returns to **Kits** and reloads the list. A new kit's status defaults to **Stash**. After you create a kit successfully, the next new entry may remember the last manufacturer, scale, and seller you used.
 
-<!-- SCREENSHOT: SS-005 | Add Kit form showing Basic information, Purchase information, required labels, original cost, and Recalculate using preferred currency -->
+![Kit editor with basic and purchase information](images/kit-editor.png)
 
 ### Kit fields
 
@@ -29,7 +29,7 @@ After a successful save, the application returns to **Kits** and reloads the lis
 | **Bought date** | Optional purchase date. |
 | **Seller** | Optional shared seller value managed on **Lookups**. |
 | **Original cost amount** | Required nonnegative number. |
-| **Original cost currency** | Required. The normal choices are USD, EUR, and the current local currency. |
+| **Original cost currency** | Required. Choices include USD, EUR, UAH, PLN, DKK, GBP, CAD, and JPY; an assigned historical code is retained when editing. |
 | **Cost USD**, **Cost EUR**, **Cost [local currency]** | Saved nonnegative values. They may be entered directly or filled by recalculation. |
 | **Exchange rate updated at** | Time recorded when converted values were recalculated. |
 | **Memo** | Optional formatted text; up to 4,000 characters. |
@@ -91,7 +91,9 @@ The **Memo** editor has compact **Write** and **Preview** tabs. Each tab uses th
 
 While editing in **Write**, use **Ctrl+B** for bold, **Ctrl+I** for italic, **Ctrl+K** for a link, and **Ctrl+`** for inline code. Use **Ctrl+Alt+2** for a heading, **Ctrl+Shift+8** for bullets, and **Ctrl+Shift+7** for numbering. **Ctrl+Z** undoes edits; **Ctrl+Y** or **Ctrl+Shift+Z** redoes them. Toolbar tooltips also show the formatting shortcuts.
 
-<!-- SCREENSHOT: SS-006 | Kit Memo editor showing the Write and Preview tabs, formatting buttons, character counter, Markdown source, and formatted preview -->
+![Memo Write tab with Markdown source and toolbar](images/memo-write.png)
+
+![Memo Preview tab rendering the same text](images/memo-preview.png)
 
 Supported preview content includes paragraphs, line breaks, headings, bold, italic, lists, safe links, and inline code. Raw HTML, images, tables, and task lists do not become active rich content. The counter includes Markdown markers and line breaks. At 4,000 characters it shows **Limit reached**. If toolbar or keyboard formatting would exceed the limit, an inline message explains how many characters over the limit it would be; the text and selection are kept so you can shorten the memo and retry.
 
@@ -101,7 +103,7 @@ Existing plain notes are still valid memo text. Export writes the Markdown sourc
 
 1. Open **Kits**.
 2. Enter part of a name, manufacturer code, or manufacturer in **Search kits**, if needed.
-3. Choose any combination of **Manufacturer**, **Status**, **Scale**, **Kit type / kind**, **Seller**, and **External link**.
+3. Expand **More filters and sorting** and choose any combination of **Manufacturer**, **Status**, **Scale**, **Kit type / kind**, **Seller**, and **External link**. The scale and kind lists also offer unassigned values.
 4. Choose **Sort by**: **Name**, **Manufacturer**, **Scale**, **Kit kind**, **Status**, **Bought date**, **Seller**, **Cost**, or **Updated**. You can also select the corresponding grid header; select it again to reverse direction.
 5. Select **Descending** to reverse the selected sort.
 6. Select a row to load its full details.
@@ -112,7 +114,7 @@ Active filters appear below the filter controls. Select an indicator to remove j
 
 Refresh, sorting, and saved edits keep the selected kit and refresh its details while it remains in the results. If a filter or status change removes it from the results, both selection and details clear. An empty collection offers **Add kit**; a search or filter with no results offers filter controls instead.
 
-<!-- SCREENSHOT: SS-003 | Kits page showing the toolbar, Search by name, all filters, Trashed and Descending options, sort control, representative grid, and row actions -->
+![Kits with secondary filters and sorting expanded](images/kits-filters.png)
 
 ### Find trashed kits
 
@@ -129,7 +131,7 @@ Select a Kits row to see details at the right side of a wide window. On a smalle
 
 Details include the original and converted costs, rate timestamp, update time, external address, and rendered memo. To open the address in the system browser, use the link action in the row's **External** column.
 
-<!-- SCREENSHOT: SS-004 | Selected kit details showing metadata, original and converted costs, rate timestamp, External Link, and a rendered Memo -->
+![Selected kit details with saved costs and rendered memo](images/kit-details.png)
 
 If an address is not a valid HTTP or HTTPS link, the application does not open it.
 
@@ -144,8 +146,10 @@ To edit a kit:
 While editing:
 
 - **Reset** reloads the values currently saved in the catalog, including the memo.
-- **Cancel** returns without saving your pending changes.
+- **Cancel** starts the return to Kits. If the draft has changed, choose **Save**, **Discard**, or **Stay**.
 - In a new-kit form, **Reset** clears the form and restores new-entry defaults.
+
+Reset also asks **Save / Discard / Stay** when changes are pending. Navigation and application close use the same protection. See [unfinished edits](GettingStarted.md#save-or-discard-an-unfinished-edit).
 
 ## Move a kit to trash
 

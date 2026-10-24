@@ -20,7 +20,7 @@ It does not include `desktop-settings.json`, which stores only the selected them
 2. Read **Current database location**.
 3. Read **Backup folder location** and its explanation.
 
-<!-- SCREENSHOT: SS-023 | Backup showing Current database location, resolved Backup folder location and description, backup button, available backup grid, selected path, and Restore selected backup -->
+![Backup page with isolated database paths and a selected backup](images/backup.png)
 
 When a usable OneDrive folder is available, the preferred destination is normally:
 
@@ -56,7 +56,7 @@ Keep more than one recent backup. A synchronized OneDrive folder can provide ano
 
 1. Open **Backup**.
 2. Select **Refresh backups**.
-3. Select the `.db` file to restore, or select **Restore from file…** to browse outside the backup folder.
+3. Select the `.db` file to restore from the list. To browse outside the backup folder, use **Restore from file…**; choosing a file opens the confirmation directly, so continue at step 6.
 4. Verify the full path under **Selected backup file**.
 5. Select **Restore selected backup**.
 6. Read the replacement warning, selected path, safety-backup promise, and restart note.
@@ -64,7 +64,7 @@ Keep more than one recent backup. A synchronized OneDrive folder can provide ano
 8. Wait for **Last restore result**.
 9. After a successful restore, select **Close application** and reopen Model Kit Manager. Normal work stays blocked until restart, and unsaved editor changes are discarded.
 
-<!-- SCREENSHOT: SS-024 | Restore selected backup confirmation showing the selected path, active-database replacement warning, safety-backup promise, restart note, Cancel, and Restore selected backup -->
+![Restore confirmation with replacement warning and safety-backup folder](images/restore-confirmation.png)
 
 During restore, the application pauses normal work and waits for existing database operations to finish. It validates and upgrades a staged copy of the selected file, leaving the source intact. Before replacement, it creates a safety snapshot of the current database. Its name begins `model-kits-before-restore-`. The result and **Safety backup location** report its full, selectable path. Keep this backup if you need to undo the restore.
 

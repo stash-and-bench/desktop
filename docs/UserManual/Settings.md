@@ -4,7 +4,7 @@
 
 Open **Settings** under **UTILITIES**. Theme and local-currency changes apply immediately and are saved automatically. **Preference storage** shows whether they were saved successfully or are active only for this session.
 
-<!-- SCREENSHOT: SS-025 | Settings showing the Theme list and description plus the Local currency choices with one selection in each -->
+![Settings with themes, local currencies, and preference storage status](images/settings.png)
 
 ## Change the theme
 
@@ -19,8 +19,18 @@ Open **Settings** under **UTILITIES**. Theme and local-currency changes apply im
 | **Standard Windows colors** | Windows-style neutral surfaces and blue accent. |
 | **Bootstrap-like colors** | Bootstrap-inspired blue accent with clean light surfaces. |
 | **Bootstrap Dark** | Compact dark surfaces inspired by Bootstrap 5.3 dark color mode. |
+| **Scarlet Linen** | Light · Warm paper, scarlet accents, and quiet ink blue. A welcoming workbench. |
+| **Jade Circuit** | Dark · Deep evergreen and graphite with jade and soft lilac. Precise and restful. |
+| **Porcelain Sky** | Light · Cool porcelain, mist blue, and a touch of garnet. Airy and composed. |
+| **Ochre Carbon** | Dark · Warm carbon, golden ochre, and muted sage. Grounded and industrial. |
+| **Crimson Orbit** | Dark · Blue-black surfaces, luminous coral, and icy cyan. Crisp and energetic. |
+| **Ivory Signal** | Light · Soft ivory, deep cobalt, and brick red. Clear and quietly classic. |
+| **Midnight Harbor** | Dark · Layered navy with clear azure and warm gold. Calm after hours. |
+| **Copper Field** | Light · Parchment and pale stone with burnt copper and olive. Warm and tactile. |
 
 The choice affects the shell, forms, grids, dialogs, focus and validation colors, and rendered Markdown. It is restored at the next startup when settings can be saved successfully.
+
+![Settings in the Bootstrap Dark theme](images/settings-dark.png)
 
 ## Change the local currency
 

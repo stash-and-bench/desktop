@@ -6,7 +6,7 @@
 
 1. Open **Tools** under **WORKSHOP**.
 2. Enter text in **Search** to match a tool's name, manufacturer, product code, description, or notes.
-3. Filter by **Category**, **Manufacturer**, **Status**, **Condition**, or **Storage location**.
+3. Expand **More filters and sorting**, then filter by **Category**, **Manufacturer**, **Status**, **Condition**, or **Storage location**. Active filter fields remain visible after you collapse the area.
 4. Select **Favorites** if you want only favorite tools.
 5. Choose **Sort by** and optionally **Descending**.
 6. Select a row to load its details.
@@ -15,7 +15,7 @@ Sort choices are **Name**, **Category**, **Manufacturer**, **Purchase date**, **
 
 Summary's **Active tools** card excludes Retired, Sold, and Discarded tools. When this preset is applied, select **Active Tools ×** in the filter area to remove it while keeping your other filters and sort order.
 
-<!-- SCREENSHOT: SS-009 | Tools showing Manage categories, Refresh, Add tool, all filters, Favorites and Descending, representative grid, and row actions -->
+![Tools with expanded filters and selected details](images/tools.png)
 
 Tool details begin with status, condition, maintenance attention, and a required-stock summary. Low and out-of-stock required consumables are highlighted; unknown and untracked stock are reported separately. Expand **Maintenance history and costs** or **Purchase and warranty** for secondary details. Select **Open product URL** within the purchase section to open a valid HTTP or HTTPS address.
 
@@ -33,7 +33,7 @@ On a smaller window, use the row's **View details** action and then **Back to to
 6. If you entered an original cost, select **Recalculate using preferred currency** when you want saved USD, EUR, and local values. The form identifies the fixed mock rates; original purchase values are preserved.
 7. Select **Add tool**.
 
-<!-- SCREENSHOT: SS-012 | Add or Edit Tool showing required overview fields, purchase cost controls, product and warranty fields, Favorite, and Track maintenance -->
+![Tool editor with overview and purchase information](images/tool-editor.png)
 
 ### Tool fields
 
@@ -67,7 +67,7 @@ The details pane reports warranty as **Active**, **Expired**, or **Unknown**. A 
 2. Make changes.
 3. Select **Save changes**.
 
-Select **Reset** to reload saved values, or **Cancel** to return without saving.
+Select **Reset** to reload saved values, or **Cancel** to return. If changes are pending, choose **Save**, **Discard**, or **Stay** before continuing. The same prompt protects maintenance and relationship drafts, navigation, and application close. See [unfinished edits](GettingStarted.md#save-or-discard-an-unfinished-edit).
 
 ## Delete a tool permanently
 
@@ -87,7 +87,7 @@ The tool and all its maintenance records are removed. Relationship rows are remo
 4. Select **Add category** or **Save category**.
 5. Select **Back to tools** when finished.
 
-<!-- SCREENSHOT: SS-013 | Tool Categories showing the category grid and the New or selected category fields for Name, Description, Sort order, and Active -->
+![Tool Categories with existing values and category editor](images/tool-categories.png)
 
 | Category field | Rule |
 | -------------- | ---- |
@@ -107,7 +107,7 @@ To delete an unused category, select it, select **Delete**, and confirm. Deletio
 5. Optionally enter parts, performer, next date, costs, and notes.
 6. Select **Add record**.
 
-<!-- SCREENSHOT: SS-015 | Add Maintenance showing date, type, description, next date, cost conversion, plain Notes, and Add record -->
+![Maintenance editor with record details, next date, and costs](images/maintenance-editor.png)
 
 ### Maintenance fields
 
@@ -140,7 +140,7 @@ Maintenance state is calculated as follows:
 | **Due today** | The active next date is the local current date. |
 | **Upcoming** | The active next date is after today. |
 
-<!-- SCREENSHOT: SS-010 | Tool details showing overview, active maintenance summary, total maintenance costs, and newest-first history with edit and delete actions -->
+![Expanded maintenance history and costs](images/maintenance-history.png)
 
 ## Edit or delete maintenance history
 
@@ -166,7 +166,7 @@ Maintenance deletion is permanent. If you delete the active record, the next new
 3. Select **Open** on a row to open that tool's details.
 4. Select **Add Maintenance** directly on a due row to record completed work, or add or edit maintenance from the tool's details.
 
-<!-- SCREENSHOT: SS-014 | Maintenance Due showing all filters and representative Overdue, Due today, and Upcoming rows with Timing and Open -->
+![Maintenance Due with overdue, due-today, and upcoming tools](images/maintenance-due.png)
 
 Category choices refresh when you return to the page, select **Refresh**, or save or delete a tool category. Valid selections stay selected by ID, renamed values show their current names, and inactive categories remain available with an **(inactive)** label. Deleting a selected unused category clears that category filter; the other filters are kept.
 

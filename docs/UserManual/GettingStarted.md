@@ -10,7 +10,7 @@
 
 The application opens on **Kits**. A new catalog may already contain suggested manufacturers, scales, kit kinds, and Workshop categories. Sellers and storage locations are not created automatically.
 
-<!-- SCREENSHOT: SS-001 | Main application window on Kits showing the native title bar, COLLECTION, WORKSHOP, and UTILITIES navigation groups, page title and subtitle, Ready status, and Database path -->
+![Kits page with collection, Workshop, and utility navigation](images/kits-overview.png)
 
 ## Understand the main window
 
@@ -19,7 +19,7 @@ The left navigation is divided into three groups:
 | Group | Pages | Use |
 | ----- | ----- | --- |
 | **COLLECTION** | **Kits**, **Summary**, **Add Kit**, **Lookups** | Maintain and review the scale-model collection. |
-| **WORKSHOP** | **Tools**, **Consumables**, **Maintenance Due**, **Low Stock** | Maintain tools, maintenance records, consumables, stock, and relationships. |
+| **WORKSHOP** | **Tools**, **Consumables**, **Maintenance Due**, **Low Stock**, **Storage Locations** | Maintain tools, supplies, maintenance, stock, relationships, and shared locations. |
 | **UTILITIES** | **Import**, **Export**, **Backup**, **Settings** | Exchange, protect, and personalize local data. |
 
 The current page title and a short description appear above the main content. The footer shows **Ready** and the active **Database** path.
@@ -34,15 +34,17 @@ When the window is narrower than about 980 pixels, the navigation becomes an ove
 2. Select a destination.
 3. The overlay closes and the selected page appears.
 
-<!-- SCREENSHOT: SS-002 | Compact main window showing the navigation overlay, Toggle navigation button, and page content behind the overlay -->
+![Navigation overlay in a compact window](images/compact-navigation.png)
 
 At widths below about 720 pixels, **Kits**, **Tools**, and **Consumables** show the list and details one at a time:
 
 1. Select an item in the list.
-2. Select the row's **View details** action.
+2. Select the row's **View details** action, or press **Enter** while the grid has focus.
 3. Use **Back to collection**, **Back to tools**, or **Back to consumables** to return.
 
-<!-- SCREENSHOT: SS-026 | Compact Consumables view showing a list with View details and a details pane with Back to consumables -->
+![Compact Consumables inventory](images/compact-consumables.png)
+
+![Compact consumable details with Back to consumables](images/consumable-details.png)
 
 ## Common list interactions
 
@@ -52,9 +54,12 @@ The three main inventory lists use the same basic pattern:
 - Double-tap a row to edit it.
 - Use the row actions to view, edit, trash, or delete the item.
 - Type in a search box to update results after a short delay; you do not need to press Enter.
-- Choose **Sort by** and optionally **Descending**. Use these controls instead of relying on column-header sorting.
-- Select **Clear all** to restore that page's normal filters and sort.
+- Select **More filters and sorting** to reveal secondary filters and sorting. Search and active filter fields stay visible when you collapse this area. Scroll within the filter area if all choices do not fit.
+- Choose **Sort by** and optionally **Descending**. On **Kits**, selecting a sortable grid header also changes the sort; selecting it again reverses direction.
+- Select **Clear all** to clear filters. Kits keeps its current sort; Tools returns to name order. On Consumables, **All Consumables** clears every filter and returns to name order.
 - Select **Refresh** to reload data from the local catalog.
+
+Wide grids have a horizontal scrollbar. Scroll right to reach additional columns and row actions, or use the keyboard shortcuts below for the selected record.
 
 An icon-only button shows its name in a tooltip when you point to it.
 
@@ -72,13 +77,38 @@ Where a form shows **Clear** beside a drop-down, select it to remove that field'
 
 ## Keyboard and dialog behavior
 
-- Use normal Tab and Shift+Tab navigation to move between controls.
-- Press Escape to cancel a confirmation dialog.
-- Error and information dialogs close with **OK**; Enter or Escape also closes them.
-- The consumable photo preview closes with **Close**, Enter, or Escape.
-- The application has no menu bar, context menus, or application-wide keyboard shortcuts.
+Shortcuts apply to the current page and available actions. They do not replace normal text editing, drop-down, or dialog keys.
+
+| Key | Action |
+| --- | ------ |
+| **Ctrl+F** | Focus and select the current page's search text, where available. |
+| **Ctrl+N** | Start a new record on inventory pages, or a new value in a category/location manager. |
+| **F2** | Edit the selected inventory record or manager value. |
+| **Ctrl+S** | Save the current editor or manager value. Invalid forms remain open and focus an invalid field. |
+| **Enter** in an inventory grid | Open selected details. |
+| **F6** in an inventory | Move focus between the inventory and its details. |
+| **Escape** in compact details | Return to the inventory list. |
+| **Tab** / **Shift+Tab** | Move forward/backward between controls. |
+
+In narrow category and location managers, use **Existing values** and **Editor** tabs. Enter or F2 on a selected value opens its editor; Ctrl+N opens a new value.
+
+Escape cancels a confirmation dialog. Error and information dialogs close with **OK**, Enter, or Escape. In the photo preview, Enter activates the focused control; **Close** or Escape closes the window. See the [photo controls](PhotosAndRelationships.md#preview-a-photo) for zoom and pan shortcuts.
 
 For destructive confirmations, read the message and select the intended button explicitly.
+
+## Save or discard an unfinished edit
+
+Kit, tool, consumable, maintenance, and relationship editors protect unsaved changes when you navigate away, select **Cancel** or **Reset**, or close the application. When **Unsaved changes** appears, choose:
+
+- **Save** to validate and save, then continue the requested action. A failed save keeps the draft open.
+- **Discard** to abandon the changes and continue. Reset then reloads saved values or new-entry defaults.
+- **Stay** to keep editing. Escape also stays in the editor.
+
+![Unsaved changes dialog with Stay, Discard, and Save](images/unsaved-changes.png)
+
+Saved-value changes count as edits; search text and validation messages do not. Opening **Manage** beside a tool or consumable's storage location preserves the draft while you manage locations; use **Return to editor** afterward.
+
+During photo processing, **Save** waits for processing, **Discard** cancels it and abandons the draft, and **Stay** keeps it running. Cancel and Reset remain available while the form is busy.
 
 ## Local-first operation
 
