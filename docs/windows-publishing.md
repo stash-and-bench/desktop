@@ -30,9 +30,10 @@ The published executable is written under:
 src/StashAndBench.Desktop/bin/Release/net10.0/win-x64/publish/
 ```
 
-The artifact is **StashAndBench.exe** with product/file-description metadata
-**Stash & Bench** and the stacked-boxes/workbench icon. Keep `appsettings.json`
-beside it; single-file publishing does not embed that editable configuration.
+The published **StashAndBench.exe** carries the **Stash & Bench** product and
+file-description metadata and the Stash Finder icon with the Spitfire kit box.
+The publish step writes the editable `appsettings.json` as a separate file.
+Keep it beside the executable.
 
 Inspect the published x64 PE metadata and all seven embedded icon frames without
 launching it or opening a user catalog:
@@ -42,8 +43,8 @@ launching it or opening a user catalog:
 ```
 
 The check compares every embedded frame byte-for-byte with the source ICO and
-writes light/dark previews to `artifacts/branding`. Rebuild icon assets with
-`./tools/Build-Icon.ps1` before publishing if the SVG changed. See
+writes light/dark previews to `artifacts/branding`. Rebuild the ICO with
+`./tools/Build-Icon.ps1` before publishing if the PNG master changed. See
 [branding and compatibility](BRANDING.md).
 
 For safe startup/navigation/XAML verification, run the full solution tests and

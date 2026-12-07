@@ -14,7 +14,8 @@ The application opens on **Kits**. A new catalog may already contain suggested m
 
 ## Understand the main window
 
-The stacked-boxes and workbench icon identifies Stash & Bench. Its subtitle,
+Look for the teal case with the magnifying glass and Spitfire kit box at the
+top of the sidebar. The subtitle,
 **Scale-model collection and workshop organizer**, describes both parts of the
 application. The left navigation is divided into three groups:
 

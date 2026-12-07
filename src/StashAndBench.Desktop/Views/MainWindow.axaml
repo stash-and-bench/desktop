@@ -35,6 +35,7 @@
               <Image
                   Width="32"
                   Height="32"
+                  RenderOptions.BitmapInterpolationMode="HighQuality"
                   AutomationProperties.Name="Stash &amp; Bench"
                   Source="/Assets/app-icon.png" />
             </Border>
