@@ -126,10 +126,9 @@ for switching and persistence, not redesigned to meet the new palette targets.
 
 ## Previews
 
-Previews were refreshed for Stash & Bench on 24 October 2026 using the same
-isolated fixture. The full solution build completed with zero warnings and
-errors; all **473 tests passed**, with none skipped (2m55s). The new product
-name, wrapping collection/workshop subtitle, and icon appear in all shell views.
+On 5 December 2026, the isolated gallery fixture rendered the Stash Finder
+icon in the sidebar across all eight collection themes. The Release build
+completed with zero warnings or errors, and all **517 tests passed**.
 
 The committed [comparison sheet](theme-previews/comparison-kits.png) and
 [Settings sheet](theme-previews/comparison-settings.png) are rendered from real

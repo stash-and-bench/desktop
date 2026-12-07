@@ -18,11 +18,11 @@ The design emphasizes:
 - complete semantic palettes rather than view-specific light/dark colors.
 
 Shell branding uses **Stash & Bench** with the wrapping subtitle **Scale-model
-collection and workshop organizer**. The original stacked-boxes/workbench mark
-has a fixed teal/ivory palette and an outline for both light and dark surfaces;
-it is not placed on an additional theme-colored tile. See
-[branding assets and compatibility](BRANDING.md) for its editable SVG and ICO
-generation workflow.
+collection and workshop organizer**. The sidebar displays the teal case and
+amber-handled magnifier on the artwork's own blue tile across all themes.
+High-quality bitmap interpolation keeps the lens rim smooth at the sidebar's
+32-pixel size. Find the PNG master and Windows icon workflow in the
+[branding guide](BRANDING.md).
 
 ## Theme architecture
 
