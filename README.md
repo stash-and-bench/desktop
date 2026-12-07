@@ -2,7 +2,7 @@
 
 **Scale-model collection and workshop organizer**
 
-<img src="src/StashAndBench.Desktop/Assets/app-icon.png" width="96" alt="Stash &amp; Bench: stacked boxes and workbench" />
+<img src="src/StashAndBench.Desktop/Assets/app-icon.png" width="96" alt="Stash &amp; Bench icon showing a magnifying glass over a teal case with a Spitfire model kit" />
 
 Stash & Bench is a local-first Windows desktop app for cataloging scale-model
 collections and organizing the workshop. It tracks kit build statuses and

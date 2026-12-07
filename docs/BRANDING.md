@@ -43,21 +43,16 @@ unchanged; there is no branding migration. Domain names such as `ModelKit`,
 
 ## Icon source and maintenance
 
-The original mark combines two stacked kit boxes and a workbench. Broad shapes,
-a deep teal tile, warm box color, ivory bench, and a muted light outline keep it
-recognizable against light and dark backgrounds without favoring a model genre.
-There is no lettering. The source is hand-authored vector geometry, not a
-generated bitmap, and can be edited in an SVG editor.
+The Stash Finder icon shows an amber-handled magnifying glass over a teal
+carrying case. A Supermarine Spitfire Mk I kit box sits above a sprue and a
+paint jar. The rounded blue tile has transparent corners.
 
-- Editable source: [app-icon.svg](../src/StashAndBench.Desktop/Assets/app-icon.svg).
-- High-resolution transparent source/render: [app-icon.png](../src/StashAndBench.Desktop/Assets/app-icon.png), 1024 × 1024.
-- Windows icon: [app-icon.ico](../src/StashAndBench.Desktop/Assets/app-icon.ico), with 16, 24, 32, 48, 64, 128, and 256 px RGBA frames.
-
-Rebuild on Windows using `./tools/Build-Icon.ps1`. The script renders the SVG's
-rounded rectangles with supersampling and packages all seven sizes in the ICO.
-If the source gains other SVG elements, extend the renderer alongside the edit.
-The executable and every application window use the ICO; sidebar branding uses
-the PNG. Inspect small sizes on both backgrounds after any change.
+The sidebar and README share the 1024 × 1024 RGBA [PNG master](../src/StashAndBench.Desktop/Assets/app-icon.png).
+After editing the master, run `./tools/Build-Icon.ps1` on Windows. The script
+resamples the PNG at 16, 24, 32, 48, 64, 128, and 256 px and packages the frames
+in the [Windows icon](../src/StashAndBench.Desktop/Assets/app-icon.ico).
+The executable and every application window use this ICO. Inspect the small
+frames on both light and dark backgrounds after an artwork change.
 
 ## Isolated verification
 
