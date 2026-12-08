@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>StashAndBench.Application</RootNamespace>
     <AssemblyName>StashAndBench.Application</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>

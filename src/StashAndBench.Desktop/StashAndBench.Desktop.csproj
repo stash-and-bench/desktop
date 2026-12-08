@@ -12,7 +12,7 @@
     <AssemblyTitle>Stash &amp; Bench</AssemblyTitle>
     <Product>Stash &amp; Bench</Product>
     <Description>Scale-model collection and workshop organizer</Description>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
