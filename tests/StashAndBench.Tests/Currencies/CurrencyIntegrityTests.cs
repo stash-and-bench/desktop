@@ -389,22 +389,21 @@ public sealed class CurrencyIntegrityTests
             Assert.Equal(Amount(code).ToString("N2", CultureInfo.CurrentCulture), summary.LocalCostTotals.Single(total => total.CurrencyCode == code).AmountText);
 
         using var csvStream = new MemoryStream(await services.GetRequiredService<IModelKitCsvExporter>().ExportAsync(default));
-        using var csv = new CsvReader(new StreamReader(csvStream), CultureInfo.InvariantCulture);
-        csv.Read(); csv.ReadHeader();
+        using var csv = CsvReader.Create(csvStream);
         using var excelStream = new MemoryStream(await services.GetRequiredService<IModelKitExcelExporter>().ExportAsync(default));
         using var workbook = new XLWorkbook(excelStream);
         var sheet = workbook.Worksheet("Model Kits");
-        Assert.Equal(csv.HeaderRecord, sheet.Row(1).CellsUsed().Select(cell => cell.GetString()).ToArray());
-        Assert.Equal("Cost Local", csv.HeaderRecord![12]);
-        Assert.Equal("Local Currency Code", csv.HeaderRecord[13]);
+        Assert.Equal(csv.Headers, sheet.Row(1).CellsUsed().Select(cell => cell.GetString()).ToArray());
+        Assert.Equal("Cost Local", csv.Headers[12]);
+        Assert.Equal("Local Currency Code", csv.Headers[13]);
         var row = 2;
         while (csv.Read())
         {
-            var code = csv.GetField("Name")!;
-            Assert.Equal(code, csv.GetField("Local Currency Code"));
-            Assert.Equal(Amount(code), csv.GetField<decimal>("Cost Local"));
-            Assert.Equal(code, csv.GetField("Original Cost Currency"));
-            Assert.Equal(Amount(code), csv.GetField<decimal>("Original Cost Amount"));
+            var code = csv.GetString("Name");
+            Assert.Equal(code, csv.GetString("Local Currency Code"));
+            Assert.Equal(Amount(code), csv.Parse<decimal>("Cost Local"));
+            Assert.Equal(code, csv.GetString("Original Cost Currency"));
+            Assert.Equal(Amount(code), csv.Parse<decimal>("Original Cost Amount"));
             Assert.Equal(Amount(code), sheet.Cell(row, 13).GetValue<decimal>());
             Assert.Equal(code, sheet.Cell(row++, 14).GetString());
         }

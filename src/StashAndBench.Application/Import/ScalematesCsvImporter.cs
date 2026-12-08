@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using CsvHelper;
-using CsvHelper.Configuration;
 using StashAndBench.Application.Currencies;
 using StashAndBench.Application.Lookups;
 using StashAndBench.Application.ModelKits;
@@ -102,22 +101,22 @@ internal sealed class ScalematesCsvImporter
         var progressStartedAt = _timeProvider.GetTimestamp();
         long lastProgressMilliseconds = -100;
         var rowNumber = 0; // Zero denotes a file/catalog error, rather than a data row.
+        var embeddedLineBreaks = 0;
         var headersRead = false;
         var readingRow = false;
         var stage = ScalematesImportErrorKind.Parsing;
         var outcome = ScalematesImportOutcome.Completed;
         Exception? failure = null;
 
-        using var reader = new StreamReader(csvStream, Encoding.UTF8,
-            detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
-        using var csv = new CsvReader(new CancellableReader(reader, cancellationToken), new CsvConfiguration(CultureInfo.InvariantCulture)
+        using var csv = CsvReader.Create(csvStream, new CsvReaderOptions
         {
-            Delimiter = ",",
-            HasHeaderRecord = true,
-            PrepareHeaderForMatch = args => args.Header.ToUpperInvariant(),
-            DetectColumnCountChanges = true,
-            ExceptionMessagesContainRawData = false
-        });
+            Separator = ',',
+            NormalizeHeaderName = name => name.ToUpperInvariant(),
+            MalformedData = CsvMalformedDataHandling.Throw,
+            FieldCountMismatch = CsvFieldCountHandling.Throw,
+            TrackLineNumbers = true,
+            IncludeValuesInExceptions = false
+        }, leaveOpen: true);
 
         try
         {
@@ -125,10 +124,11 @@ internal sealed class ScalematesCsvImporter
             CurrencyOptionsValidator.ValidateAndNormalize(_currencyOptions);
             // Keep one currency snapshot even if preferences change during this run.
             var localCurrency = _currencyOptions.LocalCurrency;
-            if (!await csv.ReadAsync())
+            await csv.ReadHeaderAsync(cancellationToken);
+            if (csv.Headers.Count == 0)
                 throw new InvalidDataException("The selected file is empty.");
-            csv.ReadHeader();
-            ValidateHeaders(csv.HeaderRecord);
+            ValidateHeaders(csv.Headers);
+            embeddedLineBreaks = CountLineBreaks(csv.RawRecord);
             headersRead = true;
 
             stage = ScalematesImportErrorKind.Storage;
@@ -142,14 +142,16 @@ internal sealed class ScalematesCsvImporter
                 cancellationToken.ThrowIfCancellationRequested();
                 stage = ScalematesImportErrorKind.Parsing;
                 readingRow = true;
-                if (!await csv.ReadAsync())
+                if (!await csv.ReadAsync(cancellationToken))
                 {
                     readingRow = false;
                     break;
                 }
                 readingRow = false;
                 totalRows++;
-                rowNumber = csv.Context.Parser?.Row ?? totalRows + 1;
+                // Count blank lines between records, but keep each quoted multiline record on one CSV row.
+                rowNumber = (int)csv.LineNumber - embeddedLineBreaks;
+                embeddedLineBreaks += CountLineBreaks(csv.RawRecord);
                 cancellationToken.ThrowIfCancellationRequested();
                 var source = ReadSourceRow(csv);
                 var rowErrors = ValidateSourceRow(source);
@@ -256,7 +258,8 @@ internal sealed class ScalematesCsvImporter
             if (headersRead && readingRow)
             {
                 totalRows++;
-                rowNumber = csv.Context.Parser?.Row ?? totalRows + 1;
+                if (ex is CsvFormatException { LineNumber: > 0 } malformed)
+                    rowNumber = (int)malformed.LineNumber - embeddedLineBreaks;
             }
             var message = stage == ScalematesImportErrorKind.Storage
                 ? "Storage operation failed. Import stopped; previously committed kits and lookup values are kept."
@@ -352,20 +355,20 @@ internal sealed class ScalematesCsvImporter
     private static ScalematesSourceRow ReadSourceRow(CsvReader csv)
     {
         return new ScalematesSourceRow(
-            csv.GetField<string>("Scale") ?? string.Empty,
-            csv.GetField<string>("Title") ?? string.Empty,
-            csv.GetField<string>("Brand") ?? string.Empty,
-            csv.GetField<string>("Number") ?? string.Empty,
-            csv.GetField<string>("Topic") ?? string.Empty,
-            csv.GetField<string>("Type") ?? string.Empty,
-            csv.GetField<string>("Price") ?? string.Empty,
-            csv.GetField<string>("Bought on") ?? string.Empty,
-            csv.GetField<string>("Bought at") ?? string.Empty,
-            csv.GetField<string>("Location") ?? string.Empty,
-            csv.GetField<string>("Room") ?? string.Empty,
-            csv.GetField<string>("Shelf") ?? string.Empty,
-            csv.GetField<string>("Box") ?? string.Empty,
-            csv.GetField<string>("Link") ?? string.Empty);
+            csv.GetString("Scale"),
+            csv.GetString("Title"),
+            csv.GetString("Brand"),
+            csv.GetString("Number"),
+            csv.GetString("Topic"),
+            csv.GetString("Type"),
+            csv.GetString("Price"),
+            csv.GetString("Bought on"),
+            csv.GetString("Bought at"),
+            csv.GetString("Location"),
+            csv.GetString("Room"),
+            csv.GetString("Shelf"),
+            csv.GetString("Box"),
+            csv.GetString("Link"));
     }
 
     private static List<string> ValidateSourceRow(ScalematesSourceRow source)
@@ -500,15 +503,10 @@ internal sealed class ScalematesCsvImporter
             && sourceCount <= existingCount;
     }
 
-    private static void ValidateHeaders(string[]? headers)
+    private static void ValidateHeaders(IReadOnlyList<string> headers)
     {
-        if (headers is null)
-        {
-            throw new InvalidDataException("The selected file does not contain a CSV header row.");
-        }
-
         var headerSet = headers.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (headerSet.Count != headers.Length)
+        if (headerSet.Count != headers.Count)
             throw new InvalidDataException("The CSV header contains duplicate column names.");
         var missingHeaders = RequiredHeaders.Where(header => !headerSet.Contains(header)).ToArray();
         if (missingHeaders.Length > 0)
@@ -596,20 +594,16 @@ internal sealed class ScalematesCsvImporter
         string Box,
         string Link);
 
-    private sealed class CancellableReader : TextReader
+    private static int CountLineBreaks(ReadOnlySpan<byte> record)
     {
-        private readonly TextReader _inner;
-        private readonly CancellationToken _cancellationToken;
-
-        public CancellableReader(
-            TextReader inner,
-            CancellationToken cancellationToken)
+        var count = 0;
+        var previous = (byte)0;
+        foreach (var current in record)
         {
-            _inner = inner;
-            _cancellationToken = cancellationToken;
+            if (current == '\r' || (current == '\n' && previous != '\r'))
+                count++;
+            previous = current;
         }
-
-        public override Task<int> ReadAsync(char[] buffer, int index, int count) =>
-            _inner.ReadAsync(buffer.AsMemory(index, count), _cancellationToken).AsTask();
+        return count;
     }
 }
