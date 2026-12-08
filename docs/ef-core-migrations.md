@@ -3,7 +3,7 @@
 The desktop app uses SQLite at:
 
 ```text
-%LocalAppData%/ModelKitManager/model-kits.db
+%LOCALAPPDATA%\StashAndBench\stash-and-bench.db
 ```
 
 Migrations live in the infrastructure project under `Persistence/Migrations`.

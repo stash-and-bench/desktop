@@ -190,7 +190,7 @@ The recovery window identifies a configuration, database-access, or upgrade prob
 
 ![Startup recovery with guidance, selectable paths, log-folder action, and Close application](images/startup-recovery.png)
 
-Logs normally live in `%LOCALAPPDATA%\ModelKitManager\Logs`; if that location is unavailable, the application tries `%TEMP%\ModelKitManager\Logs`. Use the location shown by the error or recovery window. It explicitly reports when logging also failed. Logs rotate across five files and omit memo/photo content, CSV rows, SQL text, and exception messages or argument values that might contain personal data.
+Look for `stash-and-bench.log` in `%LOCALAPPDATA%\StashAndBench\Logs`. If that folder is unavailable, the app tries `%TEMP%\StashAndBench\Logs`. The error or recovery window shows the effective location and reports when logging also failed. Logs rotate across five files and omit memo/photo content, CSV rows, SQL text, and exception messages or argument values that might contain personal data.
 
 Keep the failing database and any SQLite sidecar files when investigating an upgrade. An upgrade may have partly completed; do not delete the database to make startup succeed. The application does not recreate a failing catalog automatically. Recover from a known backup when necessary.
 

@@ -64,7 +64,7 @@ The **Exchange rates** section shows the cached rates, source update time, and c
 Theme, local currency, the Kits **Name** column width, and cached exchange rates are saved separately from the catalog at:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\desktop-settings.json
+%LOCALAPPDATA%\StashAndBench\desktop-settings.json
 ```
 
 Database backup and restore do not include or replace this file. Settings are written atomically: a failed write keeps the previous valid file. If a change cannot be saved, it stays active for this session, and **Preference storage** offers **Retry settings storage**. Check that your Windows account can read and write the settings location and that disk space is available, then retry. A successful retry saves all pending choices together; it does not recalculate existing costs.

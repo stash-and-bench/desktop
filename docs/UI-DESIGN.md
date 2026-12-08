@@ -269,7 +269,7 @@ theme selection is not currently exposed because the application persists an
 explicit named palette.
 
 Theme selection is persisted as the enum name in
-`%LOCALAPPDATA%\ModelKitManager\desktop-settings.json`. Existing values and
+`%LOCALAPPDATA%\StashAndBench\desktop-settings.json`. Existing values and
 numeric enum assignments remain unchanged; `BootstrapDark = 4` is appended.
 The collection palettes append values 5–12; see [the palette collection](THEME-COLLECTION.md)
 for their names, visual references, and verification. They use native Light/Dark
