@@ -96,7 +96,7 @@ Import is an add operation, not a two-way synchronization or record merge. It do
 
 ![Export page explaining Excel and CSV coverage](images/export.png)
 
-The suggested name includes a timestamp, for example `model-kits-20260819-143000.xlsx`. If a save picker is unavailable, the file is written to **Model Kit Manager Exports** under Documents, or under the application folder when Documents is unavailable. Existing names are preserved: another export uses a numbered name such as `model-kits-20260819-143000 (1).xlsx`. The completion path shows the actual name used.
+The suggested name includes a timestamp, for example `stash-and-bench-20260819-143000.xlsx`. If a save picker is unavailable, the app saves to **Stash & Bench Exports** under Documents, or under the application folder when Documents is unavailable. If the file already exists, the app adds a number, as in `stash-and-bench-20260819-143000 (1).xlsx`. The completion path shows the actual name used.
 
 The fallback folder deliberately retains its former name so earlier exports
 remain together after the Stash & Bench update.

@@ -34,12 +34,11 @@ The product name is **Stash & Bench** (escape the ampersand in XML/XAML).
 Technical names use `StashAndBench`; Desktop's root namespace is
 `StashAndBench.Desktop`, but its assembly is `StashAndBench` so publishing
 produces `StashAndBench.exe`. Application resource URIs must use the assembly
-name. Storage paths deliberately retain `ModelKitManager`, the export fallback
-retains `Model Kit Manager Exports`, and diagnostics retain
-`model-kit-manager.log` and `Local\ModelKitManagerLogs-{hash}`. Never rename
-these during branding work. See `docs/BRANDING.md` for compatibility and icon
-maintenance. The rebrand changed only CLR references in EF metadata/snapshots;
-migration IDs, tables, columns, and import/export contracts remain unchanged.
+name. `ApplicationPaths` defines the `StashAndBench` storage folder and the
+`stash-and-bench` generated filename stem. The export fallback is
+`Stash & Bench Exports`. See `docs/BRANDING.md` for file naming and icon
+maintenance. Preserve the existing migration IDs, tables, columns, and
+import/export data contracts when changing branding or paths.
 
 The solution entry point is `StashAndBench.slnx` and contains four production
 projects plus one test project:
@@ -81,9 +80,9 @@ behavior in Desktop.
 ### Local diagnostics and startup recovery
 
 - `LocalDiagnostics` is the shared `ILoggerProvider`. Logs rotate at 1 MiB with
-  five files (current `model-kit-manager.log` plus `.1` through `.4`) in
-  `%LOCALAPPDATA%\ModelKitManager\Logs`. An inaccessible primary folder falls
-  back to `%TEMP%\ModelKitManager\Logs`; surfaces report the actual folder or
+  five files (current `stash-and-bench.log` plus `.1` through `.4`) in
+  `%LOCALAPPDATA%\StashAndBench\Logs`. An inaccessible primary folder falls
+  back to `%TEMP%\StashAndBench\Logs`; surfaces report the actual folder or
   explicitly report that logging failed. Writes flush synchronously and rotation
   is coordinated across processes. Keep logging failures from hiding the original
   application failure.
@@ -160,7 +159,7 @@ delayed services that can ignore cancellation. Do not use the active catalog.
 The active database is:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\model-kits.db
+%LOCALAPPDATA%\StashAndBench\stash-and-bench.db
 ```
 
 `ModelKit` stores the kit name, optional lookup foreign keys, manufacturer code,
@@ -543,7 +542,8 @@ decision.
 
 ## Settings, currency, and themes
 
-Packaged defaults are read from the copied desktop `appsettings.json`:
+The copied desktop `appsettings.json` provides currency and photo defaults and
+can override the local backup fallback:
 
 - `Backup:FallbackBackupFolder`
 - `Currency:BaseCurrencies`
@@ -580,7 +580,7 @@ User-selected theme, local currency, kit Name column width, and cached exchange
 rates are shared in:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\desktop-settings.json
+%LOCALAPPDATA%\StashAndBench\desktop-settings.json
 ```
 
 `DesktopSettingsStore` is shared by both preference services and Settings.
@@ -707,8 +707,9 @@ the saved currency, and all detail labels use the record's code.
   Export tests use temporary directories and isolated databases, never the active
   catalog or the user's Documents export folder.
 - Backups use SQLite `VACUUM INTO`, preferring
-  `%OneDrive%\ModelKitManager\Backups` when OneDrive exists and otherwise using
-  the configured fallback folder. Isolated tests set
+  `%OneDrive%\StashAndBench\Backups` when OneDrive exists and otherwise using
+  the configured fallback folder, which defaults to
+  `%LOCALAPPDATA%\StashAndBench\Backups`. Tests that write backups set
   `DatabaseBackupOptions.UseOneDriveWhenAvailable` to `false`; never let backup
   tests write into a user's OneDrive or active application-data folder.
 - Restore is an exclusive application operation. Runtime contexts must come

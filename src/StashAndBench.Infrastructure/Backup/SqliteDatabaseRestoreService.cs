@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using StashAndBench.Application.Backup;
+using StashAndBench.Application.Configuration;
 using StashAndBench.Infrastructure.Persistence;
 
 namespace StashAndBench.Infrastructure.Backup;
@@ -86,7 +87,7 @@ public sealed class SqliteDatabaseRestoreService : IDatabaseRestoreService
             if (!File.Exists(databasePath))
                 return DatabaseRestoreResult.Failed($"Active database file was not found at {databasePath}.");
 
-            stagedPath = Path.Combine(Path.GetDirectoryName(databasePath)!, $"model-kits-restore-{Guid.NewGuid():N}.db");
+            stagedPath = Path.Combine(Path.GetDirectoryName(databasePath)!, $"{ApplicationPaths.FileNameStem}-restore-{Guid.NewGuid():N}.db");
             try
             {
                 // SQLite's backup API takes a consistent snapshot, including committed WAL data.
@@ -122,7 +123,7 @@ public sealed class SqliteDatabaseRestoreService : IDatabaseRestoreService
             originalHash = await HashAsync(databasePath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
-            displacedPath = Path.Combine(Path.GetDirectoryName(databasePath)!, $"model-kits-displaced-{Guid.NewGuid():N}.db");
+            displacedPath = Path.Combine(Path.GetDirectoryName(databasePath)!, $"{ApplicationPaths.FileNameStem}-displaced-{Guid.NewGuid():N}.db");
             replacementAttempted = true;
             phase = "replacing the active database";
             // From here cancellation cannot turn a committed replacement into a canceled result.
@@ -171,7 +172,7 @@ public sealed class SqliteDatabaseRestoreService : IDatabaseRestoreService
             throw new InvalidOperationException($"Cannot create a safety backup: {locations.BackupDestinationDescription}");
         Directory.CreateDirectory(locations.BackupDestinationPath);
         var timestamp = _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var path = Path.Combine(locations.BackupDestinationPath, $"model-kits-before-restore-{timestamp}-{Guid.NewGuid():N}.db");
+        var path = Path.Combine(locations.BackupDestinationPath, $"{ApplicationPaths.FileNameStem}-before-restore-{timestamp}-{Guid.NewGuid():N}.db");
         try
         {
             await using var connection = CreateConnection(databasePath, SqliteOpenMode.ReadWrite);

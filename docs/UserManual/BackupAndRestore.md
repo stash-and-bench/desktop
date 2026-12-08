@@ -12,7 +12,7 @@ A database backup is the complete restorable catalog. It includes:
 - tool-consumable relationships;
 - processed consumable main photos and thumbnails.
 
-It does not include `desktop-settings.json`, which stores only the selected theme and local currency. CSV and Excel exports are not substitutes for a database backup because they cannot be restored and do not contain photo data.
+Desktop preferences are stored separately in `desktop-settings.json`. Use the database backup to restore your catalog, including photos.
 
 ## Check the active and backup locations
 
@@ -25,13 +25,13 @@ It does not include `desktop-settings.json`, which stores only the selected them
 When a usable OneDrive folder is available, the preferred destination is normally:
 
 ```text
-%OneDrive%\ModelKitManager\Backups
+%OneDrive%\StashAndBench\Backups
 ```
 
 Otherwise, the normal fallback is:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\Backups
+%LOCALAPPDATA%\StashAndBench\Backups
 ```
 
 The page shows the effective path. Follow that displayed path if it differs from these defaults. The backup button says **Back up to OneDrive** when the resolved destination is on OneDrive; otherwise it says **Back up database**.
@@ -46,7 +46,7 @@ Select **Backup file name**, **Modified**, **Created**, or **Size** in the backu
 4. Wait for **Last backup result** to report the created path.
 5. Check that the new file appears under **Available backup files**. Select **Refresh backups** if needed.
 
-A normal backup name begins with `model-kits-backup-` and contains a timestamp. If that name already exists, the application adds a suffix instead of overwriting it.
+A normal backup name begins with `stash-and-bench-backup-` and contains a timestamp. If that name already exists, the application adds a numeric suffix.
 
 Keep more than one recent backup. A synchronized OneDrive folder can provide another copy, but synchronization behavior is controlled by OneDrive, not by Stash & Bench.
 
@@ -66,7 +66,7 @@ Keep more than one recent backup. A synchronized OneDrive folder can provide ano
 
 ![Restore confirmation with replacement warning and safety-backup folder](images/restore-confirmation.png)
 
-During restore, the application pauses normal work and waits for existing database operations to finish. It validates and upgrades a staged copy of the selected file, leaving the source intact. Before replacement, it creates a safety snapshot of the current database. Its name begins `model-kits-before-restore-`. The result and **Safety backup location** report its full, selectable path. Keep this backup if you need to undo the restore.
+During restore, the application pauses normal work and waits for existing database operations to finish. It validates and upgrades a staged copy of the selected file, leaving the source intact. Before replacement, it creates a safety snapshot of the current database. Its name begins `stash-and-bench-before-restore-`. The result and **Safety backup location** report its full, selectable path. Keep this backup if you need to undo the restore.
 
 You can select **Cancel restore** before replacement. Cancellation and failures before replacement leave the current catalog unchanged and retain any completed safety backup. If a replacement failure has an uncertain outcome, the app blocks database work and asks you to close it before recovery. Read the result and preserve the displayed safety backup before restarting or retrying. Cancellation arriving after completed replacement still reports success and requires restart.
 
@@ -90,12 +90,23 @@ The restore source must:
 
 Compatible older catalogs can be accepted, including catalogs created before Workshop or consumable photos were added. Their upgrade is tested and applied on the staged copy before replacing the active catalog. Catalogs from unsupported newer schemas, incomplete schemas, and catalogs with invalid relationships are rejected.
 
+## Move data from the old storage folder
+
+The new build opens or creates `%LOCALAPPDATA%\StashAndBench\stash-and-bench.db`. Follow these steps if your catalog is in the former `ModelKitManager` folder.
+
+1. In the old build, create a backup from **Backup**, note its full path, and close the app. If the old build is unavailable, close any tools using `%LOCALAPPDATA%\ModelKitManager\model-kits.db` and use that file as the restore source. Keep any SQLite sidecar files beside it with their original names.
+2. If you are reusing an old `appsettings.json`, remove the old default `Backup:FallbackBackupFolder` value (`%LOCALAPPDATA%\ModelKitManager\Backups`) to use the new local default. Keep any custom destination you still want to use.
+3. Open the new build, go to **Backup**, and choose **Restore from file…**. Select the source, verify its path in the confirmation, and confirm replacement of the new catalog. Restart and check your kits, Workshop records, and photos. Keep your original files until you have verified the move.
+4. To bring over your preferences, close the new build and copy `%LOCALAPPDATA%\ModelKitManager\desktop-settings.json` into `%LOCALAPPDATA%\StashAndBench`. This replaces preferences already saved in the new build.
+
+To use an older backup later, select it through **Restore from file…** or copy it into the folder shown under **Backup folder location** and select **Refresh backups**.
+
 ## Protect theme and currency preferences
 
 Database restore does not replace the current theme and local-currency choices. If you need to preserve those preferences separately, copy this file with File Explorer:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\desktop-settings.json
+%LOCALAPPDATA%\StashAndBench\desktop-settings.json
 ```
 
 Do not edit the file as part of normal recovery. You can always choose the theme and currency again on **Settings**.

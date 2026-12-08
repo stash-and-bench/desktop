@@ -1,11 +1,10 @@
 using StashAndBench.Application.Backup;
-using StashAndBench.Infrastructure.Persistence;
+using StashAndBench.Application.Configuration;
 
 namespace StashAndBench.Infrastructure.Backup;
 
 public sealed class DatabaseBackupDestinationResolver
 {
-    private const string BackupFolderName = "Backups";
     private readonly DatabaseBackupOptions _options;
 
     public DatabaseBackupDestinationResolver(DatabaseBackupOptions options)
@@ -23,7 +22,7 @@ public sealed class DatabaseBackupDestinationResolver
             if (Directory.Exists(expandedOneDriveRoot))
             {
                 return BackupDestinationResolution.Available(
-                    Path.Combine(expandedOneDriveRoot, StashAndBenchDatabase.ApplicationFolderName, BackupFolderName),
+                    Path.Combine(expandedOneDriveRoot, ApplicationPaths.ApplicationFolderName, ApplicationPaths.BackupFolderName),
                     "OneDrive backup folder");
             }
         }

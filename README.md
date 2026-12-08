@@ -100,21 +100,21 @@ migrations, and seeds missing lookup rows.
 
 ## Local Data
 
-Stash & Bench retains the storage identity of the former Model Kit Manager.
-Existing catalogs, preferences, backups, exports, and diagnostics stay in their
-original locations; do not rename or move them for this update. See
-[branding and compatibility](docs/BRANDING.md) for the intentional legacy names.
+If you are upgrading from a build that stored data under `ModelKitManager`,
+follow the [manual migration steps](docs/UserManual/BackupAndRestore.md#move-data-from-the-old-storage-folder)
+to bring over your catalog and preferences.
 
 The desktop app stores its SQLite database at:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\model-kits.db
+%LOCALAPPDATA%\StashAndBench\stash-and-bench.db
 ```
 
-Backups default to:
+Backups go to `%OneDrive%\StashAndBench\Backups` when OneDrive is available.
+The default local fallback is:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\Backups
+%LOCALAPPDATA%\StashAndBench\Backups
 ```
 
 The Backup page can create database backups and restore from existing backup
@@ -131,10 +131,10 @@ after each photo change.
 
 ## Diagnostics and startup recovery
 
-Local logs are written to `%LOCALAPPDATA%\ModelKitManager\Logs` as
-`model-kit-manager.log` and four rotating archives. Each file is limited to
+Local logs are written to `%LOCALAPPDATA%\StashAndBench\Logs` as
+`stash-and-bench.log` and four rotating archives. Each file is limited to
 1 MiB. If that folder is unavailable, logging tries
-`%TEMP%\ModelKitManager\Logs`. Error dialogs and startup recovery show the
+`%TEMP%\StashAndBench\Logs`. Error dialogs and startup recovery show the
 actual log location, or explain when logs could not be written.
 
 Logs retain operation templates, exception types, stack traces, and error codes.
@@ -218,7 +218,7 @@ src/StashAndBench.Desktop/appsettings.json
 The file is copied to the app output folder during builds. Current settings
 include:
 
-- `Backup:FallbackBackupFolder` for the default backup location.
+- `Backup:FallbackBackupFolder` to override the local backup fallback.
 - `Currency:BaseCurrencies` for tracked base currencies.
 - `Currency:LocalCurrency` for the local converted cost column.
 - `Currency:DefaultOriginalCurrency` for new kit entries.
