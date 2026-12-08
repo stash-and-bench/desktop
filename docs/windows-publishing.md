@@ -18,7 +18,7 @@ Publish a self-contained single-file Windows x64 build:
 dotnet publish src/StashAndBench.Desktop/StashAndBench.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
-Publish a framework-dependent Windows x64 build:
+Publish a framework-dependent Windows x64 build for machines with the .NET 11 runtime installed:
 
 ```powershell
 dotnet publish src/StashAndBench.Desktop/StashAndBench.Desktop.csproj -c Release -r win-x64 --self-contained false
@@ -27,7 +27,7 @@ dotnet publish src/StashAndBench.Desktop/StashAndBench.Desktop.csproj -c Release
 The published executable is written under:
 
 ```text
-src/StashAndBench.Desktop/bin/Release/net10.0/win-x64/publish/
+src/StashAndBench.Desktop/bin/Release/net11.0/win-x64/publish/
 ```
 
 The published **StashAndBench.exe** carries the **Stash & Bench** product and

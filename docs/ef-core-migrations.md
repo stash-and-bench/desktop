@@ -7,6 +7,7 @@ The desktop app uses SQLite at:
 ```
 
 Migrations live in the infrastructure project under `Persistence/Migrations`.
+Use the .NET 11 SDK and `dotnet-ef` 11.x for the commands below.
 
 Create a migration:
 
