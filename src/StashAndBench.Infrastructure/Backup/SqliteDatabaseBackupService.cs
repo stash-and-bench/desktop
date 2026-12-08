@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using StashAndBench.Application.Backup;
+using StashAndBench.Application.Configuration;
 using StashAndBench.Infrastructure.Persistence;
 
 namespace StashAndBench.Infrastructure.Backup;
@@ -9,8 +10,6 @@ namespace StashAndBench.Infrastructure.Backup;
 public sealed class SqliteDatabaseBackupService
     : IDatabaseBackupService, IDatabaseBackupLocationProvider
 {
-    private const string BackupFilePrefix = "model-kits-backup";
-
     private readonly IDbContextFactory<StashAndBenchDbContext>
         _dbContextFactory;
     private readonly ModelKitDatabaseOptions _databaseOptions;
@@ -89,7 +88,7 @@ public sealed class SqliteDatabaseBackupService
     private static string CreateAvailableBackupPath(string backupDestinationPath, DateTime timestamp)
     {
         var timestampText = timestamp.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var baseFileName = $"{BackupFilePrefix}-{timestampText}";
+        var baseFileName = $"{ApplicationPaths.FileNameStem}-backup-{timestampText}";
         var backupPath = Path.Combine(backupDestinationPath, $"{baseFileName}.db");
 
         for (var suffix = 1; File.Exists(backupPath); suffix++)

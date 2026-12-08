@@ -17,7 +17,7 @@ public sealed class ExportViewModelTests
         await (excel ? viewModel.ExportExcelCommand : viewModel.ExportCsvCommand).ExecuteAsync(null);
 
         Assert.Equal(excel ? ExportFileKind.Excel : ExportFileKind.Csv, services.Kind);
-        Assert.Equal(excel ? "model-kits-20261024-120000.xlsx" : "model-kits-20261024-120000.csv", services.SuggestedName);
+        Assert.Equal(excel ? "stash-and-bench-20261024-120000.xlsx" : "stash-and-bench-20261024-120000.csv", services.SuggestedName);
         Assert.StartsWith(excel ? "Excel export saved" : "CSV export saved", viewModel.StatusText);
         Assert.Contains("2", viewModel.StatusText);
         Assert.Contains("KB", viewModel.StatusText);
