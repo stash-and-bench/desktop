@@ -58,7 +58,8 @@ internal static class DesktopStartup
             services.AddDesktop(paths);
             provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
             // This desktop application has no generic host to run ValidateOnStart.
-            provider.GetRequiredService<IStartupValidator>().Validate();
+            provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None)
+                .GetAwaiter().GetResult();
             stage = StartupStage.Database;
             logger.LogInformation("Database initialization starting.");
             using (var scope = provider.CreateScope())
