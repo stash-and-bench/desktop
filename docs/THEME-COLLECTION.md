@@ -98,7 +98,7 @@ composition root. All records, settings, and SQLite databases are temporary and
 synthetic. It does not open the active catalog or personal settings. Its theme
 gallery writes full-size Kits, Consumables, Tools, Summary, editor, Settings,
 interaction-state, dropdown, menu, dialog, and photo-preview PNGs to
-`tests/StashAndBench.Tests/bin/Debug/net10.0/theme-gallery`. Comparison sheets
+`tests/StashAndBench.Tests/bin/Debug/net11.0/theme-gallery`. Comparison sheets
 are generated there automatically. The responsive fixture covers every theme
 at minimum sizes and 125/150/175/200% rendering scales.
 
