@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using System.Text.Json;
 using StashAndBench.Application.Backup;
 using StashAndBench.Application.ConsumablePhotos;
 using StashAndBench.Application.Currencies;
@@ -8,6 +9,10 @@ using StashAndBench.Desktop.Services;
 
 namespace StashAndBench.Tests;
 
+[CollectionDefinition("Process environment", DisableParallelization = true)]
+public sealed class ProcessEnvironmentCollection;
+
+[Collection("Process environment")]
 public sealed class OptionsRegistrationTests
 {
     [Fact]
@@ -65,8 +70,39 @@ public sealed class OptionsRegistrationTests
         Assert.Equal("UAH", services.GetRequiredService<CurrencyOptions>().LocalCurrency);
         Assert.Equal(new[] { "USD", "EUR" }, services.GetRequiredService<CurrencyOptions>().BaseCurrencies);
         Assert.True(services.GetRequiredService<DatabaseBackupOptions>().UseOneDriveWhenAvailable);
-        Assert.EndsWith("Backups", services.GetRequiredService<DatabaseBackupOptions>().FallbackBackupFolder);
+        var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var appDataRoot = string.IsNullOrWhiteSpace(localData) ? AppContext.BaseDirectory : localData;
+        Assert.Equal(Path.Combine(appDataRoot, "StashAndBench", "Backups"),
+            services.GetRequiredService<DatabaseBackupOptions>().FallbackBackupFolder);
         Assert.Equal(1920, services.GetRequiredService<ConsumablePhotoOptions>().MaximumStoredImageDimension);
+    }
+
+    [Fact]
+    public void BackupLocation_PrefersBrandedOneDriveFolder_ThenUsesConfiguredFallback()
+    {
+        using var files = new ConfigurationFiles();
+        var oneDrive = Directory.CreateDirectory(Path.Combine(files.Root, "OneDrive")).FullName;
+        var fallback = Path.Combine(files.Root, "Custom backups");
+        File.WriteAllText(files.Paths.ConfigurationPath,
+            JsonSerializer.Serialize(new { Backup = new { FallbackBackupFolder = fallback } }));
+        var registrations = new ServiceCollection();
+        registrations.AddDesktop(files.Paths);
+        using var services = registrations.BuildServiceProvider();
+        var provider = services.GetRequiredService<IDatabaseBackupLocationProvider>();
+
+        var previousOneDrive = Environment.GetEnvironmentVariable("OneDrive");
+        try
+        {
+            Environment.SetEnvironmentVariable("OneDrive", oneDrive);
+            Assert.Equal(Path.Combine(oneDrive, "StashAndBench", "Backups"), provider.GetLocations().BackupDestinationPath);
+
+            Environment.SetEnvironmentVariable("OneDrive", Path.Combine(oneDrive, "Missing"));
+            Assert.Equal(fallback, provider.GetLocations().BackupDestinationPath);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("OneDrive", previousOneDrive);
+        }
     }
 
     [Theory]

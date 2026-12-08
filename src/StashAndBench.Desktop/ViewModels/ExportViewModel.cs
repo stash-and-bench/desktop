@@ -2,6 +2,7 @@ using System.Globalization;
 using StashAndBench.Application.Currencies;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using StashAndBench.Application.Configuration;
 using StashAndBench.Application.Export;
 using StashAndBench.Desktop.Services;
 
@@ -198,7 +199,7 @@ public sealed partial class ExportViewModel : PageViewModelBase
     {
         var timestamp = _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 
-        return $"model-kits-{timestamp}.{extension}";
+        return $"{ApplicationPaths.FileNameStem}-{timestamp}.{extension}";
     }
 
     partial void OnIsBusyChanged(bool value)

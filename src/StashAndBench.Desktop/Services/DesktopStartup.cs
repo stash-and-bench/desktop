@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using StashAndBench.Application.Configuration;
+using StashAndBench.Desktop.Configuration;
 using StashAndBench.Infrastructure.Persistence;
 
 namespace StashAndBench.Desktop.Services;
@@ -11,7 +12,7 @@ public sealed record DesktopStartupPaths(string ConfigurationPath, string Settin
 {
     public static DesktopStartupPaths Default => new(
         Path.Combine(AppContext.BaseDirectory, ConfigurationNames.SettingsFileName),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModelKitManager", "desktop-settings.json"),
+        DesktopSettingsFile.GetSettingsPath(),
         StashAndBenchDatabase.GetDefaultDatabasePath());
 }
 

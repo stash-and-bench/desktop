@@ -31,14 +31,14 @@ public sealed class DatabaseRestoreTests
         var second = await backups.BackupAsync(default);
         Assert.True(first.Succeeded);
         Assert.True(second.Succeeded);
-        Assert.Equal("model-kits-backup-20261024-120000.db", Path.GetFileName(first.BackupPath));
-        Assert.Equal("model-kits-backup-20261024-120000-1.db", Path.GetFileName(second.BackupPath));
+        Assert.Equal("stash-and-bench-backup-20261024-120000.db", Path.GetFileName(first.BackupPath));
+        Assert.Equal("stash-and-bench-backup-20261024-120000-1.db", Path.GetFileName(second.BackupPath));
         Assert.Equal("Current kit", await ReadKitNameAsync(first.BackupPath!));
         Assert.Equal("Current kit", await ReadKitNameAsync(second.BackupPath!));
         clock.Advance(TimeSpan.FromSeconds(1));
         var third = await backups.BackupAsync(default);
         Assert.True(third.Succeeded);
-        Assert.Equal("model-kits-backup-20261024-120001.db", Path.GetFileName(third.BackupPath));
+        Assert.Equal("stash-and-bench-backup-20261024-120001.db", Path.GetFileName(third.BackupPath));
         Assert.Equal("Current kit", await ReadKitNameAsync(catalog.DatabasePath));
     }
 
@@ -50,7 +50,7 @@ public sealed class DatabaseRestoreTests
     public async Task Restore_CurrentAndOlderCatalogs_UpgradesOnlyStageAndRequiresRestart(string? migration)
     {
         using var catalog = new TemporaryCatalog();
-        var source = await catalog.CreateSourceAsync(migration);
+        var source = await catalog.CreateSourceAsync(migration, "model-kits-backup-20261024-120000.db");
         var sourceHash = Hash(source);
         var result = await catalog.Restore.RestoreAsync(source, CancellationToken.None);
 
@@ -61,6 +61,8 @@ public sealed class DatabaseRestoreTests
         Assert.False(catalog.State.IsRestoring);
         Assert.Equal(sourceHash, Hash(source));
         Assert.Equal(result.SafetyBackupPath, catalog.State.SafetyBackupPath);
+        Assert.Matches(@"^stash-and-bench-before-restore-20261024-120000-[0-9a-f]{32}\.db$",
+            Path.GetFileName(result.SafetyBackupPath!));
         Assert.True(File.Exists(result.SafetyBackupPath));
         Assert.Equal("Current kit", await ReadKitNameAsync(result.SafetyBackupPath!));
         Assert.Throws<InvalidOperationException>(() => catalog.Factory.CreateDbContext());
@@ -374,7 +376,7 @@ public sealed class DatabaseRestoreTests
     }
 
     private static void AssertNoStagingFiles(TemporaryCatalog catalog) =>
-        Assert.Empty(Directory.EnumerateFiles(catalog.RootPath, "model-kits-restore-*"));
+        Assert.Empty(Directory.EnumerateFiles(catalog.RootPath, "stash-and-bench-restore-*"));
 
     private static byte[] Hash(string path) => SHA256.HashData(File.ReadAllBytes(path));
 
@@ -434,9 +436,9 @@ public sealed class DatabaseRestoreTests
             return services;
         }
 
-        public async Task<string> CreateSourceAsync(string? migration = null)
+        public async Task<string> CreateSourceAsync(string? migration = null, string? fileName = null)
         {
-            var path = Path.Combine(RootPath, $"source-{Guid.NewGuid():N}.db");
+            var path = Path.Combine(RootPath, fileName ?? $"source-{Guid.NewGuid():N}.db");
             var options = new DbContextOptionsBuilder<StashAndBenchDbContext>().UseSqlite(
                 new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options;
             await using var context = new StashAndBenchDbContext(options, new TestTimeProvider());
