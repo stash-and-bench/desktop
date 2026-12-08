@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using CsvHelper;
 using Microsoft.EntityFrameworkCore;
@@ -28,14 +27,14 @@ public sealed class ScalematesImportTests
     public async Task MalformedCsv_AfterCommits_PreservesCountsErrorsAndRetryAccounting(string malformed)
     {
         using var fixture = new Fixture();
-        var prefix = Csv(Row("", Link), Row("Copy one"), Row("Copy two"));
+        var prefix = Csv(Row("", Link), Row("Copy one", topic: "First line\r\nSecond line"), "", Row("Copy two"));
         var result = await fixture.ImportAsync(prefix + malformed);
 
         Assert.Equal(ScalematesImportOutcome.Failed, result.Outcome);
         Assert.Equal(4, result.TotalRows);
         Assert.Equal(2, result.ImportedRows);
         Assert.Equal(2, result.InvalidRows);
-        Assert.Equal([2, 5], result.Errors.Select(error => error.RowNumber));
+        Assert.Equal([2, 6], result.Errors.Select(error => error.RowNumber));
         Assert.Equal(ScalematesImportErrorKind.Parsing, result.Errors.Last().Kind);
         Assert.Equal(2, (await fixture.Store.ListAsync()).Count);
         Assert.True(result.HasChanges);
@@ -219,17 +218,14 @@ public sealed class ScalematesImportTests
             [new(5, "Invalid \"date\", correct it.\nTry again."), new(6, "Storage stopped", ScalematesImportErrorKind.Storage)])
         { Outcome = ScalematesImportOutcome.Failed, CreatedLookupRows = 3 };
         var bytes = await ScalematesImportErrorReport.CreateAsync("my,stash.csv", false, result);
-        using var reader = new StreamReader(new MemoryStream(bytes));
-        using var csv = new CsvReader(reader, CultureInfo.InvariantCulture);
+        using var csv = CsvReader.Create(bytes);
         Assert.True(await csv.ReadAsync());
-        csv.ReadHeader();
+        Assert.Equal("my,stash.csv", csv.GetString("File"));
+        Assert.Equal("2", csv.GetString("Imported"));
+        Assert.Equal("Failed", csv.GetString("Outcome"));
+        Assert.Equal(result.Errors[0].Message, csv.GetString("Reason"));
         Assert.True(await csv.ReadAsync());
-        Assert.Equal("my,stash.csv", csv.GetField("File"));
-        Assert.Equal("2", csv.GetField("Imported"));
-        Assert.Equal("Failed", csv.GetField("Outcome"));
-        Assert.Equal(result.Errors[0].Message, csv.GetField("Reason"));
-        Assert.True(await csv.ReadAsync());
-        Assert.Equal("Storage", csv.GetField("Kind"));
+        Assert.Equal("Storage", csv.GetString("Kind"));
         Assert.False(await csv.ReadAsync());
     }
 

@@ -165,13 +165,11 @@ public sealed class WorkshopReleaseIntegrationTests
         var csvPath = Path.Combine(exportEnvironment.RootPath, "Моделі.csv");
         await exportEnvironment.CreateService(csvPath).SaveAsync(csvContents, "snapshot.csv", ExportFileKind.Csv, null, default);
         Assert.Equal(new byte[] { 0xef, 0xbb, 0xbf }, csvContents[..3]);
-        using var csv = new CsvHelper.CsvReader(new StreamReader(csvPath), System.Globalization.CultureInfo.InvariantCulture);
+        using var csv = CsvHelper.CsvReader.FromFile(csvPath);
+        Assert.Equal(modelKits.Row(1).CellsUsed().Select(cell => cell.GetString()).ToArray(), csv.Headers);
         Assert.True(csv.Read());
-        csv.ReadHeader();
-        Assert.Equal(modelKits.Row(1).CellsUsed().Select(cell => cell.GetString()).ToArray(), csv.HeaderRecord);
-        Assert.True(csv.Read());
-        Assert.Equal("Workshop test kit", csv.GetField("Name"));
-        Assert.Equal(ExportMemo, csv.GetField("Notes"));
+        Assert.Equal("Workshop test kit", csv.GetString("Name"));
+        Assert.Equal(ExportMemo, csv.GetString("Notes"));
         Assert.False(csv.Read()); // A quoted multiline memo is still one kit record.
     }
 
