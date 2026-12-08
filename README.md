@@ -7,7 +7,7 @@
 Stash & Bench is a local-first Windows desktop app for cataloging scale-model
 collections and organizing the workshop. It tracks kit build statuses and
 formatted memos, tools, consumables, maintenance, and shared storage locations.
-It is built with Avalonia, .NET 10, EF Core, and SQLite.
+It is built with Avalonia, .NET 11, EF Core, and SQLite.
 
 The app focuses on practical collection management: tracking kits, normalizing
 lookup values, importing existing Scalemates stash data, exporting the catalog,
@@ -50,10 +50,10 @@ replacement-part, recommended, or compatible.
 
 ## Technology
 
-- .NET 10
-- Avalonia 12 desktop UI
+- .NET 11
+- Avalonia 12.2 desktop UI
 - CommunityToolkit.Mvvm for view models and commands
-- EF Core 10 with SQLite persistence
+- EF Core 11 with SQLite persistence
 - CsvHelper for CSV import/export
 - ClosedXML for Excel export
 - SkiaSharp for cross-platform consumable-photo decoding, orientation,
@@ -74,9 +74,9 @@ replacement-part, recommended, or compatible.
 
 ## Requirements
 
-- Windows for the current desktop runtime/publish profile.
-- .NET 10 SDK.
-- `dotnet-ef` only if you need to create or apply migrations manually.
+- Windows x64 with a processor that meets the [.NET 11 hardware requirements](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#x86x64-requirements).
+- .NET 11 SDK to build from source.
+- `dotnet-ef` 11.x to create or apply migrations manually.
 
 ## Quick Start
 

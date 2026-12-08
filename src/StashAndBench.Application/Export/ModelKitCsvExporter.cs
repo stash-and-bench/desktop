@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Text;
 using CsvHelper;
-using CsvHelper.Configuration;
 
 namespace StashAndBench.Application.Export;
 
@@ -15,26 +13,19 @@ internal sealed class ModelKitCsvExporter
         _rows = rows;
     }
 
-    private static readonly Encoding Utf8WithBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
-
     public async Task<byte[]> ExportAsync(CancellationToken cancellationToken)
     {
         var exportRows = await _rows.ListAsync(cancellationToken);
 
         await using var stream = new MemoryStream();
-        await using var writer = new StreamWriter(stream, Utf8WithBom, leaveOpen: true);
-        await using var csv = new CsvWriter(writer, new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            Delimiter = ",",
-            HasHeaderRecord = true
-        });
+        await using var csv = CsvWriter.Create(stream, new CsvWriterOptions { WriteByteOrderMark = true }, leaveOpen: true);
 
         foreach (var header in ModelKitExportColumns.CreateHeaders())
         {
             csv.WriteField(header);
         }
 
-        await csv.NextRecordAsync();
+        await csv.EndRecordAsync(cancellationToken);
 
         foreach (var row in exportRows)
         {
@@ -58,10 +49,10 @@ internal sealed class ModelKitCsvExporter
             csv.WriteField(row.ExternalUrl);
             csv.WriteField(row.Notes);
 
-            await csv.NextRecordAsync();
+            await csv.EndRecordAsync(cancellationToken);
         }
 
-        await writer.FlushAsync(cancellationToken);
+        await csv.FlushAsync(cancellationToken);
 
         return stream.ToArray();
     }

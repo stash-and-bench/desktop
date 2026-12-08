@@ -16,13 +16,14 @@ management.
 
 Current platform and main libraries:
 
-- .NET 10 and nullable reference types.
-- Avalonia 12 with the Fluent theme and DataGrid.
+- .NET 11 and nullable reference types.
+- Avalonia 12.2 with the Fluent theme and DataGrid 12.1.2, the latest stable
+  release of the separately versioned DataGrid package.
 - CommunityToolkit.Mvvm for observable view models and relay commands.
-- EF Core 10 with SQLite.
-- CsvHelper and ClosedXML for import/export.
-- Markdig 1.3.2 for parsing the supported Markdown memo subset.
-- SkiaSharp 4.152.0 for cross-platform consumable-photo decoding,
+- EF Core 11 with SQLite.
+- CsvHelper 34 and ClosedXML for import/export.
+- Markdig 1.6.0 for parsing the supported Markdown memo subset.
+- SkiaSharp 4.159.0 for cross-platform consumable-photo decoding,
   orientation, resizing, and re-encoding. It is isolated in Infrastructure.
 - Central package management in `Directory.Packages.props`.
 - `NuGet.Config` clears inherited package sources and uses only `nuget.org`.
@@ -66,10 +67,10 @@ behavior in Desktop.
   `MainWindow`. Failure shows `StartupFailureWindow` instead of the normal shell.
 - `AddDesktop()` loads desktop configuration, then calls `AddApplication()` and
   `AddInfrastructure()` before registering desktop services and view models.
-  `DesktopStartup` explicitly runs `IStartupValidator` after building the service
-  provider and before entering the database phase. Database directory creation
-  is deferred until database services are resolved, so invalid settings cannot
-  touch the catalog or create its directory.
+  `DesktopStartup` explicitly runs `IAsyncStartupValidator` after building the
+  service provider and before entering the database phase. Database directory
+  creation is deferred until database services are resolved, so invalid settings
+  cannot touch the catalog or create its directory.
 - View models are currently singletons. Be careful with event subscriptions and
   retained state when adding navigation or page lifecycle behavior.
 - `StashAndBenchDatabaseInitializer.Initialize()` runs synchronously at
@@ -869,7 +870,8 @@ Running the app uses the real database under `%LOCALAPPDATA%` and may apply
 migrations or seed data. Do not use `dotnet run` as a throwaway smoke test when
 the change could mutate data; ask before exercising destructive workflows.
 
-Create a migration with the Infrastructure project as both target and startup:
+Create a migration with `dotnet-ef` 11.x and the Infrastructure project as both
+target and startup:
 
 ```powershell
 dotnet ef migrations add <MigrationName> `
@@ -885,11 +887,6 @@ Publish the configured Windows build with:
 dotnet publish src/StashAndBench.Desktop/StashAndBench.Desktop.csproj `
   -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
-
-Builds currently report `NU1903` for the transitive
-`SQLitePCLRaw.lib.e_sqlite3` 2.1.11 package. Treat it as a known baseline warning,
-not as proof that a new change failed, and do not suppress or upgrade it as part
-of unrelated work.
 
 For theme changes, verify runtime switching from every existing option to the
 changed theme and back, then verify startup restoration with isolated

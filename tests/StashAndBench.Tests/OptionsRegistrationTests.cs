@@ -28,7 +28,7 @@ public sealed class OptionsRegistrationTests
         registrations.AddDesktop(files.Paths);
         registrations.AddSingleton<IExchangeRateProvider, MockExchangeRateProvider>();
         using var services = registrations.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
-        services.GetRequiredService<IStartupValidator>().Validate();
+        await services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 
         var options = services.GetRequiredService<CurrencyOptions>();
         Assert.Same(options, services.GetRequiredService<IOptions<CurrencyOptions>>().Value);
@@ -59,14 +59,14 @@ public sealed class OptionsRegistrationTests
     [Theory]
     [InlineData("{}")]
     [InlineData("""{"currency":{"LocalCurrency":"CHF"},"Currency":{"LocalCurrency":123},"Backup":{"FallbackBackupFolder":false,"UseOneDriveWhenAvailable":false}}""")]
-    public void MissingAndIgnoredValuesKeepExistingDefaults(string configuration)
+    public async Task MissingAndIgnoredValuesKeepExistingDefaults(string configuration)
     {
         using var files = new ConfigurationFiles();
         File.WriteAllText(files.Paths.ConfigurationPath, configuration);
         var registrations = new ServiceCollection();
         registrations.AddDesktop(files.Paths);
         using var services = registrations.BuildServiceProvider();
-        services.GetRequiredService<IStartupValidator>().Validate();
+        await services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
         Assert.Equal("UAH", services.GetRequiredService<CurrencyOptions>().LocalCurrency);
         Assert.Equal(new[] { "USD", "EUR" }, services.GetRequiredService<CurrencyOptions>().BaseCurrencies);
         Assert.True(services.GetRequiredService<DatabaseBackupOptions>().UseOneDriveWhenAvailable);
