@@ -1,6 +1,6 @@
 # Inspect the PE as data; this never launches the app or opens a user catalog.
 param(
-    [string]$Executable = (Join-Path $PSScriptRoot '../src/StashAndBench.Desktop/bin/Release/net10.0/win-x64/publish/StashAndBench.exe'),
+    [string]$Executable = (Join-Path $PSScriptRoot '../src/StashAndBench.Desktop/bin/Release/net11.0/win-x64/publish/StashAndBench.exe'),
     [string]$PreviewDirectory = (Join-Path $PSScriptRoot '../artifacts/branding')
 )
 $ErrorActionPreference = 'Stop'
