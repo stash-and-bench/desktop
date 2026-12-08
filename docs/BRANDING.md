@@ -13,26 +13,22 @@ assembly name to `StashAndBench`, producing **StashAndBench.exe**. Absolute
 application resource URIs therefore start with `avares://StashAndBench/`.
 XML/XAML and project metadata spell the product name `Stash &amp; Bench`.
 
-## Stable storage identity
+## Storage and generated filenames
 
-This is a branding update to Model Kit Manager. It does not relocate, reset,
-or convert user files. These names deliberately remain:
-
-| Identifier | Reason |
+| Item | Path or name |
 | --- | --- |
-| `%LOCALAPPDATA%\ModelKitManager\model-kits.db` | Existing active catalog, including Workshop data and photos. |
-| `%LOCALAPPDATA%\ModelKitManager\desktop-settings.json` | Existing theme and currency preferences; JSON keys and enum values are unchanged. |
-| `%OneDrive%\ModelKitManager\Backups` and `%LOCALAPPDATA%\ModelKitManager\Backups` | Existing backup discovery and configured fallback. |
-| `model-kits-backup` filename prefix | Existing backup listing and restore compatibility. |
-| `%LOCALAPPDATA%\ModelKitManager\Logs`, falling back to `%TEMP%\ModelKitManager\Logs` | Continuous diagnostic history. |
-| `model-kit-manager.log` and rotating suffixes `.1`–`.4` | Preserve bounded rotation across updates. |
-| `Local\ModelKitManagerLogs-{hash}` | Synchronize log rotation with processes using the earlier version. |
-| `Model Kit Manager Exports` | Preserve the existing Documents/application-folder export fallback. |
-| `model-kits` export filenames, CSV columns, Excel sheet names, and `Notes` | Stable import/export contracts and meaningful kit terminology. |
+| Active catalog | `%LOCALAPPDATA%\StashAndBench\stash-and-bench.db` |
+| Desktop preferences | `%LOCALAPPDATA%\StashAndBench\desktop-settings.json` |
+| Backup folders | `%OneDrive%\StashAndBench\Backups`, then the configured fallback, which defaults to `%LOCALAPPDATA%\StashAndBench\Backups` |
+| Backup filenames | `stash-and-bench-backup-<timestamp>.db` and `stash-and-bench-before-restore-<timestamp>-<id>.db` |
+| Diagnostics | `stash-and-bench.log` and archives `.1`–`.4` in `%LOCALAPPDATA%\StashAndBench\Logs`, with `%TEMP%\StashAndBench\Logs` as a fallback |
+| Diagnostics rotation mutex | `Local\StashAndBenchLogs-{hash}` |
+| Export fallback | `Stash & Bench Exports` under Documents or, if Documents is unavailable, the application folder |
+| Suggested catalog export filenames | `stash-and-bench-<timestamp>.csv` or `.xlsx` |
 
-Do not rename these folders or files to match the product name. User-configured
-backup destinations also remain valid. Existing compatible SQLite backups can
-be restored using the same staged validation and safety-backup procedure.
+Desktop and Infrastructure share the folder name and filename stem from
+`ApplicationPaths`. Existing installations can follow the
+[manual migration steps](UserManual/BackupAndRestore.md#move-data-from-the-old-storage-folder).
 
 `StashAndBenchDbContext`, its factory, database helper, initializer, and snapshot
 were renamed. Migration namespaces, `[DbContext]` references, and CLR entity
@@ -56,7 +52,7 @@ frames on both light and dark backgrounds after an artwork change.
 
 ## Isolated verification
 
-`BrandingCompatibilityTests` checks legacy default paths without opening them,
+`BrandingCompatibilityTests` checks the branded default paths without opening them,
 the original migration IDs, and the absence of pending model changes. The
 shared STA layout fixture checks branding and the `avares://StashAndBench/`
 resource, renders navigation and representative screens, and uses only temporary

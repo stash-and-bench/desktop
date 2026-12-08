@@ -35,15 +35,13 @@ Editor examples show saved records. Creating a record uses the same fields, with
 
 ## Where your data is kept
 
-Stash & Bench was previously called Model Kit Manager. The update keeps the
-original data and settings folders so your collection and workshop open as
-before. Do not move or rename those folders. Existing database backups remain
-compatible; the new executable is `StashAndBench.exe`.
+If you are upgrading from a build that used the `ModelKitManager` folder,
+follow the [manual migration steps](BackupAndRestore.md#move-data-from-the-old-storage-folder).
 
 The active catalog is normally stored at:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\model-kits.db
+%LOCALAPPDATA%\StashAndBench\stash-and-bench.db
 ```
 
 This database contains kits, Workshop records, categories, relationships, and processed consumable photos. The database path is shown at the bottom of the main window and on **Backup**.
@@ -51,7 +49,7 @@ This database contains kits, Workshop records, categories, relationships, and pr
 Theme and local-currency choices are stored separately at:
 
 ```text
-%LOCALAPPDATA%\ModelKitManager\desktop-settings.json
+%LOCALAPPDATA%\StashAndBench\desktop-settings.json
 ```
 
 Database backups do not include that settings file. See [Back up and restore the catalog](BackupAndRestore.md) for the complete protection and restore procedure.

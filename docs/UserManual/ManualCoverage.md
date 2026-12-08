@@ -24,7 +24,7 @@ Source checks use the actual views and controls in `src/StashAndBench.Desktop`, 
 The 35 captures cover the expanded and compact shell, startup recovery, and the
 Light and Bootstrap Dark themes. The 27 shell views show the Stash Finder icon
 in the sidebar. The product subtitle describes both collection and workshop
-organization. The [branding guide](../BRANDING.md) explains the legacy data paths.
+organization. The [branding guide](../BRANDING.md) lists the default paths and generated filenames.
 
 Images are PNGs in [images](images/). They render the application's actual Avalonia controls with synthetic data in an isolated SQLite catalog. They show the client area, without Windows title bars or native file pickers. Captures normally use Light. Settings also illustrates Bootstrap Dark. The fixture generates the sample consumable label. Catalog examples use 24 October 2026. Backup file timestamps reflect the time of capture, and the displayed database and backup paths point to temporary demonstration locations.
 
