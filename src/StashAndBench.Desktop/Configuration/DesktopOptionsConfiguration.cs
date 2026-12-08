@@ -75,6 +75,6 @@ internal static class DesktopOptionsConfiguration
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var rootPath = string.IsNullOrWhiteSpace(localAppData) ? AppContext.BaseDirectory : localAppData;
-        return Path.Combine(rootPath, "ModelKitManager", "Backups");
+        return Path.Combine(rootPath, ApplicationPaths.ApplicationFolderName, ApplicationPaths.BackupFolderName);
     }
 }

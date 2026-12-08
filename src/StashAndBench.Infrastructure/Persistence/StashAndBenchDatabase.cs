@@ -1,12 +1,11 @@
 using Microsoft.Data.Sqlite;
+using StashAndBench.Application.Configuration;
 
 namespace StashAndBench.Infrastructure.Persistence;
 
 public static class StashAndBenchDatabase
 {
-    // Stable storage identity: rebranding must keep existing catalogs and backups discoverable.
-    public const string ApplicationFolderName = "ModelKitManager";
-    public const string DatabaseFileName = "model-kits.db";
+    public const string DatabaseFileName = ApplicationPaths.FileNameStem + ".db";
 
     public static string GetDefaultDatabasePath()
     {
@@ -17,7 +16,7 @@ public static class StashAndBenchDatabase
             throw new InvalidOperationException("The local application data folder could not be resolved.");
         }
 
-        return Path.Combine(localAppData, ApplicationFolderName, DatabaseFileName);
+        return Path.Combine(localAppData, ApplicationPaths.ApplicationFolderName, DatabaseFileName);
     }
 
     public static string EnsureDatabaseDirectory(string databasePath)

@@ -132,7 +132,7 @@ internal static class DesktopSettingsFile
             ? AppContext.BaseDirectory
             : localAppData;
 
-        return Path.Combine(rootPath, "ModelKitManager", "desktop-settings.json");
+        return Path.Combine(rootPath, ApplicationPaths.ApplicationFolderName, "desktop-settings.json");
     }
 
     private static string? ReadString(JsonElement root, string name, ref bool invalid)

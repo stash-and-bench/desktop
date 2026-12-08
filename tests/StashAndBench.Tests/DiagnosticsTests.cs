@@ -27,7 +27,7 @@ public sealed class DiagnosticsTests
         var logs = Directory.GetFiles(files.Logs);
         Assert.Equal(3, logs.Length);
         Assert.All(logs, path => Assert.InRange(new FileInfo(path).Length, 1, 2048));
-        Assert.Contains("Newest operation completed", File.ReadAllText(Path.Combine(files.Logs, "model-kit-manager.log")));
+        Assert.Contains("Newest operation completed", File.ReadAllText(Path.Combine(files.Logs, "stash-and-bench.log")));
     }
 
     [Fact]

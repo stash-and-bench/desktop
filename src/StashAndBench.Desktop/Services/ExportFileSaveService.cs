@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using StashAndBench.Application.Configuration;
 
 namespace StashAndBench.Desktop.Services;
 
@@ -90,7 +91,7 @@ public sealed class ExportFileSaveService : IExportFileSaveService
     {
         destinationPath = Path.GetFullPath(destinationPath);
         var directory = Path.GetDirectoryName(destinationPath)!;
-        var temporaryPath = Path.Combine(directory, $".model-kit-export-{Guid.NewGuid():N}.tmp");
+        var temporaryPath = Path.Combine(directory, $".{ApplicationPaths.FileNameStem}-export-{Guid.NewGuid():N}.tmp");
         var ownsTemporaryFile = false;
         try
         {
@@ -191,14 +192,14 @@ public sealed class ExportFileSaveService : IExportFileSaveService
         };
     }
 
-    private static string GetDefaultExportsDirectory()
+    internal static string GetDefaultExportsDirectory()
     {
         var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         var rootPath = string.IsNullOrWhiteSpace(documentsPath)
             ? AppContext.BaseDirectory
             : documentsPath;
 
-        return Path.Combine(rootPath, "Model Kit Manager Exports");
+        return Path.Combine(rootPath, "Stash & Bench Exports");
     }
 
     private static Window? GetMainWindow()

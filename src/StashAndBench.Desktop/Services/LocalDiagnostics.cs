@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
+using StashAndBench.Application.Configuration;
 
 namespace StashAndBench.Desktop.Services;
 
@@ -32,8 +33,8 @@ public sealed class LocalDiagnostics : ILoggerProvider
 
     public static LocalDiagnostics CreateDefault() => new(
         TimeProvider.System,
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModelKitManager", "Logs"),
-        Path.Combine(Path.GetTempPath(), "ModelKitManager", "Logs"));
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ApplicationPaths.ApplicationFolderName, "Logs"),
+        Path.Combine(Path.GetTempPath(), ApplicationPaths.ApplicationFolderName, "Logs"));
 
     public string LogDirectory { get; private set; }
     public bool IsAvailable { get; private set; }
@@ -66,10 +67,10 @@ public sealed class LocalDiagnostics : ILoggerProvider
                 try
                 {
                     Directory.CreateDirectory(directory);
-                    var path = Path.Combine(directory, "model-kit-manager.log");
+                    var path = Path.Combine(directory, ApplicationPaths.FileNameStem + ".log");
                     // Coordinate rotation with other application processes using the same folder.
                     var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(directory).ToUpperInvariant())));
-                    using var mutex = new Mutex(false, $"Local\\ModelKitManagerLogs-{hash}");
+                    using var mutex = new Mutex(false, $"Local\\{ApplicationPaths.ApplicationFolderName}Logs-{hash}");
                     var acquired = false;
                     try
                     {

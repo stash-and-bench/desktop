@@ -55,10 +55,10 @@ a throwaway smoke test: normal startup uses, migrates, and seeds the real
 catalog at:
 
 ```text
-%LocalAppData%/ModelKitManager/model-kits.db
+%LOCALAPPDATA%\StashAndBench\stash-and-bench.db
 ```
 
 The app applies pending EF Core migrations at startup and seeds missing lookup rows without duplicating existing lookup names.
 
-The `ModelKitManager` folder is intentionally retained for existing user data.
-Neither publishing nor the PE verification script moves or rewrites it.
+To bring data forward from an earlier installation, follow the
+[manual migration steps](UserManual/BackupAndRestore.md#move-data-from-the-old-storage-folder).
