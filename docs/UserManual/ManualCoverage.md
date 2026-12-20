@@ -14,7 +14,7 @@ This is the maintainer checklist for the [user manual](README.md), updated again
 | [Photos and relationships](PhotosAndRelationships.md) | One processed photo; limits and pending states; read retry and processing cancellation; fit/actual size/zoom/pan controls; backup versus export; both relationship directions, candidate exclusions, duplicate types, and record-return trail. |
 | [Import and export](ImportAndExport.md) | Read-only preflight; missing-link opt-in; per-kit commits and retained partial results; retry accounting; error-report export; CSV versus eight-sheet Excel; atomic local saves, cancellation, and preservation claims. |
 | [Backup and restore](BackupAndRestore.md) | Effective destination and OneDrive preference; full database/photo coverage; external file restore; replacement warning; staged validation/upgrade, safety backup, cancellation, uncertain failure, and blocking restart requirement. |
-| [Settings](Settings.md) | Five palettes; supported currencies and cached online rates; saved amount/code pairs; immediate session application; storage feedback, retry, and recovery; preferences separate from database backups. |
+| [Settings](Settings.md) | Thirteen palettes, supported currencies and cached online rates, saved amount/code pairs, immediate session application, storage feedback, retry, recovery, and preferences separate from database backups. |
 | [Troubleshooting](Troubleshooting.md) | Current filter terminology; validation and quick-action conflicts; photo retries; partial imports; settings recovery; startup diagnostics and selectable paths; destructive consequences and absent features. |
 
 Source checks use the actual views and controls in `src/StashAndBench.Desktop`, their view models and services, application validators/contracts, and focused tests. In particular, preserve the distinction between kit soft deletion and Workshop permanent deletion, and between a database backup and a one-way report export.
@@ -51,10 +51,10 @@ A screenshot is an example viewport, not an exhaustive view of a long page. Expl
 
 ## Regenerate safely
 
-On Windows, from the repository root:
+On Windows, run the shared fixture from the repository root. Stage captures before replacing individual images.
 
 ```powershell
-$env:STASH_AND_BENCH_MANUAL_SCREENSHOTS = Join-Path (Get-Location) 'docs/UserManual/images'
+$env:STASH_AND_BENCH_MANUAL_SCREENSHOTS = Join-Path (Get-Location) 'artifacts/manual-review'
 try {
     dotnet test StashAndBench.slnx --filter FullyQualifiedName~RelationshipsAndSummary_LayoutPreservesDetailsAndBindsDrilldownButtons -v minimal
 } finally {
@@ -63,6 +63,10 @@ try {
 ```
 
 The opt-in renderer is `tests/StashAndBench.Tests/EditorLifecycleTests.ManualScreenshots.cs`, called by the existing shared STA layout test. With the variable unset, ordinary tests do not generate manual assets. No new package, desktop launch, native picker interaction, active database, user photo, or user preference file is needed. Backup capture writes only into the fixture's temporary directory; restore capture displays the real warning and declines the restore. The fixture removes its temporary catalog after capture.
+
+Backup, restore confirmation, and startup recovery display `C:\Sample\StashAndBench` in place of the fixture root. This is a display label only. The capture checks rendered text for profile and fixture paths. Inspect every image for names, paths and private data before copying approved PNGs to `docs/UserManual/images`.
+
+The website builds its manual from `README.md`, the ten linked chapters in order, and their referenced PNGs. Keep this checklist out of the chapter list. Run the generator and local preview checks in the separate website checkout after changing the manual.
 
 The environment may need normal write access to existing build outputs. If Avalonia build telemetry cannot write its machine-local log, `-p:UsedAvaloniaProducts=` disables that build task for the command without changing project files.
 

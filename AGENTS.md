@@ -14,6 +14,10 @@ and Workshop inventories for tools and consumables with category, maintenance,
 stock-state, expiration, and bidirectional tool-consumable relationship
 management.
 
+Stash & Bench is source-available under the PolyForm Strict License 1.0.0.
+Keep licensing summaries consistent with the root `LICENSE` file and distinguish
+the app's terms from the licenses of third-party components.
+
 Current platform and main libraries:
 
 - .NET 11 and nullable reference types.
@@ -838,15 +842,20 @@ Its PNGs are written beside the test assembly, without opening the active catalo
 The same STA fixture runs the directed theme-transition matrix, composites alpha
 brushes over sampled gradients for contrast checks, and renders populated pages,
 control states, dropdowns, dialogs, and photo previews into `theme-gallery` beside
-the test assembly. Its six-minute watchdog accommodates the expanded matrix.
+the test assembly. Its watchdog allows six minutes normally and twelve minutes
+when manual screenshot capture is enabled.
 
 The illustrated user manual starts at `docs/UserManual/README.md`.
 `ManualCoverage.md` records chapter coverage and the screenshot refresh command.
-Set `STASH_AND_BENCH_MANUAL_SCREENSHOTS` to the manual's `images` directory when running
+Set `STASH_AND_BENCH_MANUAL_SCREENSHOTS` to a private staging directory when running
 the shared STA layout test to opt into `EditorLifecycleTests.ManualScreenshots.cs`.
 It renders real controls with synthetic data in temporary databases and settings;
 never capture the active catalog or invoke native pickers for manual assets.
-Unset the variable after capture, inspect the PNGs, and keep chapter links current.
+Unset the variable after capture. Keep neutral display paths in Backup, restore
+confirmation, and startup recovery while preserving the isolated test storage.
+Inspect the PNGs for personal data and copy only reviewed assets into the manual.
+The separate website generator reads the chapter order from the manual README.
+Keep its relative links and headings stable and exclude the maintainer checklist.
 
 `KitsBrowsingTests` verifies projection SQL, all supported sorts, search/filter
 composition, selection races, details, and trash recovery with temporary SQLite
@@ -887,6 +896,12 @@ Publish the configured Windows build with:
 dotnet publish src/StashAndBench.Desktop/StashAndBench.Desktop.csproj `
   -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
+
+Website updates use `.github/workflows/website.yml` to dispatch a stable
+`vX.Y.Z` tag to the separate website repository. For releases created with
+`GITHUB_TOKEN`, call the same workflow explicitly after publishing. Keep the
+site credential in Actions secrets, send only the tag, and retry from an existing
+release. See `docs/windows-publishing.md` for the asset contract and recovery.
 
 For theme changes, verify runtime switching from every existing option to the
 changed theme and back, then verify startup restoration with isolated

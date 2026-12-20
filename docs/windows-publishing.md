@@ -62,3 +62,56 @@ The app applies pending EF Core migrations at startup and seeds missing lookup r
 
 To bring data forward from an earlier installation, follow the
 [manual migration steps](UserManual/BackupAndRestore.md#move-data-from-the-old-storage-folder).
+
+## Website updates after a release
+
+Use stable tags of the form `v1.0.0`. Build from the reviewed tag commit, including the
+manual and reviewed screenshots. Validate the self-contained ZIP and test in an
+isolated Windows environment. For version 1.0.0 attach
+`StashAndBench-1.0.0-win-x64.zip` and its matching
+`StashAndBench-1.0.0-win-x64.zip.sha256` file. Use the same naming pattern
+for later releases. Include the executable, the matching configuration,
+`LICENSE` and `THIRD-PARTY-NOTICES.txt` at ZIP root. Use the reviewed release
+notes as the GitHub release body. Finish uploading the assets before publishing.
+
+For the one-time setup, install the reviewed `pages.yml` workflow on the website's
+`main` branch and configure GitHub Pages as described in the website README.
+Create an expiring fine-grained personal access token owned by an authorized
+maintainer, with resource owner `stash-and-bench`, limited to the
+`stash-and-bench.github.io` repository and **Actions: Read and write**.
+Keep the automatic metadata permission and grant no other repository access.
+Obtain organization approval if required. Save it only as the desktop Actions
+secret `SITE_ACTIONS_TOKEN`. Never put its value in a file, input or log.
+Rotate it before expiry and revoke it when retired.
+
+Publishing a stable release in the GitHub interface triggers
+`.github/workflows/website.yml`. The desktop workflow dispatches only the tag.
+The website independently resolves the public release, its exact commit and its
+assets. Drafts and prereleases stay off the site.
+
+A release created using the repository's `GITHUB_TOKEN` does not trigger the
+usual release workflow. In an automated workflow on `main`, use the following
+job after a job named `release` that publishes a stable release and returns
+its exact tag as an output. Only the publishing job needs contents write access.
+
+```yaml
+  update-website:
+    needs: release
+    if: needs.release.outputs.stable == 'true'
+    permissions: {}
+    uses: ./.github/workflows/website.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets:
+      SITE_ACTIONS_TOKEN: ${{ secrets.SITE_ACTIONS_TOKEN }}
+```
+
+Set the `stable` output to `true` only after the public stable release
+and its assets are available. Use one notification path per release.
+[GitHub documents the token event rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+and [workflow dispatch permission](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
+
+For recovery, inspect the website Actions run first. A successful dispatch only
+means that GitHub accepted the request. After fixing the issue, use **Run workflow**
+on the website's `pages.yml` or the desktop's `website.yml`, on `main` with the
+existing stable tag. Do not republish a release or move its tag to retry.

@@ -1,0 +1,47 @@
+name: Notify website of a stable release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable tag (vX.Y.Z)
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      SITE_ACTIONS_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  notify:
+    if: >-
+      github.repository == 'stash-and-bench/desktop' &&
+      ((github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease) ||
+       (github.event_name != 'release' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch the website workflow on main
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          SITE_TOKEN: ${{ secrets.SITE_ACTIONS_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_TAG -cnotmatch '\Av(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z') {
+              throw 'Expected a stable vX.Y.Z tag.'
+          }
+          if (!$env:SITE_TOKEN) { throw 'Configure the desktop SITE_ACTIONS_TOKEN secret.' }
+          $headers = @{ Authorization = "Bearer $env:SITE_TOKEN"; Accept = 'application/vnd.github+json' }
+          $body = @{ ref = 'main'; inputs = @{ tag = $env:RELEASE_TAG } } | ConvertTo-Json
+          $url = 'https://api.github.com/repos/stash-and-bench/stash-and-bench.github.io/actions/workflows/pages.yml/dispatches'
+          Invoke-RestMethod -Method Post -Uri $url -Headers $headers -ContentType 'application/json' -Body $body | Out-Null
+          Write-Output "Requested site validation for $env:RELEASE_TAG."

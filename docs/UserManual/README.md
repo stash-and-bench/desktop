@@ -56,7 +56,7 @@ Database backups do not include that settings file. See [Back up and restore the
 
 ## Important boundaries
 
-- Cost conversion uses fixed application rates, not live market rates.
+- When you recalculate a cost, Stash & Bench reuses valid [ExchangeRate-API](https://www.exchangerate-api.com) rates saved less than six hours ago, even after a restart. If the cache is missing, invalid, or expired, recalculation needs an internet connection. A failed request leaves your existing converted amounts unchanged. See [Exchange rates](Settings.md#exchange-rates).
 - Kit deletion means moving a kit to **Trashed**; it can be recovered.
 - Tool and consumable deletion is permanent after confirmation.
 - Quick stock changes replace the current value and do not create stock history.

@@ -252,7 +252,10 @@ public sealed partial class EditorLifecycleTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.IsBackground = true;
         thread.Start();
-        await completed.Task.WaitAsync(TimeSpan.FromMinutes(6));
+        // Opt-in documentation runs also render and inspect 35 full-size captures.
+        var captureManual = !string.IsNullOrWhiteSpace(
+            Environment.GetEnvironmentVariable("STASH_AND_BENCH_MANUAL_SCREENSHOTS"));
+        await completed.Task.WaitAsync(TimeSpan.FromMinutes(captureManual ? 12 : 6));
 
         static void Verify(Avalonia.Controls.UserControl page, object viewModel,
             Func<bool> isOpen, Action<bool> setOpen)

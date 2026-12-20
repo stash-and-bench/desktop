@@ -37,6 +37,8 @@ public sealed partial class EditorLifecycleTests
         using var fixture = new Fixture(new ManualImportPicker(), seedInventory: false,
             photoBitmaps: new ConsumablePhotoBitmapService(NullLogger<ConsumablePhotoBitmapService>.Instance));
         var services = fixture.Services;
+        var options = services.GetRequiredService<ModelKitDatabaseOptions>();
+        var root = Path.GetDirectoryName(options.DatabasePath)!;
         var store = services.GetRequiredService<DesktopSettingsStore>();
         var themes = new ApplicationThemeService(store);
         themes.ApplyTheme(ApplicationTheme.Light);
@@ -213,7 +215,7 @@ public sealed partial class EditorLifecycleTests
             Save("backup");
             // Exercise the real confirmation text but leave Confirm false: no restore.
             backup.RestoreSelectedBackupCommand.ExecuteAsync(null).GetAwaiter().GetResult();
-            var confirmation = new MessageDialogWindow("Restore selected backup", fixture.Dialogs.LastConfirmation!,
+            var confirmation = new MessageDialogWindow("Restore selected backup", SamplePath(fixture.Dialogs.LastConfirmation!),
                 "Restore selected backup", "Cancel", isDestructive: true, isError: false)
                 { Opacity = 0, ShowInTaskbar = false, ShowActivated = false };
             try { confirmation.Show(); Layout(); CaptureControl((Control)confirmation.Content!, "restore-confirmation"); }
@@ -226,8 +228,6 @@ public sealed partial class EditorLifecycleTests
             themes.ApplyTheme(ApplicationTheme.BootstrapDark);
             Save("settings-dark");
             themes.ApplyTheme(ApplicationTheme.Light);
-            var options = services.GetRequiredService<ModelKitDatabaseOptions>();
-            var root = Path.GetDirectoryName(options.DatabasePath)!;
             using (var diagnostics = new LocalDiagnostics(new TestTimeProvider(), Path.Combine(root, "Logs")))
             {
                 var paths = new DesktopStartupPaths(Path.Combine(root, "appsettings.json"),
@@ -278,8 +278,21 @@ public sealed partial class EditorLifecycleTests
             Layout();
         }
         void Save(string name) => CaptureControl((Control)shell.Content!, name);
+        // Substitute only rendered labels. The services always use the isolated fixture.
+        string SamplePath(string text) => text
+            .Replace(options.DatabasePath, @"C:\Sample\StashAndBench\stash-and-bench.db", StringComparison.OrdinalIgnoreCase)
+            .Replace(root, @"C:\Sample\StashAndBench", StringComparison.OrdinalIgnoreCase);
+
         void CaptureControl(Control control, string name)
         {
+            if (name is "backup" or "startup-recovery")
+            {
+                foreach (var label in control.GetVisualDescendants().OfType<TextBlock>().ToArray())
+                {
+                    if (label.Text is { } text && text.Contains(root, StringComparison.OrdinalIgnoreCase))
+                        label.Text = SamplePath(text);
+                }
+            }
             // Finish SplitView/selection transitions before taking a client-area image.
             var settling = System.Diagnostics.Stopwatch.StartNew();
             while (settling.ElapsedMilliseconds < 300)
@@ -289,6 +302,13 @@ public sealed partial class EditorLifecycleTests
             }
             Layout();
             Assert.True(control.Bounds.Width > 0 && control.Bounds.Height > 0, name);
+            foreach (var label in control.GetVisualDescendants().OfType<TextBlock>())
+            {
+                var text = label.Text ?? string.Empty;
+                Assert.False(text.Contains(root, StringComparison.OrdinalIgnoreCase)
+                    || text.Contains(@"\Users\", StringComparison.OrdinalIgnoreCase),
+                    $"Private path in manual capture {name}.");
+            }
             using var bitmap = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(control.Bounds.Width),
                 (int)Math.Ceiling(control.Bounds.Height)), new Vector(96, 96));
             bitmap.Render(control);

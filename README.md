@@ -321,3 +321,15 @@ dotnet test StashAndBench.slnx -v minimal
 
 Use a successful full solution test run and build as the baseline verification
 after changes.
+
+## License
+
+Stash & Bench is available under the [PolyForm Strict License 1.0.0](LICENSE).
+You may browse and study the source code and run the unmodified app for
+noncommercial purposes, including managing your personal collection.
+
+The license does not permit commercial use or redistribution. You may not
+modify the source code, alter the app, or create derivative works, even for
+private use.
+
+Third-party components remain subject to their own licenses.
