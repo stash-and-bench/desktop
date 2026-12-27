@@ -63,6 +63,8 @@ The **Exchange rates** section shows the cached rates, source update time, and c
 
 In **Settings**, scroll to **Feedback on GitHub** and select **Report a bug** or **Request a feature**. The matching form opens in your browser. Sign in to GitHub if prompted.
 
+**Report a bug** includes your Stash & Bench version and Windows version in the link to GitHub. You can edit or clear either field before submitting the report. **Request a feature** opens without version details.
+
 Issues are public. Use sample data, remove personal details from screenshots, and keep your catalog and backups private.
 
 ## Where preferences are stored

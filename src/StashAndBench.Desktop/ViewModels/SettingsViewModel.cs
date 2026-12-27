@@ -9,6 +9,7 @@ namespace StashAndBench.Desktop.ViewModels;
 
 public sealed partial class SettingsViewModel : PageViewModelBase
 {
+    public Uri BugReportUri { get; } = BugReportLink.Create();
     public string ConversionRateDescription => ExchangeRateSource.Description;
     public string CachedRatesDescription => _settings.CachedExchangeRates is { } rates
         ? $"Fetched: {rates.RetrievedAt.ToLocalTime():g}. Cache expires: {(rates.RetrievedAt + ExchangeRateSource.CacheDuration).ToLocalTime():g}. Rates updated: {rates.UpdatedAt?.ToLocalTime():g}."
