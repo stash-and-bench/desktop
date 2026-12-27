@@ -50,7 +50,7 @@ public sealed class KitLookupService
         bool activeOnly = true,
         CancellationToken cancellationToken = default)
     {
-        return ListLookupAsync(_sellers, activeOnly, cancellationToken);
+        return SellerLookupQuery.ListAsync(_sellers, activeOnly, Map, cancellationToken);
     }
 
     public Task<IReadOnlyList<LookupItemDto>> ListKitKindsAsync(

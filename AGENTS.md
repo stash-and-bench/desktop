@@ -462,6 +462,11 @@ time. Lookup search and inactive visibility filter the current ordered snapshot.
 Regression coverage lives in `LookupsViewModelTests`, `EditorLifecycleTests`,
 and the scale-ordering tests, using delayed services and isolated databases.
 
+`SellerLookupQuery` supplies both lookup services with active sellers first,
+then inactive sellers. Sort each group by name using `CurrentCultureIgnoreCase`,
+then ordinal spelling and ID. Keep the Kits grid's Seller sort independent of
+activity status. `EditorLifecycleTests.Sellers.cs` covers both behaviors.
+
 ## Model scale ordering
 
 Scale lookup values are stored and displayed through `Scale.Name`; sorting must
