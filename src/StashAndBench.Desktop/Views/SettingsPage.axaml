@@ -63,7 +63,8 @@
           <TextBlock Text="Issues are public. Leave out personal details, catalogs, and backups." Classes="muted" TextWrapping="Wrap" />
           <WrapPanel>
             <HyperlinkButton Content="Report a bug" Padding="0" Margin="0,0,20,0"
-                NavigateUri="https://github.com/stash-and-bench/desktop/issues/new?template=bug_report.yml" />
+                ToolTip.Tip="Opens GitHub with your app and Windows versions filled in."
+                NavigateUri="{Binding BugReportUri}" />
             <HyperlinkButton Content="Request a feature" Padding="0"
                 NavigateUri="https://github.com/stash-and-bench/desktop/issues/new?template=feature_request.yml" />
           </WrapPanel>

@@ -914,9 +914,11 @@ without using the active user database.
 - GitHub issue forms live in `.github/ISSUE_TEMPLATE/`. Bug reports use the
   `bug` label and feature requests use `enhancement`. Keep blank issues disabled
   in `config.yml`. GitHub still offers them to users with write access or higher.
-  Keep the direct links in `SettingsPage.axaml` and `README.md` aligned with
-  the form filenames. Keep public examples fictional and ask for redacted
-  excerpts instead of catalogs or backups.
+  Keep `BugReportLink`, `SettingsPage.axaml` and `README.md` aligned with the
+  form filenames. Only the Settings bug link prefills `app-version` and
+  `windows-version`. Keep those query keys aligned with the form field IDs.
+  Exclude build metadata, paths and catalog data from the link. Keep public
+  examples fictional and ask for redacted excerpts instead of catalogs or backups.
 - `AGENTS.md` is a living document. Whenever a task changes the project's
   tools, dependencies, architecture, workflows, commands, conventions,
   structure, or direction, review the relevant `AGENTS.md` files and update

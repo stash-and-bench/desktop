@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
@@ -10,6 +11,53 @@ namespace StashAndBench.Tests;
 
 public sealed class DesktopSettingsTests
 {
+    [Fact]
+    public void BugReportLink_PrefillsOnlyTheDesktopVersionAndWindowsBuild()
+    {
+        var uri = BugReportLink.Create();
+        var version = typeof(SettingsViewModel).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+        var fields = System.Web.HttpUtility.ParseQueryString(uri.Query);
+
+        Assert.Equal("https://github.com/stash-and-bench/desktop/issues/new", uri.GetLeftPart(UriPartial.Path));
+        Assert.Equal("bug_report.yml", fields["template"]);
+        Assert.Equal("v" + version, fields["app-version"]);
+        Assert.Equal(OperatingSystem.IsWindows() ? 3 : 2, fields.Count);
+        if (OperatingSystem.IsWindows())
+            Assert.EndsWith($"(build {Environment.OSVersion.Version.Build})", fields["windows-version"]);
+        else
+            Assert.Null(fields["windows-version"]);
+    }
+
+    [Fact]
+    public void BugReportLink_EscapesValuesAndOmitsSourceMetadata()
+    {
+        var uri = BugReportLink.Create("2.3.4-rc.1+commit", "Windows 11 24H2 (build 26100) & test");
+        Assert.Equal("?template=bug_report.yml&app-version=v2.3.4-rc.1&windows-version=Windows%2011%2024H2%20%28build%2026100%29%20%26%20test",
+            uri.Query);
+    }
+
+    [Theory]
+    [InlineData(null, null, "?template=bug_report.yml")]
+    [InlineData("v1.2.3", null, "?template=bug_report.yml&app-version=v1.2.3")]
+    [InlineData("", "Windows", "?template=bug_report.yml&windows-version=Windows")]
+    public void BugReportLink_LeavesUnknownFieldsEditable(string? app, string? windows, string query)
+    {
+        Assert.Equal(query, BugReportLink.Create(app, windows).Query);
+    }
+
+    [Theory]
+    [InlineData(19045, "Client", "22H2", "Windows 10 22H2 (build 19045)")]
+    [InlineData(22000, "Client", null, "Windows 11 (build 22000)")]
+    [InlineData(26100, "Client", "24H2", "Windows 11 24H2 (build 26100)")]
+    [InlineData(26100, "Server", "24H2", "Windows Server 24H2 (build 26100)")]
+    [InlineData(26100, null, null, "Windows (build 26100)")]
+    [InlineData(26100, "Client", "unrecognized value", "Windows 11 (build 26100)")]
+    public void BugReportLink_FormatsWindowsVersion(int build, string? installation, string? release, string expected)
+    {
+        Assert.Equal(expected, BugReportLink.FormatWindowsVersion(new Version(10, 0, build), installation, release));
+    }
+
     [Fact]
     public void ThemeNamesAndNumbers_RemainCompatible()
     {
