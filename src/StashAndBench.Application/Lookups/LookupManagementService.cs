@@ -36,7 +36,7 @@ public sealed class LookupManagementService
         {
             LookupType.Manufacturer => ListAsync(_manufacturers, activeOnly, cancellationToken),
             LookupType.Scale => ListScalesAsync(activeOnly, cancellationToken),
-            LookupType.Seller => ListAsync(_sellers, activeOnly, cancellationToken),
+            LookupType.Seller => SellerLookupQuery.ListAsync(_sellers, activeOnly, Map, cancellationToken),
             LookupType.KitKind => ListAsync(_kitKinds, activeOnly, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(lookupType), lookupType, null)
         };

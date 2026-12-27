@@ -66,7 +66,9 @@ Lookup values can be added, renamed, deactivated, and reactivated. They cannot b
 
 Manufacturers and sellers are also shared with tools and consumables. Changes refresh the affected inventory filters and editor choices, including pages you have already opened. Current filter and editor selections stay assigned to the same values when names or active states change.
 
-Use **Search lookup values** to filter the selected type by name. Search ignores letter case and works together with **Show inactive**. The shown/total count describes the current results; the type list keeps separate active/inactive totals. Search preserves the normal scale ordering.
+In **Lookups**, the **Kits** seller filter, and the kit, tool, and consumable editors, active sellers appear first, followed by any visible inactive sellers. Each group is alphabetical, ignoring capitalization. Sorting the **Kits** grid by **Seller** keeps all seller names in one alphabetical list regardless of status.
+
+Use **Search lookup values** to filter the selected type by name. Search ignores letter case and works together with **Show inactive**. The shown/total count describes the current results. The type list keeps separate active and inactive totals. Search preserves the order of scales and sellers.
 
 ![Lookups with type selection, search, values, and selected-value editor](images/lookups.png)
 
