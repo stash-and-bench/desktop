@@ -116,16 +116,39 @@ public sealed partial class EditorLifecycleTests
     }
 
     [Fact]
-    public async Task ScaleMerge_RejectsInvalidPairsChangedNamesAndOutdatedCounts()
+    public async Task ScaleMerge_RejectsInvalidSavedPairsAtPreviewAndCommit()
+    {
+        using var fixture = new Fixture(seedInventory: false);
+        var service = fixture.Services.GetRequiredService<ILookupManagementService>();
+        var target = (await service.CreateAsync(LookupType.Scale, "1:24")).Lookup!;
+        var scales = await service.ListAsync(LookupType.Scale);
+        foreach (var name in new[] { "1/124", "1/14", "1/024", "1 / 24", "28mm", "1:24" })
+        {
+            var invalid = scales.SingleOrDefault(scale => scale.Name == name)
+                ?? (await service.CreateAsync(LookupType.Scale, name)).Lookup!;
+            await AssertRejectedAsync(invalid, target);
+        }
+
+        var source = scales.Single(scale => scale.Name == "1/24");
+        await AssertRejectedAsync(source, target with { Id = source.Id });
+        var inactive = (await service.SetActiveAsync(LookupType.Scale, target.Id, false)).Lookup!;
+        await AssertRejectedAsync(source, inactive);
+
+        async Task AssertRejectedAsync(LookupValueDto source, LookupValueDto keep)
+        {
+            Assert.False(ScaleMergePreview.CanMerge(source, keep));
+            Assert.Null(await service.PreviewScaleMergeAsync(source, keep));
+            Assert.False(await service.TryMergeScalesAsync(new ScaleMergePreview(source, keep, 0, 0)));
+        }
+    }
+
+    [Fact]
+    public async Task ScaleMerge_RejectsChangedNamesAndOutdatedCounts()
     {
         using var fixture = new Fixture(seedInventory: false);
         var service = fixture.Services.GetRequiredService<ILookupManagementService>();
         var target = (await service.CreateAsync(LookupType.Scale, "1:24")).Lookup!;
         var source = (await service.ListAsync(LookupType.Scale)).Single(value => value.Name == "1/24");
-        foreach (var name in new[] { "1/124", "1/14", "1/024", "1 / 24", "28mm", "1:24" })
-            Assert.Null(await service.PreviewScaleMergeAsync(source with { Name = name }, target));
-        Assert.Null(await service.PreviewScaleMergeAsync(source, target with { IsActive = false }));
-        Assert.Null(await service.PreviewScaleMergeAsync(source, target with { Id = source.Id }));
         var preview = Assert.IsType<ScaleMergePreview>(await service.PreviewScaleMergeAsync(source, target));
         Assert.Equal(0, preview.KitCount);
         await using var db = fixture.Services.GetRequiredService<IDbContextFactory<StashAndBenchDbContext>>().CreateDbContext();

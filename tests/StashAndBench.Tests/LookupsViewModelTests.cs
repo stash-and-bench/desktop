@@ -34,6 +34,49 @@ public sealed class LookupsViewModelTests
     }
 
     [Fact]
+    public async Task ScaleMerge_RemovesCommittedSourceWithoutResettingLaterSelectionOrRename()
+    {
+        var service = new Lookups();
+        service.Values[LookupType.Scale].AddRange([Value(2, "1:72"), Value(3, "1/24")]);
+        var delayed = new TaskCompletionSource();
+        service.BeforeMutation = () => delayed.Task;
+        var vm = new LookupsViewModel(service, new Dialogs());
+        vm.SelectedLookupType = vm.LookupTypes[1];
+        await vm.InitializeAsync();
+        vm.SelectedLookupValue = vm.LookupValues[0];
+        var pending = vm.MergeScalesCommand.ExecuteAsync(null);
+        vm.SelectedLookupValue = vm.LookupValues[2];
+        vm.EditName = "1:24";
+        delayed.SetResult();
+        await pending;
+
+        Assert.Equal(3, vm.SelectedLookupValue?.Id);
+        Assert.Equal("1:24", vm.EditName);
+        Assert.Equal(2, vm.LookupTypes[1].ActiveCount);
+        Assert.DoesNotContain(vm.LookupValues, value => value.Id == 2);
+        vm.SelectedLookupValue = vm.LookupValues[0];
+        Assert.False(vm.HasEquivalentScale);
+    }
+
+    [Fact]
+    public async Task ScaleMerge_ConsumerFailureDoesNotLeaveDeletedSourceAvailable()
+    {
+        var service = new Lookups();
+        service.Values[LookupType.Scale].Add(Value(2, "1:72"));
+        var vm = new LookupsViewModel(service, new Dialogs());
+        vm.SelectedLookupType = vm.LookupTypes[1];
+        await vm.InitializeAsync();
+        vm.SelectedLookupValue = vm.LookupValues[0];
+        vm.LookupChanged += (_, _) => Task.FromException(new IOException("Refresh failed"));
+
+        await vm.MergeScalesCommand.ExecuteAsync(null);
+
+        Assert.Contains("were merged", vm.ErrorMessage);
+        Assert.Equal(1, Assert.Single(vm.LookupValues).Id);
+        Assert.False(vm.MergeScalesCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task ScaleMerge_RefreshesConsumersAfterTypeSwitchAndPreservesTheNewDraft()
     {
         var service = new Lookups();

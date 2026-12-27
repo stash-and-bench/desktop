@@ -22,6 +22,43 @@ public sealed class ScalematesImportTests
     private const string Link = "https://www.scalemates.com/kits/example";
 
     [Fact]
+    public async Task ScaleMerge_CannotDeleteCachedScaleBetweenImportValidationAndSave()
+    {
+        using var fixture = new Fixture();
+        var service = fixture.Services.GetRequiredService<ILookupManagementService>();
+        var source = (await service.CreateAsync(LookupType.Scale, "1/72")).Lookup!;
+        var target = (await service.CreateAsync(LookupType.Scale, "1:72")).Lookup!;
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Store.BeforeAdd = (_, call) =>
+        {
+            if (call != 2) return Task.CompletedTask;
+            paused.SetResult();
+            return resume.Task;
+        };
+        var import = fixture.ImportAsync(Csv(Row("First"), Row("Second", Link + "-2")));
+        bool merged;
+        try
+        {
+            await paused.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var preview = await service.PreviewScaleMergeAsync(source, target);
+            merged = await service.TryMergeScalesAsync(preview!);
+        }
+        finally
+        {
+            resume.SetResult();
+        }
+
+        Assert.Equal(2, (await import).ImportedRows);
+        Assert.False(merged);
+        var current = await service.PreviewScaleMergeAsync(source, target);
+        Assert.Equal(2, current?.KitCount);
+        Assert.True(await service.TryMergeScalesAsync(current!));
+        using var db = fixture.Factory.CreateDbContext();
+        Assert.All(await db.ModelKits.ToListAsync(), kit => Assert.Equal(target.Id, kit.ScaleId));
+    }
+
+    [Fact]
     public async Task ScaleMerge_ImportsPreferExactThenEquivalentEvenBeforeAnyMerge()
     {
         using var fixture = new Fixture();

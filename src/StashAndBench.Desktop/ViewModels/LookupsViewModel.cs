@@ -214,13 +214,19 @@ public sealed partial class LookupsViewModel : PageViewModelBase
             }
             if (!committed)
             {
-                if (StillSelected()) ErrorMessage = "The scales or kit counts changed. Refresh and review the merge again.";
+                if (StillSelected())
+                    ErrorMessage = "Could not merge scales. Wait for any import to finish, then refresh and check the scales and kit counts.";
                 return;
             }
 
+            // A committed deletion must survive selection changes and failed consumer refreshes.
+            if (ReferenceEquals(type, SelectedLookupType))
+            {
+                _loadedValues = _loadedValues.Where(value => value.Id != source.Id).ToArray();
+                ApplyFilter(SelectedLookupValue?.Id == source.Id ? row.Id : SelectedLookupValue?.Id);
+            }
             await Task.WhenAll(NotifyLookupChangedAsync(LookupType.Scale, preview), RefreshChangedCountAsync(LookupType.Scale));
-            if (StillSelected() && await LoadSelectedLookupTypeAsync(cancellationToken, row.Id, mutationReload: true))
-                StatusText = $"Merged {source.Name} into {row.Name}";
+            if (StillSelected()) StatusText = $"Merged {source.Name} into {row.Name}";
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)

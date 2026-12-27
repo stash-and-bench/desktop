@@ -8,12 +8,12 @@ namespace StashAndBench.Infrastructure.Persistence;
 public sealed class EfScaleMergeStore : IScaleMergeStore
 {
     private readonly IDbContextFactory<StashAndBenchDbContext> _factory;
-    private readonly TimeProvider _clock;
+    private readonly TimeProvider _timeProvider;
 
-    public EfScaleMergeStore(IDbContextFactory<StashAndBenchDbContext> factory, TimeProvider clock)
+    public EfScaleMergeStore(IDbContextFactory<StashAndBenchDbContext> factory, TimeProvider timeProvider)
     {
         _factory = factory;
-        _clock = clock;
+        _timeProvider = timeProvider;
     }
 
     public async Task<ScaleMergePreview?> PreviewAsync(LookupValueDto source, LookupValueDto target,
@@ -30,7 +30,7 @@ public sealed class EfScaleMergeStore : IScaleMergeStore
         if (await ReadPreviewAsync(db, preview.Source, preview.Target, cancellationToken) != preview) return false;
 
         // The FK clears assignments on deletion. Move every kit, including trash, before removing the scale.
-        var now = _clock.GetUtcNow();
+        var now = _timeProvider.GetUtcNow();
         var moved = await db.ModelKits.Where(kit => kit.ScaleId == preview.Source.Id)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(kit => kit.ScaleId, preview.Target.Id)

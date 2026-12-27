@@ -52,7 +52,9 @@ Names are compared without regard to uppercase and lowercase. Search active and 
 
 ### The option to merge scales is missing or disabled
 
-In **Collection → Lookups → Scales**, select the active spelling you want to keep. Save or undo any pending rename. The other spelling must exist and have the same denominator, as in `1/24` and `1:24`. Check **Show inactive** and clear the search to inspect both rows. If the names or kit counts changed, select **Refresh** and [review the merge again](SummaryAndLookups.md#merge-scales).
+In **Collection → Lookups → Scales**, select the active spelling you want to keep. Save or undo any pending rename. The other spelling must exist and have the same denominator, as in `1/24` and `1:24`. Check **Show inactive** and clear the search to inspect both rows.
+
+If a Scalemates import is running, wait for it to finish before merging. Select **Refresh** and [review the merge again](SummaryAndLookups.md#merge-scales) if the names or kit counts changed.
 
 ### A category cannot be deleted
 

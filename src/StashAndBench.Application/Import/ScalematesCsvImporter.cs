@@ -15,6 +15,7 @@ internal sealed class ScalematesCsvImporter
     : IScalematesCsvImporter
 {
     private readonly ILookupManagementService _lookupManagement;
+    private readonly ScaleAssignmentGate _scaleAssignments;
     private readonly IModelKitService _modelKits;
     private readonly IModelKitStore _modelKitStore;
     private readonly CurrencyOptions _currencyOptions;
@@ -22,12 +23,14 @@ internal sealed class ScalematesCsvImporter
 
     public ScalematesCsvImporter(
         ILookupManagementService lookupManagement,
+        ScaleAssignmentGate scaleAssignments,
         IModelKitService modelKits,
         IModelKitStore modelKitStore,
         CurrencyOptions options,
         TimeProvider timeProvider)
     {
         _lookupManagement = lookupManagement;
+        _scaleAssignments = scaleAssignments;
         _modelKits = modelKits;
         _modelKitStore = modelKitStore;
         _currencyOptions = options;
@@ -133,6 +136,7 @@ internal sealed class ScalematesCsvImporter
             headersRead = true;
 
             stage = ScalematesImportErrorKind.Storage;
+            using var assignment = validateOnly ? null : await _scaleAssignments.EnterImportAsync(cancellationToken);
             var existingLinkCounts = await LoadExistingLinkCountsAsync(cancellationToken);
             var sourceLinkCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var lookupCaches = validateOnly ? null : await LoadLookupCachesAsync(cancellationToken);

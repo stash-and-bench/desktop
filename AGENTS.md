@@ -497,7 +497,10 @@ including trash before deleting the source, since the foreign key uses SetNull.
 Pass the committed mapping to lookup consumers so filters, editor drafts and
 remembered selections cannot retain a deleted ID. Startup, restore and Scalemates
 import reuse equivalent spellings, including inactive ones. Prefer exact names
-and leave existing pairs alone until explicitly merged. See the ScaleMerge tests.
+and leave existing pairs alone until explicitly merged. Hold the shared
+`ScaleAssignmentGate` while importing rows so a merge cannot delete a cached
+scale ID between validation and save. Validation-only runs need no gate.
+See the ScaleMerge tests.
 
 When adding or changing a persisted kit field, trace it through all relevant
 layers: domain entity, save/details/list DTOs, `ModelKitService` validation and

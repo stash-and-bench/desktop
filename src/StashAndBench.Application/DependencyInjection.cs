@@ -24,6 +24,7 @@ public static class DependencyInjection
             services.AddSingleton<IModelKitService, ModelKitService>();
             services.AddSingleton<IModelKitSummaryService, ModelKitSummaryService>();
             services.AddSingleton<IKitLookupService, KitLookupService>();
+            services.AddSingleton<ScaleAssignmentGate>();
             services.AddSingleton<ILookupManagementService, LookupManagementService>();
             services.AddSingleton<IWorkshopService, WorkshopService>();
             services.AddSingleton<IWorkshopLookupService, WorkshopLookupService>();

@@ -45,12 +45,14 @@ public sealed class ScaleOrderingIntegrationTests
             Scale(2, "1/12"),
             Scale(3, "Unknown")
         ]);
+        using var scaleAssignments = new ScaleAssignmentGate();
         var service = new LookupManagementService(
             manufacturerStore,
             scaleStore,
             new FakeLookupStore<Seller>(),
             new FakeLookupStore<KitKind>(),
-            new UnusedScaleMerges());
+            new UnusedScaleMerges(),
+            scaleAssignments);
 
         var scales = await service.ListAsync(LookupType.Scale);
         var manufacturers = await service.ListAsync(LookupType.Manufacturer);
