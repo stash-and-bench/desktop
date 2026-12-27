@@ -1,0 +1,50 @@
+name: Bug report
+description: Report something that went wrong in the Stash & Bench desktop app.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please [search existing issues](https://github.com/stash-and-bench/desktop/issues?q=is%3Aissue) for the same problem first.
+
+        **This report is public.** Use sample data and leave out personal details.
+        Never attach your catalog, backups, or original import or export files.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Name the screen or action and include any error message you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If it only happened once, describe what you did just before the problem.
+      placeholder: |
+        1. Open Workshop and select Consumables.
+        2. Select an item with an exact quantity of 2.
+        3. Use one unit and refresh the list.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Stash & Bench version
+      description: Enter the release tag or the commit if you built the app yourself.
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or log excerpts
+      description: Share only the relevant part. Remove personal details and file paths first.

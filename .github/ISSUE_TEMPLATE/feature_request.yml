@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a new feature or improvement for the Stash & Bench desktop app.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please [search existing issues](https://github.com/stash-and-bench/desktop/issues?q=is%3Aissue) for similar ideas first.
+
+        **This request is public.** Use fictional examples and remove private details from screenshots.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and what makes it difficult today.
+      placeholder: I often switch between two scales in Kits and have to set up the same filters each time.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How would you like Stash & Bench to help?
+      description: Describe what you would like to do and how it would help you.
+      placeholder: I'd like to save a set of filters under a name and apply it again in one click.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds or alternatives
+      description: What have you tried, and where does it fall short?

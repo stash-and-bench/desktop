@@ -911,6 +911,9 @@ without using the active user database.
 
 ## Working practices
 
+- GitHub issue forms live in `.github/ISSUE_TEMPLATE/`. Bug reports use the
+  `bug` label and feature requests use `enhancement`. Keep public examples
+  fictional and ask for redacted excerpts instead of catalogs or backups.
 - `AGENTS.md` is a living document. Whenever a task changes the project's
   tools, dependencies, architecture, workflows, commands, conventions,
   structure, or direction, review the relevant `AGENTS.md` files and update
