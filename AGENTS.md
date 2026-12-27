@@ -125,8 +125,8 @@ The main navigation is owned by `NavigationViewModel`:
 - Utility pages: Import, Export, and Backup. Settings is a single, non-expandable
   item pinned below the scrolling navigation in the lower-left corner. Both the
   labeled item and compact gear open the shared Settings page through guarded
-  navigation; its theme, local currency, and preference storage sections stay
-  on that page.
+  navigation. Preference storage, theme, local currency, exchange rates, and
+  Feedback on GitHub share that page.
 - `App.axaml` maps page view-model types to views with data templates.
 - Kit creation and editing both use `KitEditViewModel`, `AddKitPage`, and the
   shared `KitEditForm`.
@@ -914,8 +914,9 @@ without using the active user database.
 - GitHub issue forms live in `.github/ISSUE_TEMPLATE/`. Bug reports use the
   `bug` label and feature requests use `enhancement`. Keep blank issues disabled
   in `config.yml`. GitHub still offers them to users with write access or higher.
-  Keep public examples fictional and ask for redacted excerpts instead of
-  catalogs or backups.
+  Keep the direct links in `SettingsPage.axaml` and `README.md` aligned with
+  the form filenames. Keep public examples fictional and ask for redacted
+  excerpts instead of catalogs or backups.
 - `AGENTS.md` is a living document. Whenever a task changes the project's
   tools, dependencies, architecture, workflows, commands, conventions,
   structure, or direction, review the relevant `AGENTS.md` files and update

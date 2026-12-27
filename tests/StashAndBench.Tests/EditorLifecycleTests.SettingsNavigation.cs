@@ -108,7 +108,19 @@ public sealed partial class EditorLifecycleTests
                 Assert.Same(settingsItem, navigation.SelectedSettingsItem);
                 Assert.Same(settingsItem, items.SelectedItem);
                 Assert.Null(navigation.SelectedPrimaryItem);
-                Assert.Single(shell.GetVisualDescendants().OfType<SettingsPage>());
+                var page = Assert.Single(shell.GetVisualDescendants().OfType<SettingsPage>());
+                var links = page.GetVisualDescendants().OfType<HyperlinkButton>();
+                AssertFeedbackLink("Report a bug", "bug_report.yml");
+                AssertFeedbackLink("Request a feature", "feature_request.yml");
+
+                void AssertFeedbackLink(string label, string template)
+                {
+                    var link = Assert.Single(links, item => Equals(item.Content, label));
+                    Assert.Equal(new Uri($"https://github.com/stash-and-bench/desktop/issues/new?template={template}"), link.NavigateUri);
+                    Assert.True(link.IsEffectivelyVisible && link.IsEffectivelyEnabled && link.Focusable);
+                    var position = link.TranslatePoint(default, page)!.Value;
+                    Assert.InRange(position.X, 0, page.Bounds.Width - link.Bounds.Width);
+                }
             }
 
             void AssertPinned()

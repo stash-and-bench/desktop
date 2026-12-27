@@ -4,7 +4,7 @@
 
 Select **Settings** at the bottom-left of the navigation pane to open the Settings page. In a compact window, the Settings gear opens the same page directly. Theme and local-currency changes apply immediately and are saved automatically. **Preference storage** shows whether they were saved successfully or are active only for this session.
 
-![Settings with themes, local currencies, and preference storage status](images/settings.png)
+![Settings with preference storage, theme, local currency, exchange rates, and GitHub feedback links](images/settings.png)
 
 ## Change the theme
 
@@ -58,6 +58,12 @@ The selection is the default for new entries and the target of future explicit r
 ## Exchange rates
 
 The **Exchange rates** section shows the cached rates, source update time, and cache fetch/expiry times. Recalculation fetches from the free [ExchangeRate-API](https://www.exchangerate-api.com) when no valid cache exists. Rates are reused for six hours; the source updates daily. Fetch failures keep existing converted amounts. Rates cannot be edited manually.
+
+## Feedback on GitHub
+
+In **Settings**, scroll to **Feedback on GitHub** and select **Report a bug** or **Request a feature**. The matching form opens in your browser. Sign in to GitHub if prompted.
+
+Issues are public. Use sample data, remove personal details from screenshots, and keep your catalog and backups private.
 
 ## Where preferences are stored
 

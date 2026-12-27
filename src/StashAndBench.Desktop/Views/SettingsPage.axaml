@@ -57,6 +57,17 @@
           <TextBlock Text="{Binding CachedRateValues}" TextWrapping="Wrap" />
           <HyperlinkButton Content="Rates By Exchange Rate API" NavigateUri="https://www.exchangerate-api.com" HorizontalAlignment="Left" Padding="0" />
         </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="Feedback on GitHub" Classes="section-title" />
+          <TextBlock Text="Issues are public. Leave out personal details, catalogs, and backups." Classes="muted" TextWrapping="Wrap" />
+          <WrapPanel>
+            <HyperlinkButton Content="Report a bug" Padding="0" Margin="0,0,20,0"
+                NavigateUri="https://github.com/stash-and-bench/desktop/issues/new?template=bug_report.yml" />
+            <HyperlinkButton Content="Request a feature" Padding="0"
+                NavigateUri="https://github.com/stash-and-bench/desktop/issues/new?template=feature_request.yml" />
+          </WrapPanel>
+        </StackPanel>
       </StackPanel>
     </Border>
   </ScrollViewer>

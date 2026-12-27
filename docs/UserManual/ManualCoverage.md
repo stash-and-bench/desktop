@@ -14,7 +14,7 @@ This is the maintainer checklist for the [user manual](README.md), updated again
 | [Photos and relationships](PhotosAndRelationships.md) | One processed photo; limits and pending states; read retry and processing cancellation; fit/actual size/zoom/pan controls; backup versus export; both relationship directions, candidate exclusions, duplicate types, and record-return trail. |
 | [Import and export](ImportAndExport.md) | Read-only preflight; missing-link opt-in; per-kit commits and retained partial results; retry accounting; error-report export; CSV versus eight-sheet Excel; atomic local saves, cancellation, and preservation claims. |
 | [Backup and restore](BackupAndRestore.md) | Effective destination and OneDrive preference; full database/photo coverage; external file restore; replacement warning; staged validation/upgrade, safety backup, cancellation, uncertain failure, and blocking restart requirement. |
-| [Settings](Settings.md) | Thirteen palettes, supported currencies and cached online rates, saved amount/code pairs, immediate session application, storage feedback, retry, recovery, and preferences separate from database backups. |
+| [Settings](Settings.md) | Thirteen palettes, supported currencies and cached online rates, saved amount/code pairs, immediate session application, storage feedback, retry, recovery, preferences separate from database backups, and GitHub feedback forms. |
 | [Troubleshooting](Troubleshooting.md) | Current filter terminology; validation and quick-action conflicts; photo retries; partial imports; settings recovery; startup diagnostics and selectable paths; destructive consequences and absent features. |
 
 Source checks use the actual views and controls in `src/StashAndBench.Desktop`, their view models and services, application validators/contracts, and focused tests. In particular, preserve the distinction between kit soft deletion and Workshop permanent deletion, and between a database backup and a one-way report export.
@@ -44,7 +44,7 @@ Images are PNGs in [images](images/). They render the application's actual Avalo
 | `relationship-editor.png` | Origin, type, candidates, and notes. |
 | `import-validation.png`, `import-results.png`, `export.png` | Validation before import, row errors/report action, and export coverage. |
 | `backup.png`, `restore-confirmation.png` | Backup selection and consequences of full-catalog replacement. |
-| `settings.png`, `settings-dark.png` | Themes, currencies, and preference storage. |
+| `settings.png`, `settings-dark.png` | Themes, currencies, preference storage, exchange rates, and GitHub feedback links. |
 | `startup-recovery.png` | Startup-failure guidance, paths, and diagnostic actions. |
 
 A screenshot is an example viewport, not an exhaustive view of a long page. Explain off-screen sections in the chapter instead of shrinking the interface until labels are unreadable. Keep alt text specific to the controls visible in each image. Do not add images of trivial actions that the prose already explains adequately.
