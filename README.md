@@ -18,6 +18,9 @@ management, maintenance history, stock and expiration states, and a 30-day
 Maintenance Due view. Tools and consumables can also be linked as required,
 replacement-part, recommended, or compatible.
 
+[Report a bug](https://github.com/stash-and-bench/desktop/issues/new?template=bug_report.yml) ·
+[Request a feature](https://github.com/stash-and-bench/desktop/issues/new?template=feature_request.yml)
+
 ## Features
 
 - Manage model kits with manufacturer, kit number, scale, type, status, seller,
