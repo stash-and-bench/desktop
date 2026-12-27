@@ -50,6 +50,10 @@ Search waits briefly before reloading results. Finish typing or clearing the fie
 
 Names are compared without regard to uppercase and lowercase. Search active and inactive entries, then rename or reactivate the existing value instead of adding another spelling of it.
 
+### The option to merge scales is missing or disabled
+
+In **Collection → Lookups → Scales**, select the active spelling you want to keep. Save or undo any pending rename. The other spelling must exist and have the same denominator, as in `1/24` and `1:24`. Check **Show inactive** and clear the search to inspect both rows. If the names or kit counts changed, select **Refresh** and [review the merge again](SummaryAndLookups.md#merge-scales).
+
 ### A category cannot be deleted
 
 The category is still assigned to one or more tools or consumables. Reassign those records first, or leave the category present and clear **Active** so it is omitted from normal new choices.
@@ -199,6 +203,7 @@ Keep the failing database and any SQLite sidecar files when investigating an upg
 | Action | Consequence | Recovery |
 | ------ | ----------- | -------- |
 | Move kit to trash | Changes status to Trashed. | Use **Restore to Stash**, or edit and choose another status. |
+| Merge scales | Moves all assigned kits, including Trash, and permanently removes the old spelling. | Rename the remaining scale to change its spelling. To recover the original split, restore a backup from before the merge. |
 | Delete tool | Permanently removes the tool, its maintenance, and its links; keeps consumables. | Restore a suitable database backup. |
 | Delete consumable | Permanently removes the item, its photo, and its links; keeps tools. | Restore a suitable database backup. |
 | Delete maintenance | Permanently removes one history record. | Restore a suitable database backup. |

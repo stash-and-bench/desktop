@@ -45,6 +45,8 @@ replacement-part, recommended, or compatible.
 - View collection totals plus actionable Workshop counts for active/broken
   tools, maintenance due, stock attention, and expiration attention.
 - Manage lookup values for manufacturers, scales, kit types, and sellers.
+- [Merge equivalent scales](docs/UserManual/SummaryAndLookups.md#merge-scales)
+  such as `1/24` and `1:24` while keeping your preferred spelling.
 - Import Scalemates "My stash" CSV exports.
 - Export model kits to CSV or the complete catalog and Workshop data to a
   multi-sheet Excel workbook.

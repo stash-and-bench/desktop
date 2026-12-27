@@ -62,15 +62,13 @@ These cards are shortcuts into existing lists. They do not change inventory reco
 - **Sellers**
 - **Kit Types / Kinds**
 
-Lookup values can be added, renamed, deactivated, and reactivated. They cannot be permanently deleted from this page.
+You can add, rename, deactivate and reactivate lookup values. [Merging equivalent scales](#merge-scales) is the only action here that permanently removes an entry.
 
 Manufacturers and sellers are also shared with tools and consumables. Changes refresh the affected inventory filters and editor choices, including pages you have already opened. Current filter and editor selections stay assigned to the same values when names or active states change.
 
 In **Lookups**, the **Kits** seller filter, and the kit, tool, and consumable editors, active sellers appear first, followed by any visible inactive sellers. Each group is alphabetical, ignoring capitalization. Sorting the **Kits** grid by **Seller** keeps all seller names in one alphabetical list regardless of status.
 
 Use **Search lookup values** to filter the selected type by name. Search ignores letter case and works together with **Show inactive**. The shown/total count describes the current results. The type list keeps separate active and inactive totals. Search preserves the order of scales and sellers.
-
-![Lookups with type selection, search, values, and selected-value editor](images/lookups.png)
 
 ## Add a lookup value
 
@@ -124,6 +122,21 @@ The denominator must be a positive whole number without leading zeroes. Spaces, 
 Recognized scales appear first by increasing denominator, so 1/24 appears before 1/35 and 1/72. Unrecognized non-empty text follows in text order; an empty value and then a missing value appear last where those values are present.
 
 The application does not rewrite a scale name to a different format.
+
+### Merge scales
+
+If **Summary** splits your kits between `1/24` and `1:24`, choose which spelling to keep. If you have only one entry and want to change its spelling, [rename it](#rename-a-lookup-value).
+
+1. Open **Collection → Lookups → Scales**. Search for `24` to see both spellings. Use **Show inactive** if needed.
+2. Select **1:24** to keep it. If it is inactive, select **Reactivate** first.
+3. Select **Merge 1/24 into 1:24**. Check the direction and the number of kits, including any in Trash. To keep `1/24` instead, cancel and select that row.
+4. Choose **Merge** to move the kits and permanently remove the old scale, or **Cancel** to leave both entries unchanged.
+
+![Scales filtered by 24 with 1:24 selected and the Merge 1/24 into 1:24 button visible](images/lookups.png)
+
+The old entry can be inactive or unused. The merge covers all kits assigned to it, even those hidden by filters. It preserves kit status, so **Summary** still excludes Trash. A filter on the removed scale switches to the spelling you kept.
+
+Only matching ratios in the two supported forms can merge. For example, `1/14`, `1/124` and `1/024` cannot merge into `1:24`. Startup, restore and [Scalemates imports](ImportAndExport.md#scalemates-field-mapping) reuse the existing spelling. If both spellings already exist, they remain separate until you merge them.
 
 ## Reference-data limitations
 

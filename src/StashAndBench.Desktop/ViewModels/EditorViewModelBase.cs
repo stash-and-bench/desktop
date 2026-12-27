@@ -34,6 +34,16 @@ public abstract class EditorViewModelBase : PageViewModelBase
         NotifyLifecycle();
     }
 
+    // A persisted lookup was merged. Only its saved identity changes, even in a dirty draft.
+    protected void RemapBaselineValue<T>(T previous, T replacement) where T : struct
+    {
+        if (_baseline is null) return;
+        var index = Array.IndexOf(_baseline, previous);
+        if (index < 0) return;
+        _baseline[index] = replacement;
+        OnPropertyChanged(nameof(IsDirty));
+    }
+
     protected void CompleteSave(Action notifySaved)
     {
         ++_saves;

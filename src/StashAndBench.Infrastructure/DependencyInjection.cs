@@ -46,6 +46,7 @@ public static class DependencyInjection
             services.AddSingleton<IDatabaseRestoreService, SqliteDatabaseRestoreService>();
             services.AddSingleton<IModelKitStore, EfModelKitStore>();
             services.AddSingleton<IModelKitSummaryStore, EfModelKitSummaryStore>();
+            services.AddSingleton<IScaleMergeStore, EfScaleMergeStore>();
             services.AddSingleton<IWorkshopStore, EfWorkshopStore>();
             services.AddSingleton<IConsumablePhotoStore, EfConsumablePhotoStore>();
             services.AddSingleton<IWorkshopReportingStore, EfWorkshopReportingStore>();

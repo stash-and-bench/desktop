@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StashAndBench.Domain.Entities;
+using StashAndBench.Domain.Scales;
 using System.Data;
 using System.Globalization;
 
@@ -544,7 +545,7 @@ public sealed class StashAndBenchDatabaseInitializer
 
     private static void SeedLookups(StashAndBenchDbContext dbContext)
     {
-        AddMissingLookups(dbContext.Scales, ScaleNames);
+        AddMissingLookups(dbContext.Scales, ScaleNames, ModelScaleParser.AlternateName);
         AddMissingLookups(dbContext.Manufacturers, ManufacturerNames);
         AddMissingLookups(dbContext.KitKinds, KitKindNames);
         AddMissingWorkshopCategories(dbContext.ToolCategories, ToolCategoryNames);
@@ -553,7 +554,8 @@ public sealed class StashAndBenchDatabaseInitializer
             ConsumableCategoryNames);
     }
 
-    private static void AddMissingLookups<TLookup>(DbSet<TLookup> lookups, IEnumerable<string> names)
+    private static void AddMissingLookups<TLookup>(DbSet<TLookup> lookups, IEnumerable<string> names,
+        Func<string, string?>? alternateName = null)
         where TLookup : LookupEntity, new()
     {
         var existingNames = lookups
@@ -563,6 +565,7 @@ public sealed class StashAndBenchDatabaseInitializer
 
         foreach (var name in names)
         {
+            if (alternateName?.Invoke(name) is { } alternate && existingNames.Contains(alternate)) continue;
             if (existingNames.Add(name))
             {
                 lookups.Add(new TLookup

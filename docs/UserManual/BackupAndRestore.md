@@ -54,6 +54,8 @@ Keep more than one recent backup. A synchronized OneDrive folder can provide ano
 
 > **Warning:** restore replaces the entire active catalog. It does not merge records or restore only selected items.
 
+If a backup contains only `1:24`, restore keeps that spelling when checking for the default `1/24`. A backup made before you [merged scales](SummaryAndLookups.md#merge-scales) can still contain both entries and their original kit assignments.
+
 1. Open **Backup**.
 2. Select **Refresh backups**.
 3. Select the `.db` file to restore from the list. To browse outside the backup folder, use **Restore from file…**; choosing a file opens the confirmation directly, so continue at step 6.

@@ -9,6 +9,10 @@ namespace StashAndBench.Domain.Scales;
 /// </summary>
 public static class ModelScaleParser
 {
+    /// <summary>Returns the only other valid spelling, without changing the stored name.</summary>
+    public static string? AlternateName(string value) =>
+        TryParseDenominator(value, out _) ? (value[1] == '/' ? "1:" : "1/") + value[2..] : null;
+
     public static bool TryParseDenominator(string? value, out int denominator)
     {
         denominator = default;

@@ -12,20 +12,34 @@ public sealed class LookupManagementService
     private readonly ILookupStore<Scale> _scales;
     private readonly ILookupStore<Seller> _sellers;
     private readonly ILookupStore<KitKind> _kitKinds;
+    private readonly IScaleMergeStore _scaleMerges;
 
     public LookupManagementService(
         ILookupStore<Manufacturer> manufacturers,
         ILookupStore<Scale> scales,
         ILookupStore<Seller> sellers,
-        ILookupStore<KitKind> kitKinds)
+        ILookupStore<KitKind> kitKinds,
+        IScaleMergeStore scaleMerges)
     {
         _manufacturers = manufacturers;
         _scales = scales;
         _sellers = sellers;
         _kitKinds = kitKinds;
+        _scaleMerges = scaleMerges;
     }
 
     private const int MaxNameLength = 100;
+
+    public Task<ScaleMergePreview?> PreviewScaleMergeAsync(LookupValueDto source, LookupValueDto target,
+        CancellationToken cancellationToken = default) =>
+        ScaleMergePreview.CanMerge(source, target)
+            ? _scaleMerges.PreviewAsync(source, target, cancellationToken)
+            : Task.FromResult<ScaleMergePreview?>(null);
+
+    public Task<bool> TryMergeScalesAsync(ScaleMergePreview preview, CancellationToken cancellationToken = default) =>
+        ScaleMergePreview.CanMerge(preview.Source, preview.Target)
+            ? _scaleMerges.TryMergeAsync(preview, cancellationToken)
+            : Task.FromResult(false);
 
     public Task<IReadOnlyList<LookupValueDto>> ListAsync(
         LookupType lookupType,

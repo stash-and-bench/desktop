@@ -6,6 +6,7 @@ using StashAndBench.Application.Lookups;
 using StashAndBench.Application.ModelKits;
 using StashAndBench.Application.Persistence;
 using StashAndBench.Domain.Enums;
+using StashAndBench.Domain.Scales;
 using StashAndBench.Domain.ValueObjects;
 
 namespace StashAndBench.Application.Import;
@@ -320,7 +321,9 @@ internal sealed class ScalematesCsvImporter
         }
 
         var cache = lookupCaches[lookupType];
-        if (cache.TryGetValue(trimmedName, out var existingId))
+        if (cache.TryGetValue(trimmedName, out var existingId)
+            || (lookupType == LookupType.Scale && ModelScaleParser.AlternateName(trimmedName) is { } alternate
+                && cache.TryGetValue(alternate, out existingId)))
         {
             return existingId;
         }

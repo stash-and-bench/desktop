@@ -22,6 +22,32 @@ namespace StashAndBench.Tests;
 public sealed class DatabaseRestoreTests
 {
     [Fact]
+    public async Task ScaleMerge_RestoringBackupDoesNotRecreateUnusedDefaultSpelling()
+    {
+        using var catalog = new TemporaryCatalog();
+        var lookups = catalog.Services.GetRequiredService<ILookupManagementService>();
+        var source = (await lookups.ListAsync(LookupType.Scale)).Single(scale => scale.Name == "1/24");
+        var target = (await lookups.CreateAsync(LookupType.Scale, "1:24")).Lookup!;
+        await using (var db = catalog.Factory.CreateDbContext())
+        {
+            db.ModelKits.Single().ScaleId = target.Id;
+            await db.SaveChangesAsync();
+        }
+        var preview = Assert.IsType<ScaleMergePreview>(await lookups.PreviewScaleMergeAsync(source, target));
+        Assert.Equal(0, preview.KitCount);
+        Assert.True(await lookups.TryMergeScalesAsync(preview));
+        var backup = await catalog.Services.GetRequiredService<IDatabaseBackupService>().BackupAsync(default);
+        Assert.True(backup.Succeeded);
+        await lookups.CreateAsync(LookupType.Scale, source.Name);
+        var result = await catalog.Restore.RestoreAsync(backup.BackupPath!, default);
+        Assert.True(result.Success, result.ErrorMessage);
+        await using var restarted = catalog.Open();
+        var scales = await restarted.GetRequiredService<ILookupManagementService>().ListAsync(LookupType.Scale);
+        Assert.DoesNotContain(scales, scale => scale.Name == source.Name);
+        Assert.Contains(scales, scale => scale.Id == target.Id && scale.Name == target.Name);
+    }
+
+    [Fact]
     public async Task BackupUsesLocalClockAndCollisionSuffixAndPreservesPersistedCatalog()
     {
         using var catalog = new TemporaryCatalog();

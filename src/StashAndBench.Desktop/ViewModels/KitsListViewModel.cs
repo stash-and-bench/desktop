@@ -211,10 +211,20 @@ public sealed partial class KitsListViewModel : PageViewModelBase
         }
     }
 
-    public async Task ReloadAsync(CancellationToken cancellationToken = default)
+    public async Task ReloadAsync(CancellationToken cancellationToken = default, ScaleMergePreview? merge = null)
     {
         ++_refreshVersion;
         _refreshDebounce?.Cancel();
+        if (merge is not null && SelectedScaleFilter?.Id == merge.Source.Id)
+        {
+            _suppressRefresh = true;
+            try
+            {
+                SelectedScaleFilter = Scales.FirstOrDefault(scale => scale.Id == merge.Target.Id)
+                    ?? new LookupItemDto(merge.Target.Id, merge.Target.Name, merge.Target.IsActive);
+            }
+            finally { _suppressRefresh = false; }
+        }
         if (!_isInitialized)
         {
             await InitializeAsync(cancellationToken);
