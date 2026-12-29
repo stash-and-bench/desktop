@@ -262,9 +262,9 @@ public sealed partial class ConsumablesListViewModel
     public bool CanChangeLevel => CanChangeInventory && IsApproximateLevel;
     public string QuantityRestrictionText => SelectedConsumableDetails?.CurrentQuantity switch
     {
-        0 => "Stock is zero. Add stock with +1 or Set before using -1 or Use one. Quantity cannot go below zero.",
-        < 1 => "-1 and Use one require at least 1 unit. For fractional stock, use Set. Quantity cannot go below zero.",
-        _ => "-1 and Use one subtract 1 in the displayed unit. Quantity cannot go below zero."
+        0 => "Stock is zero. Use +1 or Set to add stock.",
+        < 1 => "Single-unit reductions require at least 1 unit. Use Set for fractional stock.",
+        _ => "Use Set to enter a specific quantity, including fractions."
     };
 
     public bool HasConsumables => Consumables.Count > 0;

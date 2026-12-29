@@ -37,6 +37,7 @@ public sealed partial class EditorLifecycleTests
         kits.InitializeAsync().GetAwaiter().GetResult();
         kits.SelectedKit = kits.Kits.Single(kit => kit.Id == 1);
         PumpUntil(() => kits.SelectedKitDetails is not null);
+        var inventory = services.GetRequiredService<InventoryViewModel>();
         var consumables = services.GetRequiredService<ConsumablesListViewModel>();
         consumables.OpenConsumableDetailsAsync(1).GetAwaiter().GetResult();
         var tools = services.GetRequiredService<ToolsListViewModel>();
@@ -55,8 +56,10 @@ public sealed partial class EditorLifecycleTests
             {
                 settings.SelectedTheme = settings.Themes.Single(item => item.Theme == option.Theme);
                 Show(new KitsPage(), kits, NavigationPageKey.Kits, "kits");
-                Show(new ConsumablesPage(), consumables, NavigationPageKey.Consumables, "consumables");
-                Show(new ToolsPage(), tools, NavigationPageKey.Tools, "tools");
+                inventory.ActivateAsync(InventoryScope.Materials).GetAwaiter().GetResult();
+                Show(new InventoryPage(), inventory, NavigationPageKey.Inventory, "consumables");
+                inventory.ActivateAsync(InventoryScope.Tools).GetAwaiter().GetResult();
+                Show(new InventoryPage(), inventory, NavigationPageKey.Inventory, "tools");
                 Show(new SummaryPage(), summary, NavigationPageKey.Summary, "summary");
                 Show(new KitEditForm(), editor, NavigationPageKey.AddKit, "editor");
                 Show(new SettingsPage(), settings, NavigationPageKey.Settings, "settings");

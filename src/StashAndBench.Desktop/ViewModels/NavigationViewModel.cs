@@ -378,6 +378,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         var version = ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
+        _inventory.IsOpeningLink = false;
         if (ReferenceEquals(CurrentPage, page) && load is null)
         {
             if (page is SettingsViewModel)
@@ -400,6 +401,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
             finally { _confirmingDeparture = false; }
             if (!leave || version != _navigationVersion) return false;
             current.EndSession();
+            _inventory.LinkEditor = null;
             _locationReturnEditor = null;
             _locationReturnOwner = null;
             if (SelectedItem?.Page == current)
@@ -514,15 +516,18 @@ public sealed partial class NavigationViewModel : ViewModelBase
         ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
+        _inventory.IsOpeningLink = false;
         if (DepartureEditor is not { } editor) return true;
         if (!await editor.CanLeaveAsync(_dialogs, "close the application")) return false;
         editor.EndSession();
+        _inventory.LinkEditor = null;
         _locationReturnEditor = null;
         _locationReturnOwner = null;
         return true;
     }
 
-    private EditorViewModelBase? DepartureEditor => CurrentPage as EditorViewModelBase ?? _locationReturnEditor;
+    private EditorViewModelBase? DepartureEditor => CurrentPage as EditorViewModelBase
+        ?? _inventory.LinkEditor ?? _locationReturnEditor;
 
     public async Task<bool> OpenWorkshopLookupsAsync(WorkshopLookupType? lookupType = null,
         NavigationPageKey returnPage = NavigationPageKey.Inventory)
@@ -727,13 +732,37 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
+    private async Task<bool> OpenLinkAsync(Func<Task<bool>> load)
+    {
+        if (CurrentPage != _inventory || !_inventory.CanBrowse || _confirmingDeparture) return false;
+        var version = ++_navigationVersion;
+        _openingEditor?.EndSession();
+        _openingEditor = _relationshipEditor;
+        _inventory.IsOpeningLink = true;
+        try
+        {
+            if (!await load() || version != _navigationVersion) return false;
+            _inventory.LinkEditor = _relationshipEditor;
+            return true;
+        }
+        finally
+        {
+            if (version == _navigationVersion)
+            {
+                _openingEditor = null;
+                _inventory.IsOpeningLink = false;
+                if (!_inventory.IsLinking) _relationshipEditor.EndSession();
+            }
+        }
+    }
+
     private async void OnAddConsumableRelationshipRequested(
         object? sender,
         int toolId)
     {
         try
         {
-            await OpenEditorAsync(_relationshipEditor,
+            await OpenLinkAsync(
                 () => _relationshipEditor.StartAddForToolAsync(toolId,
                     _tools.SelectedToolDetails?.Name ?? "Selected tool"));
         }
@@ -749,7 +778,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         object? sender,
         ToolConsumableRelationshipDto relationship)
     {
-        RunNavigationTask(() => OpenEditorAsync(_relationshipEditor,
+        RunNavigationTask(() => OpenLinkAsync(
             () => _relationshipEditor.StartEditAsync(relationship, RelationshipEditorOrigin.Tool)),
             "Could not open relationship editor");
     }
@@ -776,10 +805,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await OpenEditorAsync(_relationshipEditor,
+            await OpenLinkAsync(
                 () => _relationshipEditor.StartAddForConsumableAsync(consumableId,
-                    _consumables.SelectedConsumableDetails?.Name ?? "Selected material"),
-                NavigationPageKey.Consumables);
+                    _consumables.SelectedConsumableDetails?.Name ?? "Selected material"));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -793,9 +821,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         object? sender,
         ToolConsumableRelationshipDto relationship)
     {
-        RunNavigationTask(() => OpenEditorAsync(_relationshipEditor,
-            () => _relationshipEditor.StartEditAsync(relationship, RelationshipEditorOrigin.Consumable),
-            NavigationPageKey.Consumables), "Could not open relationship editor");
+        RunNavigationTask(() => OpenLinkAsync(
+            () => _relationshipEditor.StartEditAsync(relationship, RelationshipEditorOrigin.Consumable)), "Could not open relationship editor");
     }
 
     private async void OnConsumableToolOpenRequested(
@@ -814,56 +841,19 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
-    private async void OnRelationshipSaved(
-        object? sender,
-        ToolConsumableRelationshipSavedEventArgs e)
-    {
-        try
-        {
-            if (e.Origin == RelationshipEditorOrigin.Tool)
-            {
-                await OpenWorkshopRecordAsync(NavigationPageKey.Tools, e.ToolId);
-            }
-            else
-            {
-                await OpenWorkshopRecordAsync(NavigationPageKey.Consumables, e.ConsumableId);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await ShowNavigationErrorAsync(
-                "Could not reopen relationship details",
-                ex);
-        }
-    }
+    private void OnRelationshipSaved(object? sender, ToolConsumableRelationshipSavedEventArgs e) =>
+        ReturnFromLink(e.Origin, e.ToolId, e.ConsumableId);
 
-    private async void OnRelationshipCanceled(
-        object? sender,
-        ToolConsumableRelationshipCanceledEventArgs e)
+    private void OnRelationshipCanceled(object? sender, ToolConsumableRelationshipCanceledEventArgs e) =>
+        ReturnFromLink(e.Origin, e.ToolId, e.ConsumableId);
+
+    private void ReturnFromLink(RelationshipEditorOrigin origin, int toolId, int materialId)
     {
-        try
-        {
-            if (e.Origin == RelationshipEditorOrigin.Tool)
-            {
-                if (e.ToolId > 0)
-                {
-                    await OpenWorkshopRecordAsync(NavigationPageKey.Tools, e.ToolId);
-                }
-            }
-            else
-            {
-                if (e.ConsumableId > 0)
-                {
-                    await OpenWorkshopRecordAsync(NavigationPageKey.Consumables, e.ConsumableId);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await ShowNavigationErrorAsync(
-                "Could not reopen relationship details",
-                ex);
-        }
+        if (!_inventory.IsLinking) return;
+        var fromTool = origin == RelationshipEditorOrigin.Tool;
+        RunNavigationTask(() => OpenWorkshopRecordAsync(
+            fromTool ? NavigationPageKey.Tools : NavigationPageKey.Consumables, fromTool ? toolId : materialId),
+            "Could not reopen linked item details");
     }
 
     private async void OnToolSaved(object? sender, int toolId)

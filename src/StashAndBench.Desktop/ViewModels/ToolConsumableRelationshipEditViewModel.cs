@@ -122,7 +122,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         + "the same pair can use another type.";
 
     public string SaveButtonText =>
-        _isEditMode ? "Save relationship" : "Add relationship";
+        _isEditMode ? "Save changes" : ShowsConsumableCandidates ? "Link material" : "Link tool";
 
     public string SearchPlaceholder => ShowsConsumableCandidates
         ? "Name, manufacturer, or product code"
@@ -576,7 +576,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
 
     private void UpdatePageText()
     {
-        Title = _isEditMode ? "Edit Relationship" : "Add Relationship";
+        Title = _isEditMode ? "Edit link" : ShowsConsumableCandidates ? "Link material" : "Link tool";
         Subtitle = _isEditMode
             ? "Update relationship type or notes"
             : "Connect a tool and material";

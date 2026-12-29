@@ -37,7 +37,7 @@
           <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding Location}">
             <TextBlock Text="Storage location" Classes="field-label" />
             <controls:WheelComboBox ItemsSource="{Binding Locations}" SelectedItem="{Binding Location}" HorizontalAlignment="Stretch" AutomationProperties.Name="Storage location">
-              <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+              <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
             </controls:WheelComboBox>
           </StackPanel>
           <StackPanel Classes="filter-cell">
@@ -76,7 +76,7 @@
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="125" />
               <DataGridTextColumn Header="Quantity" Binding="{Binding Amount}" Width="115" />
-              <DataGridTemplateColumn Header="Actions" Width="115">
+              <DataGridTemplateColumn Header="Actions" Width="132">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <StackPanel Orientation="Horizontal" Spacing="4">
@@ -93,7 +93,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="155" />
+              <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="190" />
               <DataGridTextColumn Header="Storage" Binding="{Binding Storage}" Width="145" />
               <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="140" />
               <DataGridTextColumn Header="Product code" Binding="{Binding ProductCode}" Width="115" />

@@ -155,8 +155,13 @@ public sealed partial class EditorLifecycleTests
                 foreach (var theme in Enum.GetValues<ApplicationTheme>())
                 {
                     Assert.True(themes.ApplyTheme(theme).IsSaved);
+                    var sections = page.GetLogicalDescendants().OfType<Expander>()
+                        .Where(section => section.Classes.Contains("optional")).ToArray();
+                    foreach (var section in sections) section.IsExpanded = false;
                     foreach (var width in new[] { 640, 1180, 760, 640 })
                     {
+                        if (width == 1180)
+                            foreach (var section in sections) section.IsExpanded = true;
                         Resize(width, shell.MinHeight);
                         var footer = page.GetLogicalDescendants().OfType<Border>()
                             .Single(border => border.Classes.Contains("form-actions"));
@@ -167,7 +172,8 @@ public sealed partial class EditorLifecycleTests
                         Assert.InRange(point.Y, 0, page.Bounds.Height - save.Bounds.Height + 1);
                         foreach (var grid in page.GetLogicalDescendants().OfType<ResponsiveFormGrid>())
                         {
-                            if (!grid.IsEffectivelyVisible) continue;
+                            if (!grid.IsEffectivelyVisible ||
+                                grid.GetLogicalAncestors().OfType<Expander>().Any(section => !section.IsExpanded)) continue;
                             if (grid.Bounds.Width < grid.Breakpoint)
                                 Assert.Single(grid.ColumnDefinitions);
                             else Assert.True(grid.ColumnDefinitions.Count >= 2);
@@ -184,6 +190,7 @@ public sealed partial class EditorLifecycleTests
                         }
                     }
 
+                    foreach (var section in sections) section.IsExpanded = false;
                     // DPI changes pixel density; layout uses logical sizes. Also exercise the
                     // small logical viewport of a 1920x1080 desktop at each scale.
                     foreach (var scale in new[] { 1.25, 1.5, 1.75, 2.0 })
@@ -219,6 +226,7 @@ public sealed partial class EditorLifecycleTests
             VerifyManagerLayouts(shell, fixture);
             VerifyPageAccelerators(shell);
             VerifyInventoryKeyboard(shell);
+            VerifyInventoryActions(shell);
         }
         finally
         {
@@ -432,6 +440,61 @@ public sealed partial class EditorLifecycleTests
         PageKeyboard.SetSaveCommand(page, new RelayCommand(() => saveCount++, () => false));
         SendKey(search, Key.S, KeyModifiers.Control);
         Assert.Equal(1, saveCount);
+    }
+
+    private static void VerifyInventoryActions(MainWindow shell)
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        navigation.NavigateToPageAsync(NavigationPageKey.Inventory).GetAwaiter().GetResult();
+        shell.Width = shell.MinWidth;
+        shell.Height = shell.MinHeight;
+        var page = new InventoryPage { DataContext = inventory };
+        shell.FindControl<Border>("PageContentBorder")!.Child = page;
+        Dispatcher.UIThread.RunJobs();
+        shell.UpdateLayout();
+        var list = page.GetVisualDescendants().OfType<AllItemsView>().Single();
+        var grid = list.FindControl<DataGrid>("ItemsGrid")!;
+        Assert.True(grid.Columns.Take(4).Sum(column => column.ActualWidth) <= grid.Bounds.Width);
+        var add = Assert.IsType<MenuFlyout>(list.FindControl<Button>("AddButton")!.Flyout);
+        Assert.True(SendKey(grid, Key.N, KeyModifiers.Control).Handled);
+        Assert.True(add.IsOpen);
+        var choices = add.Items.OfType<MenuItem>().ToArray();
+        Assert.Same(inventory.Tools.NewToolCommand, choices[0].Command);
+        Assert.Same(inventory.Materials.NewConsumableCommand, choices[1].Command);
+        add.Hide();
+
+        inventory.OpenAsync(new InventoryKey(InventoryScope.Tools, 1)).GetAwaiter().GetResult();
+        inventory.Tools.AddConsumableRelationshipCommand.Execute(null);
+        PumpUntil(() => inventory.IsLinking);
+        Dispatcher.UIThread.RunJobs();
+        var link = page.GetVisualDescendants().OfType<ToolConsumableRelationshipEditPage>().Single();
+        var search = link.GetVisualDescendants().OfType<TextBox>().Single(box => box.Classes.Contains("search-input"));
+        Assert.True(SendKey(search, Key.F, KeyModifiers.Control).Handled);
+        Assert.True(SendKey(search, Key.S, KeyModifiers.Control).Handled);
+        PumpUntil(() => !inventory.LinkEditor!.SaveCommand.IsRunning);
+        Assert.NotNull(inventory.LinkEditor?.CandidateValidationMessage);
+        SendKey(search, Key.Escape);
+        PumpUntil(() => inventory.CanBrowse);
+        Assert.Equal(1, inventory.Tools.SelectedToolDetails?.Id);
+
+        var editor = fixture.Services.GetRequiredService<ToolEditViewModel>();
+        editor.StartNewAsync().GetAwaiter().GetResult();
+        var form = new ToolEditPage { DataContext = editor };
+        shell.FindControl<Border>("PageContentBorder")!.Child = form;
+        Dispatcher.UIThread.RunJobs();
+        var product = form.GetLogicalDescendants().OfType<Expander>()
+            .Single(section => Equals(section.Header, "Product details and condition"));
+        Assert.False(product.IsExpanded);
+        editor.Name = "Airbrush";
+        editor.SelectedCategory = editor.Categories.First();
+        editor.QuantityText = "-1";
+        editor.SaveCommand.Execute(null);
+        PumpUntil(() => product.IsExpanded);
+        Assert.Contains(product.GetVisualDescendants().OfType<TextBox>(), input =>
+            input.Text == "-1" && input.IsEffectivelyVisible);
+        editor.EndSession();
     }
 
     private static void VerifyInventoryKeyboard(MainWindow shell)

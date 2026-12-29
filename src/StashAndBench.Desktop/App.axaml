@@ -37,9 +37,6 @@
     <DataTemplate DataType="{x:Type vm:WorkshopLookupsViewModel}">
       <views:WorkshopLookupsPage />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:ToolConsumableRelationshipEditViewModel}">
-      <views:ToolConsumableRelationshipEditPage />
-    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ImportViewModel}">
       <views:ImportPage />
     </DataTemplate>

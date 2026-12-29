@@ -21,7 +21,8 @@ public sealed partial class AllItemsView : UserControl
         SizeChanged += (_, _) => LayoutPanes();
         AttachedToVisualTree += (_, _) =>
         {
-            _inventory = (InventoryViewModel)DataContext!;
+            if (DataContext is not InventoryViewModel inventory) return;
+            _inventory = inventory;
             _inventory.PropertyChanged += Changed;
             _inventory.AddRequested += OpenAdd;
             ShowDetails();
@@ -58,6 +59,11 @@ public sealed partial class AllItemsView : UserControl
     {
         var open = _inventory?.IsDetailsOpen == true;
         Filters.Columns = Bounds.Width < 900 ? 2 : 4;
+        // Fit the most common actions alongside the name at the 640 px window minimum.
+        var narrow = Bounds.Width < 940;
+        ItemsGrid.Columns[0].Width = new DataGridLength(narrow ? 178 : 225);
+        ItemsGrid.Columns[1].Width = new DataGridLength(narrow ? 114 : 125);
+        ItemsGrid.Columns[2].Width = new DataGridLength(narrow ? 102 : 115);
         CollectionPanel.IsVisible = !Compact || !open;
         DetailsPanel.IsVisible = !Compact || open;
         CloseDetails.IsVisible = Compact;
@@ -74,7 +80,8 @@ public sealed partial class AllItemsView : UserControl
 
     private void EditRow(object? sender, TappedEventArgs e)
     {
-        if (e.Source is Control source && source.FindAncestorOfType<DataGridRow>()?.DataContext is InventoryRow row)
+        if (e.Source is Control source && source is not Button && source.FindAncestorOfType<Button>() is null
+            && source.FindAncestorOfType<DataGridRow>()?.DataContext is InventoryRow row)
             _inventory?.EditCommand.Execute(row);
     }
 

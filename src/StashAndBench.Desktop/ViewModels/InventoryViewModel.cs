@@ -63,6 +63,17 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         _clock = clock;
     }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLinking), nameof(CanBrowse))]
+    private ToolConsumableRelationshipEditViewModel? linkEditor;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanBrowse))]
+    private bool isOpeningLink;
+
+    public bool IsLinking => LinkEditor is not null;
+    public bool CanBrowse => !IsLinking && !IsOpeningLink;
+
     public ToolsListViewModel Tools { get; }
     public ConsumablesListViewModel Materials { get; }
     public ObservableCollection<LookupItemDto> Manufacturers { get; } = [];
@@ -163,8 +174,17 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             await Materials.OpenConsumableDetailsAsync(key.Id);
             return Materials.SelectedConsumableDetails?.Id == key.Id;
         }
+        var previous = Displayed;
+        var wasOpen = IsDetailsOpen;
         SelectSilently(Rows.FirstOrDefault(row => row.Key == key));
-        return await DisplayAsync(key, true);
+        var version = _selectionVersion + 1;
+        if (await DisplayAsync(key, true)) return true;
+        if (version == _selectionVersion && previous != key)
+        {
+            SelectSilently(Rows.FirstOrDefault(row => row.Key == previous));
+            await DisplayAsync(previous, wasOpen);
+        }
+        return false;
     }
 
     private async Task<bool> DisplayAsync(InventoryKey? key, bool open)
@@ -210,6 +230,15 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public async Task ActivateAsync(InventoryScope next, bool shareFilters = false)
     {
+        var previous = Scope;
+        var key = previous switch
+        {
+            InventoryScope.Tools when Tools.SelectedToolDetails is { } tool => new InventoryKey(previous, tool.Id),
+            InventoryScope.Materials when Materials.SelectedConsumableDetails is { } material => new InventoryKey(previous, material.Id),
+            InventoryScope.All => Displayed,
+            _ => null
+        };
+        var detailsOpen = IsTools ? Tools.IsDetailsOpen : IsMaterials ? Materials.IsDetailsOpen : IsDetailsOpen;
         var search = IsTools ? Tools.SearchText : IsMaterials ? Materials.SearchText : SearchText;
         var maker = IsTools ? Tools.SelectedManufacturerFilter : IsMaterials ? Materials.SelectedManufacturerFilter : Manufacturer;
         var place = IsTools ? Tools.SelectedStorageLocationFilter : IsMaterials ? Materials.SelectedStorageLocationFilter : Location;
@@ -218,17 +247,38 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         {
             if (next == InventoryScope.Tools) Tools.ApplySharedFilters(search, maker, place);
             else if (next == InventoryScope.Materials) Materials.ApplySharedFilters(search, maker, place);
-            else (SearchText, Manufacturer, Location) = (search, maker, place);
+            else
+            {
+                (SearchText, Manufacturer, Location) = (search, maker, place);
+                if (previous != next)
+                {
+                    SelectSilently(null);
+                    _outside = null;
+                    IsDetailsOpen = detailsOpen;
+                }
+            }
         }
         Scope = next;
         _active = true;
         if (IsAll)
         {
             Tools.RefreshInventory = Materials.RefreshInventory = RefreshMixedAsync;
-            await RefreshMixedAsync(default);
+            await RefreshMixedAsync(default, shareFilters ? key : null);
         }
         else if (IsTools) await Tools.ReloadAsync();
         else await Materials.ReloadAsync();
+
+        if (!shareFilters || previous == next || Scope != next || key?.Kind != next) return;
+        if (IsTools && Tools.Tools.Any(item => item.Id == key.Value.Id))
+        {
+            await Tools.OpenToolDetailsAsync(key.Value.Id);
+            Tools.IsDetailsOpen = detailsOpen;
+        }
+        if (IsMaterials && Materials.Consumables.Any(item => item.Id == key.Value.Id))
+        {
+            await Materials.OpenConsumableDetailsAsync(key.Value.Id);
+            Materials.IsDetailsOpen = detailsOpen;
+        }
     }
 
     [RelayCommand]
@@ -238,7 +288,9 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         return RefreshMixedAsync(token);
     }
 
-    private async Task RefreshMixedAsync(CancellationToken token)
+    private Task RefreshMixedAsync(CancellationToken token) => RefreshMixedAsync(token, null);
+
+    private async Task RefreshMixedAsync(CancellationToken token, InventoryKey? enteringSelection)
     {
         var version = ++_version;
         var text = SearchText;
@@ -258,7 +310,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             if (version != _version || token.IsCancellationRequested) return;
             var items = tools.Result.Select(InventoryRow.From).Concat(materials.Result.Select(InventoryRow.From));
             var rows = Sort(items).ToArray();
-            var key = Selected?.Key ?? _outside;
+            var key = Selected?.Key ?? _outside ?? enteringSelection;
             var selected = rows.FirstOrDefault(r => r.Key == key);
             _publishing = true;
             try

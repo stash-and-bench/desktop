@@ -18,6 +18,11 @@
         <Button Margin="0,0,0,4" Content="Expiring soon" Command="{Binding PresetCommand}" CommandParameter="{x:Static vm:WorkshopSummaryNavigationTarget.ExpiringSoonConsumables}" />
       </WrapPanel>
     </WrapPanel>
-    <ContentControl Grid.Row="1" x:Name="ScopeHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    <Grid Grid.Row="1" x:Name="Body" ColumnDefinitions="*,0">
+      <ContentControl x:Name="ScopeHost" IsEnabled="{Binding CanBrowse}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      <Border Background="Transparent" IsVisible="{Binding IsLinking}" PointerPressed="TryLeaveLink" />
+      <ProgressBar IsVisible="{Binding IsOpeningLink}" IsIndeterminate="True" Classes="page-progress" VerticalAlignment="Top" />
+      <Border Grid.Column="1" x:Name="LinkHost" Classes="card" Padding="12" IsVisible="{Binding IsLinking}" />
+    </Grid>
   </Grid>
 </UserControl>

@@ -2,6 +2,7 @@
     x:Class="StashAndBench.Desktop.Views.ConsumableEditPage"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="using:Avalonia.Data.Converters"
     xmlns:controls="using:StashAndBench.Desktop.Controls"
     controls:PageKeyboard.IsEnabled="True"
     controls:PageKeyboard.SaveCommand="{Binding SaveCommand}">
@@ -34,14 +35,14 @@
               <StackPanel Spacing="5">
                 <TextBlock Text="Name *" Classes="field-label" />
                 <TextBox Text="{Binding Name}" Classes="initial-focus form-input" MaxLength="200" AutomationProperties.Name="Name *" AutomationProperties.HelpText="{Binding NameValidationMessage}" />
-                <TextBlock Text="{Binding NameValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding NameValidationMessage}" Classes="validation" IsVisible="{Binding NameValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="5">
                 <TextBlock Text="Category *" Classes="field-label" />
                 <controls:WheelComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" Classes="form-input" AutomationProperties.Name="Category *" AutomationProperties.HelpText="{Binding CategoryValidationMessage}">
                   <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
                 </controls:WheelComboBox>
-                <TextBlock Text="{Binding CategoryValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding CategoryValidationMessage}" Classes="validation" IsVisible="{Binding CategoryValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
 
               <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="5">
@@ -67,7 +68,7 @@
                 <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
               </controls:WheelComboBox>
               <TextBlock Text="{Binding TrackingHelpText}" Classes="muted" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding TrackingValidationMessage}" Classes="validation" />
+              <TextBlock Text="{Binding TrackingValidationMessage}" Classes="validation" IsVisible="{Binding TrackingValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
 
             <TextBlock Text="Correct the retained stock values below. Your tracking mode stays unchanged." Classes="caption" TextWrapping="Wrap" IsVisible="{Binding HasInactiveStockError}" />
@@ -75,29 +76,29 @@
               <StackPanel Spacing="5">
                 <TextBlock Text="Current quantity *" Classes="field-label" />
                 <TextBox Text="{Binding CurrentQuantityText}" Classes="form-input" AutomationProperties.Name="Current quantity *" AutomationProperties.HelpText="{Binding CurrentQuantityValidationMessage}" />
-                <TextBlock Text="{Binding CurrentQuantityValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding CurrentQuantityValidationMessage}" Classes="validation" IsVisible="{Binding CurrentQuantityValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="5">
                 <TextBlock Text="Quantity unit *" Classes="field-label" />
                 <controls:WheelComboBox ItemsSource="{Binding QuantityUnits}" SelectedItem="{Binding SelectedQuantityUnit}" Classes="form-input" AutomationProperties.Name="Quantity unit *" AutomationProperties.HelpText="{Binding QuantityUnitValidationMessage}">
                   <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
                 </controls:WheelComboBox>
-                <TextBlock Text="{Binding QuantityUnitValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding QuantityUnitValidationMessage}" Classes="validation" IsVisible="{Binding QuantityUnitValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Grid.Row="1" Spacing="5">
                 <TextBlock Text="Minimum quantity" Classes="field-label" />
                 <TextBox Text="{Binding MinimumQuantityText}" Classes="form-input" AutomationProperties.Name="Minimum quantity" AutomationProperties.HelpText="{Binding MinimumQuantityValidationMessage}" />
-                <TextBlock Text="{Binding MinimumQuantityValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding MinimumQuantityValidationMessage}" Classes="validation" IsVisible="{Binding MinimumQuantityValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
                 <TextBlock Text="Target quantity" Classes="field-label" />
                 <TextBox Text="{Binding TargetQuantityText}" Classes="form-input" AutomationProperties.Name="Target quantity" AutomationProperties.HelpText="{Binding TargetQuantityValidationMessage}" />
-                <TextBlock Text="{Binding TargetQuantityValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding TargetQuantityValidationMessage}" Classes="validation" IsVisible="{Binding TargetQuantityValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="5">
                 <TextBlock Text="Package size" Classes="field-label" />
                 <TextBox Text="{Binding PackageSizeText}" Classes="form-input" AutomationProperties.Name="Package size" AutomationProperties.HelpText="{Binding PackageSizeValidationMessage}" />
-                <TextBlock Text="{Binding PackageSizeValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding PackageSizeValidationMessage}" Classes="validation" IsVisible="{Binding PackageSizeValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
             </controls:ResponsiveFormGrid>
 
@@ -107,18 +108,15 @@
                 <controls:WheelComboBox ItemsSource="{Binding ApproximateLevels}" SelectedItem="{Binding SelectedApproximateLevel}" Classes="form-input" AutomationProperties.Name="Approximate level *" AutomationProperties.HelpText="{Binding ApproximateLevelValidationMessage}">
                   <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
                 </controls:WheelComboBox>
-                <TextBlock Text="{Binding ApproximateLevelValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding ApproximateLevelValidationMessage}" Classes="validation" IsVisible="{Binding ApproximateLevelValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="5">
                 <TextBlock Text="Package size" Classes="field-label" />
                 <TextBox Text="{Binding PackageSizeText}" Classes="form-input" AutomationProperties.Name="Package size" AutomationProperties.HelpText="{Binding PackageSizeValidationMessage}" />
-                <TextBlock Text="{Binding PackageSizeValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding PackageSizeValidationMessage}" Classes="validation" IsVisible="{Binding PackageSizeValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
             </controls:ResponsiveFormGrid>
 
-            <Border IsVisible="{Binding IsNotTracked}" Classes="empty-state" Padding="12">
-              <TextBlock Text="This item will not participate in stock-status or low-stock calculations. Values entered in other modes remain preserved." Classes="muted" TextWrapping="Wrap" />
-            </Border>
           </StackPanel>
         </Border>
 
@@ -148,14 +146,14 @@
               <StackPanel Spacing="5">
                 <TextBlock Text="Product URL" Classes="field-label" />
                 <TextBox Text="{Binding ProductUrl}" Classes="form-input" MaxLength="2048" AutomationProperties.Name="Product URL" AutomationProperties.HelpText="{Binding ProductUrlValidationMessage}" />
-                <TextBlock Text="{Binding ProductUrlValidationMessage}" Classes="validation" />
+                <TextBlock Text="{Binding ProductUrlValidationMessage}" Classes="validation" IsVisible="{Binding ProductUrlValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <controls:ResponsiveFormGrid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                 <StackPanel Spacing="5"><TextBlock Text="Purchase date" Classes="field-label" /><DatePicker SelectedDate="{Binding PurchaseDate}" AutomationProperties.Name="Purchase date" /></StackPanel>
                 <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Opened date" Classes="field-label" /><DatePicker SelectedDate="{Binding OpenedDate}" AutomationProperties.Name="Opened date" /></StackPanel>
                 <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="Expiration date" Classes="field-label" /><DatePicker SelectedDate="{Binding ExpirationDate}" AutomationProperties.Name="Expiration date" /></StackPanel>
               </controls:ResponsiveFormGrid>
-              <TextBlock Text="{Binding LifecycleValidationMessage}" Classes="validation" />
+              <TextBlock Text="{Binding LifecycleValidationMessage}" Classes="validation" IsVisible="{Binding LifecycleValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
           </Border>
         </Expander>
@@ -185,14 +183,14 @@
                     <Button Grid.Column="1" Content="Clear" Command="{Binding ClearOriginalCostCurrencyCommand}" />
                   </Grid>
                 </StackPanel>
-                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OriginalCostValidationMessage}" Classes="validation" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding OriginalCostValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
                 <controls:ResponsiveFormGrid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*" ColumnSpacing="12">
                   <StackPanel Spacing="5"><TextBlock Text="Cost USD" Classes="field-label" /><TextBox Text="{Binding CostUsdText}" Classes="form-input" AutomationProperties.Name="Cost USD" /></StackPanel>
                   <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Cost EUR" Classes="field-label" /><TextBox Text="{Binding CostEurText}" Classes="form-input" AutomationProperties.Name="Cost EUR" /></StackPanel>
                   <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" /><TextBox Text="{Binding CostLocalText}" Classes="form-input" AutomationProperties.Name="{Binding LocalCurrencyCostLabel}" /></StackPanel>
                 </controls:ResponsiveFormGrid>
               </controls:ResponsiveFormGrid>
-              <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" />
+              <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding ConvertedCostValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               <Button Content="Recalculate using preferred currency" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
               <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
               <HyperlinkButton Content="Rates By Exchange Rate API" NavigateUri="https://www.exchangerate-api.com" HorizontalAlignment="Left" Padding="0" />
@@ -239,7 +237,7 @@
               <TextBlock Text="{Binding PhotoStatusText}" Classes="caption" />
               <TextBlock
                   Text="{Binding PhotoValidationMessage}"
-                  Classes="validation"
+                  Classes="validation" IsVisible="{Binding PhotoValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                   TextWrapping="Wrap" />
               <WrapPanel>
                 <Button
@@ -285,7 +283,7 @@
     </ScrollViewer>
     <Border Grid.Row="2" Classes="form-actions">
       <StackPanel Spacing="8">
-        <TextBlock Text="{Binding FormValidationMessage}" Classes="validation" TextWrapping="Wrap"
+        <TextBlock Text="{Binding FormValidationMessage}" Classes="validation" IsVisible="{Binding FormValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"
             AutomationProperties.LiveSetting="Polite" />
         <WrapPanel HorizontalAlignment="Right">
           <Button Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,0" />

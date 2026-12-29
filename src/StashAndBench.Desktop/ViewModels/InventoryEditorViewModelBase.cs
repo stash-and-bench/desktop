@@ -3,9 +3,10 @@ using CommunityToolkit.Mvvm.Input;
 namespace StashAndBench.Desktop.ViewModels;
 
 /// <summary>Both save actions share validation, exclusive persistence and the editor session guard.</summary>
-public abstract partial class InventoryEditorViewModelBase(string title, string subtitle)
-    : EditorViewModelBase(title, subtitle)
+public abstract partial class InventoryEditorViewModelBase : EditorViewModelBase
 {
+    protected InventoryEditorViewModelBase(string title, string subtitle) : base(title, subtitle) { }
+
     private bool _submitting;
 
     public event EventHandler<int>? Saved;

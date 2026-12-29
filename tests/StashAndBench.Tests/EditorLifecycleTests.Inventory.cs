@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using StashAndBench.Application.ConsumablePhotos;
+using StashAndBench.Application.Workshop;
+using StashAndBench.Desktop.Services;
+using StashAndBench.Desktop.ViewModels;
 using StashAndBench.Domain.Entities;
 using StashAndBench.Domain.Enums;
 using StashAndBench.Infrastructure.Persistence;
-using Microsoft.Extensions.DependencyInjection;
-using StashAndBench.Application.Workshop;
-using StashAndBench.Desktop.ViewModels;
 
 namespace StashAndBench.Tests;
 
@@ -39,6 +40,29 @@ public sealed partial class EditorLifecycleTests
         Assert.True(await inventory.OpenAsync(material));
         Assert.True(inventory.OutsideFilters);
         Assert.Equal("Tool", inventory.SearchText);
+    }
+
+    [Fact]
+    public async Task Inventory_ScopeSwitchKeepsSharedSearchAndSelectionWithoutMixingCategories()
+    {
+        using var fixture = new Fixture();
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        inventory.SearchText = "o";
+        await inventory.ActivateAsync(InventoryScope.All);
+        Assert.Equal(2, inventory.Rows.Count);
+        var key = new InventoryKey(InventoryScope.Tools, 1);
+        Assert.True(await inventory.OpenAsync(key));
+        await inventory.ActivateAsync(InventoryScope.Tools, true);
+        Assert.Equal("o", inventory.Tools.SearchText);
+        Assert.Equal(key.Id, inventory.Tools.SelectedTool?.Id);
+        inventory.Tools.SelectedCategoryFilter = inventory.Tools.Categories.First();
+        await inventory.ActivateAsync(InventoryScope.All, true);
+        Assert.Equal(2, inventory.Rows.Count);
+        Assert.Equal(key, inventory.Selected?.Key);
+        await inventory.ActivateAsync(InventoryScope.Materials, true);
+        Assert.Null(inventory.Materials.SelectedCategoryFilter);
+        Assert.Single(inventory.Materials.Consumables);
+        Assert.Equal("o", inventory.Materials.SearchText);
     }
 
     [Fact]
@@ -245,5 +269,87 @@ public sealed partial class EditorLifecycleTests
         Assert.True(await editor.StartNewAsync());
         var rows = await fixture.Services.GetRequiredService<IWorkshopService>().ListToolItemsAsync(new ToolListQuery());
         Assert.Equal(saved, Assert.Single(rows, item => item.Name == "Airbrush").Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Inventory_LinkInDetailsGuardsBothOriginsAndAllowsASecondType(bool fromTool)
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        await navigation.NavigateToPageAsync(NavigationPageKey.Inventory);
+        var origin = new InventoryKey(fromTool ? InventoryScope.Tools : InventoryScope.Materials, 1);
+        Assert.True(await inventory.OpenAsync(origin));
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        inventory.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(inventory.LinkEditor) && inventory.IsLinking) opened.TrySetResult();
+        };
+        if (fromTool) inventory.Tools.AddConsumableRelationshipCommand.Execute(null);
+        else inventory.Materials.AddToolRelationshipCommand.Execute(null);
+        await opened.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var link = Assert.IsType<ToolConsumableRelationshipEditViewModel>(inventory.LinkEditor);
+        Assert.Same(inventory, navigation.CurrentPage);
+        Assert.False(inventory.CanBrowse);
+        Assert.Empty(link.ConsumableCandidates);
+        Assert.Empty(link.ToolCandidates);
+        link.Notes = "Optional backup";
+        Assert.False(await navigation.CanCloseAsync());
+        fixture.Dialogs.Choice = UnsavedChangesChoice.Save;
+        Assert.False(await navigation.NavigateToPageAsync(NavigationPageKey.Settings));
+        Assert.Same(link, inventory.LinkEditor);
+        Assert.Equal(origin, inventory.Displayed);
+        Assert.Equal("Optional backup", link.Notes);
+        link.SelectedRelationshipType = link.RelationshipTypes.Single(option =>
+            option.RelationshipType == ToolConsumableRelationshipType.Recommended);
+        await link.RefreshCandidatesCommand.ExecuteAsync(null);
+        if (fromTool) link.SelectedConsumableCandidate = Assert.Single(link.ConsumableCandidates);
+        else link.SelectedToolCandidate = Assert.Single(link.ToolCandidates);
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Settings));
+        Assert.Null(inventory.LinkEditor);
+        Assert.True(inventory.CanBrowse);
+        await navigation.NavigateToPageAsync(NavigationPageKey.Inventory);
+        Assert.Equal(origin, inventory.Displayed);
+        if (fromTool) Assert.Single(inventory.Tools.RecommendedConsumables);
+        else Assert.Equal(2, inventory.Materials.RelatedTools.Count);
+        using var db = fixture.Services.GetRequiredService<IDbContextFactory<StashAndBenchDbContext>>().CreateDbContext();
+        Assert.Equal(2, db.ToolConsumables.Count());
+        Assert.Single(db.ToolConsumables.Where(link => link.Notes == "Optional backup"));
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Inventory_MaintenanceReturnsToFilteredDueListAndRecomputesAfterSave(bool save)
+    {
+        var clock = new MaintenanceTimeProvider(new DateTimeOffset(2026, 10, 24, 9, 0, 0, TimeSpan.Zero));
+        using var fixture = new Fixture(timeProvider: clock);
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var due = fixture.Services.GetRequiredService<MaintenanceDueViewModel>();
+        var editor = fixture.Services.GetRequiredService<MaintenanceEditViewModel>();
+        using (var db = fixture.Services.GetRequiredService<IDbContextFactory<StashAndBenchDbContext>>().CreateDbContext())
+        {
+            db.Tools.Single().IsMaintenanceTrackingEnabled = true;
+            db.ToolMaintenanceRecords.Single().NextMaintenanceDate = new DateOnly(2026, 10, 24);
+            await db.SaveChangesAsync();
+        }
+        await navigation.NavigateToPageAsync(NavigationPageKey.MaintenanceDue);
+        due.SelectedMaintenanceTypeFilter = due.MaintenanceTypes.Single(value => value.MaintenanceType == MaintenanceType.Cleaning);
+        await due.ReloadAsync();
+        await WaitForPageAsync(navigation, editor, () => due.AddMaintenanceCommand.Execute(Assert.Single(due.Items)));
+        Assert.Equal(NavigationPageKey.MaintenanceDue, navigation.SelectedWorkshopItem?.PageKey);
+        if (save)
+        {
+            editor.Description = "Cleaned the airbrush";
+            editor.NextMaintenanceDate = clock.GetUtcNow().AddDays(31);
+            await WaitForPageAsync(navigation, due, () => editor.SaveCommand.Execute(null));
+        }
+        else await WaitForPageAsync(navigation, due, () => editor.CancelCommand.Execute(null));
+        Assert.Equal(MaintenanceType.Cleaning, due.SelectedMaintenanceTypeFilter?.MaintenanceType);
+        Assert.Equal(save ? 0 : 1, due.Items.Count);
+        Assert.Empty(fixture.Dialogs.Errors);
     }
 }
