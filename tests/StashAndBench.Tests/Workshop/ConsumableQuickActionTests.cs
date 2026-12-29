@@ -329,7 +329,7 @@ public sealed class ConsumableQuickActionTests
         await viewModel.ShowAllConsumablesCommand.ExecuteAsync(null);
         Assert.False(viewModel.NeedsRestockOnly);
         Assert.Null(viewModel.SelectedStockStateFilter);
-        Assert.Equal("Preset: All Consumables", viewModel.FilterSummaryText);
+        Assert.Equal("Preset: All Materials", viewModel.FilterSummaryText);
         await viewModel.ShowLowStockViewAsync();
         Assert.Equal(1, Assert.Single(viewModel.Consumables).Id);
         await viewModel.ShowStockStateAsync(ConsumableStockState.OutOfStock);

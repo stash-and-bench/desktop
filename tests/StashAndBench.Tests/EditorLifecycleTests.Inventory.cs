@@ -64,4 +64,84 @@ public sealed partial class EditorLifecycleTests
         await inventory.RefreshCommand.ExecuteAsync(null);
         Assert.Equal(2, inventory.Rows.Count);
     }
+
+    private static async Task WaitForPageAsync(NavigationViewModel navigation, PageViewModelBase page, Action navigate)
+    {
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Check(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(navigation.CurrentPage) && navigation.CurrentPage == page)
+                opened.TrySetResult();
+        }
+        navigation.PropertyChanged += Check;
+        try
+        {
+            navigate();
+            await opened.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally { navigation.PropertyChanged -= Check; }
+    }
+
+    [Fact]
+    public async Task Inventory_SevenSummaryShortcutsClearOldFiltersAndMatchCounts()
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        var due = fixture.Services.GetRequiredService<MaintenanceDueViewModel>();
+        var summary = fixture.Services.GetRequiredService<SummaryViewModel>();
+        Assert.Equal([NavigationPageKey.Inventory, NavigationPageKey.MaintenanceDue, NavigationPageKey.WorkshopLookups],
+            navigation.WorkshopItems.Select(item => item.PageKey));
+        Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Inventory));
+        Assert.Equal(InventoryScope.All, inventory.Scope);
+        await navigation.NavigateToPageAsync(NavigationPageKey.Summary);
+        foreach (var (command, scope, count) in new[]
+        {
+            (summary.OpenActiveToolsCommand, InventoryScope.Tools, summary.ActiveToolCount),
+            (summary.OpenBrokenToolsCommand, InventoryScope.Tools, summary.BrokenToolCount),
+            (summary.OpenLowStockConsumablesCommand, InventoryScope.Materials, summary.LowStockConsumableCount),
+            (summary.OpenOutOfStockConsumablesCommand, InventoryScope.Materials, summary.OutOfStockConsumableCount),
+            (summary.OpenExpiredConsumablesCommand, InventoryScope.Materials, summary.ExpiredConsumableCount),
+            (summary.OpenExpiringSoonConsumablesCommand, InventoryScope.Materials, summary.ExpiringSoonConsumableCount)
+        })
+        {
+            inventory.Tools.SearchText = inventory.Materials.SearchText = "excluded";
+            await WaitForPageAsync(navigation, inventory, () => command.Execute(null));
+            Assert.Equal(scope, inventory.Scope);
+            Assert.True(string.IsNullOrEmpty(inventory.IsTools ? inventory.Tools.SearchText : inventory.Materials.SearchText));
+            Assert.Equal(count, inventory.IsTools ? inventory.Tools.Tools.Count : inventory.Materials.Consumables.Count);
+            await navigation.NavigateToPageAsync(NavigationPageKey.Summary);
+        }
+        due.SelectedStateFilter = due.States.First();
+        await WaitForPageAsync(navigation, due, () => summary.OpenMaintenanceDueCommand.Execute(null));
+        Assert.Null(due.SelectedStateFilter);
+        Assert.Equal(summary.MaintenanceDueToolCount, due.Items.Count);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Inventory_SaveOpensNewItemOutsideSearchAndRelatedBackKeepsTheMixedScope()
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        var editor = fixture.Services.GetRequiredService<ToolEditViewModel>();
+        await navigation.NavigateToPageAsync(NavigationPageKey.Inventory);
+        inventory.SearchText = "Consumable";
+        await inventory.RefreshCommand.ExecuteAsync(null);
+        await WaitForPageAsync(navigation, editor, () => inventory.Tools.NewToolCommand.Execute(null));
+        editor.Name = "Airbrush";
+        editor.SelectedCategory = editor.Categories.First();
+        await WaitForPageAsync(navigation, inventory, () => editor.SaveCommand.Execute(null));
+        Assert.Equal("Airbrush", inventory.Tools.SelectedToolDetails?.Name);
+        Assert.True(inventory.OutsideFilters);
+        Assert.Null(inventory.Selected);
+        Assert.True(await navigation.OpenRelatedConsumableAsync(1));
+        Assert.Equal(InventoryScope.All, inventory.Scope);
+        Assert.Equal(InventoryScope.Materials, inventory.Selected?.Key.Kind);
+        Assert.True(await navigation.ReturnToRelationshipOriginAsync());
+        Assert.Equal("Airbrush", inventory.Tools.SelectedToolDetails?.Name);
+        Assert.Equal("Consumable", inventory.SearchText);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
 }

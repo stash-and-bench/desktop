@@ -112,14 +112,16 @@ public sealed partial class MaintenanceDueViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void ClearFilters()
+    private Task ClearFiltersAsync() => ShowAllAsync();
+
+    public Task ShowAllAsync()
     {
         _suppressRefresh = true;
         SelectedStateFilter = null;
         SelectedCategoryFilter = null;
         SelectedMaintenanceTypeFilter = null;
         _suppressRefresh = false;
-        RequestRefresh();
+        return ReloadAsync();
     }
 
     private void ReplaceCategories(IReadOnlyList<WorkshopLookupValueDto> categories)

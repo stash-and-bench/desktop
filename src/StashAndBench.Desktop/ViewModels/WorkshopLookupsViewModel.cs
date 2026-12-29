@@ -33,7 +33,7 @@ public sealed partial class WorkshopLookupsViewModel : PageViewModelBase
     [ObservableProperty] private string? formValidationMessage;
 
     public WorkshopLookupsViewModel(IWorkshopLookupService lookups, IUserDialogService dialogs)
-        : base("Workshop Lookups", "Reference data for tools and consumables")
+        : base("Workshop Lookups", "Reference data for tools and materials")
     {
         _lookups = lookups;
         _dialogs = dialogs;
@@ -43,7 +43,7 @@ public sealed partial class WorkshopLookupsViewModel : PageViewModelBase
                 "Locations shared by tools and consumables. Deleting a location clears assignments and keeps inventory records."),
             new(WorkshopLookupType.ToolCategory, "Tool Categories", "tool category",
                 "Categories for durable tools. Categories in use cannot be deleted."),
-            new(WorkshopLookupType.ConsumableCategory, "Consumable Categories", "consumable category",
+            new(WorkshopLookupType.ConsumableCategory, "Material Categories", "material category",
                 "Categories for supplies and consumables. Categories in use cannot be deleted.")
         };
         selectedLookupType = LookupTypes[0];

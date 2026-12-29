@@ -14,5 +14,6 @@ public enum NavigationPageKey
     MaintenanceDue = 9,
     Consumables = 10,
     LowStock = 11,
-    WorkshopLookups = 12
+    WorkshopLookups = 12,
+    Inventory = 13
 }

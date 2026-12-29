@@ -18,10 +18,9 @@
           <TextBlock Text="{Binding FilterSummaryText}" Classes="caption" />
         </StackPanel>
         <WrapPanel Grid.Column="1">
-          <Button Content="Low stock" Command="{Binding ShowLowStockCommand}" Margin="0,0,8,0" />
           <Button Content="Categories" Command="{Binding ManageCategoriesCommand}" Margin="0,0,8,0" />
           <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
-          <Button Content="Add consumable" Classes="primary" Command="{Binding NewConsumableCommand}" />
+          <Button Content="Add material" Classes="primary" Command="{Binding NewConsumableCommand}" />
         </WrapPanel>
       </controls:ResponsiveFormGrid>
     </Border>
@@ -89,7 +88,7 @@
               </StackPanel>
               <StackPanel Classes="filter-cell" controls:FilterPanel.IsPrimary="True">
                 <TextBlock Text="Filters" Classes="field-label" />
-                <Button Content="All Consumables" Command="{Binding ShowAllConsumablesCommand}" HorizontalAlignment="Stretch" />
+                <Button Content="All Materials" Command="{Binding ShowAllConsumablesCommand}" HorizontalAlignment="Stretch" />
               </StackPanel>
             </controls:FilterPanel>
 
@@ -163,13 +162,13 @@
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <StackPanel Orientation="Horizontal" Spacing="4">
-                        <Button Classes="compact icon" ToolTip.Tip="View details" AutomationProperties.Name="View consumable details" Click="ViewDetailsButton_OnClick" Command="{Binding DataContext.ViewDetailsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
+                        <Button Classes="compact icon" ToolTip.Tip="View details" AutomationProperties.Name="View material details" Click="ViewDetailsButton_OnClick" Command="{Binding DataContext.ViewDetailsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
                           <PathIcon Data="{StaticResource IconView}" />
                         </Button>
-                        <Button Classes="compact icon" ToolTip.Tip="Edit consumable" AutomationProperties.Name="Edit consumable" Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
+                        <Button Classes="compact icon" ToolTip.Tip="Edit material" AutomationProperties.Name="Edit material" Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
                           <PathIcon Data="{StaticResource IconEdit}" />
                         </Button>
-                        <Button Classes="compact icon danger" ToolTip.Tip="Delete consumable" AutomationProperties.Name="Delete consumable" Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
+                        <Button Classes="compact icon danger" ToolTip.Tip="Delete material" AutomationProperties.Name="Delete material" Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
                           <PathIcon Data="{StaticResource IconDelete}" />
                         </Button>
                       </StackPanel>
@@ -182,8 +181,8 @@
             <Border IsVisible="{Binding HasNoConsumables}" Margin="18" Classes="empty-state">
               <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
                 <PathIcon Width="28" Height="28" Data="{StaticResource IconSearch}" Foreground="{DynamicResource MutedTextBrush}" />
-                <TextBlock Text="No consumables found" Classes="section-title" />
-                <TextBlock Text="Add a consumable or clear filters to show more results." Classes="muted" TextAlignment="Center" />
+                <TextBlock Text="No materials found" Classes="section-title" />
+                <TextBlock Text="Add a material or clear filters to show more results." Classes="muted" TextAlignment="Center" />
               </StackPanel>
             </Border>
           </Grid>

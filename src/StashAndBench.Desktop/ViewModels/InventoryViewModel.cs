@@ -202,6 +202,12 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         Materials.RefreshInventory = null;
     }
 
+    internal void ShowSpecializedScope(InventoryScope next)
+    {
+        Deactivate();
+        Scope = next;
+    }
+
     public async Task ActivateAsync(InventoryScope next, bool shareFilters = false)
     {
         var search = IsTools ? Tools.SearchText : IsMaterials ? Materials.SearchText : SearchText;
@@ -257,7 +263,8 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             _publishing = true;
             try
             {
-                Manufacturer = LookupChoices.Replace(Manufacturers, manufacturers.Result, Manufacturer, false);
+                Manufacturer = LookupChoices.Replace(Manufacturers, manufacturers.Result,
+                    manufacturers.Result.FirstOrDefault(item => item.Id == maker), false);
                 Locations.Clear();
                 foreach (var location in locations.Result) Locations.Add(location);
                 Location = Locations.FirstOrDefault(x => x.Id == place);
@@ -273,7 +280,8 @@ public sealed partial class InventoryViewModel : PageViewModelBase
                 await RefreshMixedAsync(token);
                 return;
             }
-            Status = rows.Length == 1 ? "1 item" : $"{rows.Length} items";
+            Status = string.Join(" · ", new[] { rows.Length == 1 ? "1 item" : $"{rows.Length} items",
+                Manufacturer?.DisplayName, Location?.Name }.Where(value => !string.IsNullOrEmpty(value)));
             await DisplayAsync(selected?.Key ?? _outside, false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

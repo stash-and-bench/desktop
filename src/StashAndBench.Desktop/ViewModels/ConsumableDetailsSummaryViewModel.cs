@@ -163,7 +163,7 @@ public sealed class ConsumableDetailsSummaryViewModel
     {
         IsLoadingPhoto = true;
         CanRetryPhoto = false;
-        PhotoStatusText = "Loading photo… Other consumable details are available.";
+        PhotoStatusText = "Loading photo… Other material details are available.";
         NotifyPhotoChanged();
     }
 
@@ -174,7 +174,7 @@ public sealed class ConsumableDetailsSummaryViewModel
         IsLoadingPhoto = false;
         CanRetryPhoto = unavailable;
         PhotoStatusText = unavailable
-            ? "The stored photo could not be read. Retry loading photo. If it still fails, edit this consumable to replace or remove it. Other details are available; the saved photo is unchanged."
+            ? "The stored photo could not be read. Retry loading photo. If it still fails, edit this material to replace or remove it. Other details are available; the saved photo is unchanged."
             : "No photo.";
         NotifyPhotoChanged();
         if (!ReferenceEquals(previous, photo)) (previous as IDisposable)?.Dispose();

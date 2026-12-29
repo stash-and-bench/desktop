@@ -56,6 +56,7 @@ public static class DependencyInjection
             services.AddSingleton<KitEditViewModel>();
             services.AddSingleton<KitDetailsViewModel>();
             services.AddSingleton<LookupsViewModel>();
+            services.AddSingleton<InventoryViewModel>();
             services.AddSingleton<ToolsListViewModel>();
             services.AddSingleton<ToolEditViewModel>();
             services.AddSingleton<MaintenanceEditViewModel>();

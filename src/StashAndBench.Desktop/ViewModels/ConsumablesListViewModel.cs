@@ -113,7 +113,7 @@ public sealed partial class ConsumablesListViewModel
         IConsumablePhotoPreviewService? photoPreviewService = null,
         IConsumableThumbnailCache? thumbnailCache = null,
         ILogger<ConsumablesListViewModel>? logger = null)
-        : base("Consumables", "Workshop stock inventory")
+        : base("Materials", "Workshop stock inventory")
     {
         _workshop = workshop;
         _kitLookups = kitLookups;
@@ -234,8 +234,8 @@ public sealed partial class ConsumablesListViewModel
     } = new();
 
     public string SummaryText => Consumables.Count == 1
-        ? "1 consumable shown"
-        : $"{Consumables.Count} consumables shown";
+        ? "1 material shown"
+        : $"{Consumables.Count} materials shown";
 
     public string FilterSummaryText
     {
@@ -246,7 +246,7 @@ public sealed partial class ConsumablesListViewModel
                     ? "Low Stock (excludes out of stock)"
                 : SelectedStockStateFilter?.DisplayName
                     ?? SelectedExpirationStateFilter?.DisplayName
-                    ?? "All Consumables";
+                    ?? "All Materials";
             return $"Preset: {preset}" + (HasAdditionalFilters ? " · Additional filters active" : "");
         }
     }
@@ -330,7 +330,7 @@ public sealed partial class ConsumablesListViewModel
         }
 
         IsBusy = true;
-        StatusText = "Loading consumables";
+        StatusText = "Loading materials";
         try
         {
             if (!await LoadLookupsAsync(cancellationToken)) return;
@@ -459,7 +459,7 @@ public sealed partial class ConsumablesListViewModel
             consumable.ThumbnailLeaseHeld = false;
             _logger.LogWarning(
                 ex,
-                "Could not load the thumbnail for consumable {ConsumableId}.",
+                "Could not load the thumbnail for material {ConsumableId}.",
                 consumable.Id);
         }
     }
@@ -505,7 +505,7 @@ public sealed partial class ConsumablesListViewModel
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not open the consumable photo preview.");
+            _logger.LogWarning(ex, "Could not open the material photo preview.");
             if (ReferenceEquals(details, SelectedConsumableDetails))
             {
                 _selectedPhotoContent = null;
@@ -545,7 +545,7 @@ public sealed partial class ConsumablesListViewModel
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not load the photo for consumable {ConsumableId}.", details.Id);
+            _logger.LogWarning(ex, "Could not load the photo for material {ConsumableId}.", details.Id);
             if (IsCurrent()) details.SetPhoto(null, unavailable: true);
         }
         finally
@@ -626,7 +626,7 @@ public sealed partial class ConsumablesListViewModel
             "Remove relationship",
             $"Remove the {relationship.RelationshipType.ToLowerInvariant()} "
                 + $"relationship to \"{relationship.ToolName}\"? "
-                + "Neither the consumable nor tool will be deleted.",
+                + "Neither the material nor tool will be deleted.",
             "Remove");
         if (!confirmed)
         {
@@ -719,14 +719,14 @@ public sealed partial class ConsumablesListViewModel
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await _dialogs.ShowErrorAsync(
-                "Could not inspect consumable relationships",
-                "Related tools could not be checked. The consumable was not deleted.",
+                "Could not inspect material relationships",
+                "Related tools could not be checked. The material was not deleted.",
                 ex);
             return;
         }
 
         var confirmed = await _dialogs.ConfirmAsync(
-            "Delete consumable",
+            "Delete material",
             WorkshopRelationshipDeletionMessages.ForConsumable(
                 consumable.Name,
                 relatedToolCount),
@@ -745,22 +745,22 @@ public sealed partial class ConsumablesListViewModel
                     cancellationToken))
             {
                 await _dialogs.ShowErrorAsync(
-                    "Could not delete consumable",
-                    "The selected consumable no longer exists.");
+                    "Could not delete material",
+                    "The selected material no longer exists.");
                 return;
             }
 
             ReplaceSelectedDetails(null);
             _selectedPhotoContent = null;
             await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
-            StatusText = "Consumable deleted";
+            StatusText = "Material deleted";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            StatusText = "Could not delete consumable";
+            StatusText = "Could not delete material";
             await _dialogs.ShowErrorAsync(
-                "Could not delete consumable",
-                "The consumable could not be deleted.",
+                "Could not delete material",
+                "The material could not be deleted.",
                 ex);
         }
         finally
@@ -959,7 +959,7 @@ public sealed partial class ConsumablesListViewModel
             if (!result.IsSuccess)
             {
                 var message = result.IsMissing
-                    ? "The selected consumable no longer exists."
+                    ? "The selected material no longer exists."
                     : string.Join(
                         " ",
                         result.Validation.Errors.Select(error => error.Message));
@@ -993,7 +993,7 @@ public sealed partial class ConsumablesListViewModel
         var loadVersion = ++_detailsLoadVersion;
         _isLoadingDetails = true;
         IsBusy = true;
-        StatusText = "Loading consumable";
+        StatusText = "Loading material";
         try
         {
             var detailsTask = _workshop.GetConsumableDetailsAsync(
@@ -1018,8 +1018,8 @@ public sealed partial class ConsumablesListViewModel
                 _selectedPhotoContent = null;
                 ReplaceRelatedTools([]);
                 await _dialogs.ShowErrorAsync(
-                    "Consumable not found",
-                    "The selected consumable no longer exists.");
+                    "Material not found",
+                    "The selected material no longer exists.");
                 return;
             }
 
@@ -1042,10 +1042,10 @@ public sealed partial class ConsumablesListViewModel
         {
             if (loadVersion == _detailsLoadVersion)
             {
-                StatusText = "Could not load consumable";
+                StatusText = "Could not load material";
                 await _dialogs.ShowErrorAsync(
-                    "Could not load consumable",
-                    "The selected consumable details could not be loaded.",
+                    "Could not load material",
+                    "The selected material details could not be loaded.",
                     ex);
             }
         }
@@ -1120,7 +1120,7 @@ public sealed partial class ConsumablesListViewModel
     {
         var version = ++_refreshVersion;
         IsBusy = true;
-        StatusText = "Loading consumables";
+        StatusText = "Loading materials";
         try
         {
             var consumables = await _workshop.ListConsumableItemsAsync(
@@ -1165,10 +1165,10 @@ public sealed partial class ConsumablesListViewModel
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
-            StatusText = "Could not load consumables";
+            StatusText = "Could not load materials";
             await _dialogs.ShowErrorAsync(
-                "Could not load consumables",
-                "The consumables inventory could not be loaded.",
+                "Could not load materials",
+                "The materials inventory could not be loaded.",
                 ex);
         }
         finally

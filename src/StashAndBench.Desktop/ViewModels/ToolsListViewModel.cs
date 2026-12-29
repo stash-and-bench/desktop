@@ -259,7 +259,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     {
         get
         {
-            if (!HasRequiredConsumables) return "No required consumables linked.";
+            if (!HasRequiredConsumables) return "No required materials linked.";
             var outOfStock = RequiredConsumables.Count(item =>
                 item.Relationship.StockState == ConsumableStockState.OutOfStock);
             var lowStock = RequiredConsumables.Count(item =>
@@ -272,7 +272,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             if (unknown > 0) summary.Add($"{unknown} unknown or not tracked");
             return summary.Count > 0
                 ? string.Join(" · ", summary)
-                : "All required consumables are in stock.";
+                : "All required materials are in stock.";
         }
     }
 
@@ -473,7 +473,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             "Remove relationship",
             $"Remove the {relationship.RelationshipType.ToLowerInvariant()} "
                 + $"relationship to \"{relationship.ConsumableName}\"? "
-                + "Neither the tool nor consumable will be deleted.",
+                + "Neither the tool nor material will be deleted.",
             "Remove");
         if (!confirmed)
         {
@@ -610,7 +610,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         {
             await _dialogs.ShowErrorAsync(
                 "Could not inspect tool relationships",
-                "Linked consumables could not be checked. The tool was not deleted.",
+                "Linked materials could not be checked. The tool was not deleted.",
                 ex);
             return;
         }
