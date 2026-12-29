@@ -10,7 +10,7 @@ collection and workshop organizer**. It has no web server or remote database. Th
 application supports kit management, filtering and summary views, lookup
 management, Scalemates CSV import, CSV/Excel export, SQLite backup and restore,
 theme selection, configurable local currency, Markdown-formatted kit memos,
-and Workshop inventories for tools and consumables with category, maintenance,
+and one Workshop inventory for tools and materials with category, maintenance,
 stock-state, expiration, and bidirectional tool-consumable relationship
 management.
 
@@ -115,13 +115,13 @@ behavior in Desktop.
 The main navigation is owned by `NavigationViewModel`:
 
 - Primary pages: Kits, Summary, Add Kit, and Lookups.
-- Workshop pages: Tools, Consumables, Maintenance Due, Low Stock, and Lookups.
-  Workshop Lookups manages Storage Locations, Tool Categories, and Consumable
-  Categories through one type selector, matching Collection Lookups. Low Stock
-  is a predefined Consumables filter, not a separate inventory. Tool and
-  consumable editors, the maintenance editor, and the
-  shared tool-consumable relationship editor are hidden subpages reached from
-  those pages.
+- Workshop pages: Inventory, Maintenance Due, and Lookups. Inventory owns
+  All, Tools and Materials. The old Tools, Consumables and LowStock keys are
+  internal navigation intents. Never resolve them as separate sidebar items.
+  Keep Consumable identifiers, stored data and workbook sheet names stable.
+  Workshop Lookups manages Storage Locations, Tool Categories and Material
+  Categories. Tool, material and maintenance editors are hidden subpages.
+  Link editing is hosted inside Inventory and shares the departure guard.
 - Utility pages: Import, Export, and Backup. Settings is a single, non-expandable
   item pinned below the scrolling navigation in the lower-left corner. Both the
   labeled item and compact gear open the shared Settings page through guarded
@@ -247,6 +247,18 @@ The Workshop module adds:
 The implemented Workshop UI covers tools, consumables, and simple maintenance
 history:
 
+- `InventoryViewModel` and `InventoryPage` coordinate the scopes. All combines the
+  two projected lists, sorts across kinds, and uses kind plus ID for selection.
+  Keep search, manufacturer and location across scope switches. Keep type-specific
+  filters separate, and reset previous filters on Summary and stock shortcuts.
+  Both scopes share focused detail controls with All. Preserve selection and
+  reject stale searches, photos and navigation. Refresh All after mutations.
+- `InventoryEditorViewModelBase` shares persistence for Save and Save and add
+  another. Open saved items even outside current filters. Repeated Add starts
+  a fresh session with just the two active lookup IDs for category and storage.
+  Never copy photos, money or tracking state. A queued save waits for a successful
+  photo selection. Failure or cancellation keeps the draft open, and discarding
+  the draft releases its queued save. Guarded navigation owns its destination.
 - `ToolsListViewModel` and `ToolsPage` provide debounced search, filters, all
   supported sorts, a responsive list/details layout, and delete confirmation.
   Entering Tools reloads its projected list and selected details so consumable
@@ -276,8 +288,8 @@ history:
 - `MaintenanceDueViewModel` and `MaintenanceDuePage` show tracked tools that are
   overdue, due today, or due in the next 30 days. They support status, category,
   and maintenance-type filters and can open a tool directly in the Tools
-  details pane or add maintenance directly through the shared editor. Category
-  choices refresh on entry, Refresh, and successful tool-category mutations.
+  details pane or add maintenance directly through the shared editor. Save and
+  Cancel return to the initiating due list or tool. Category choices refresh on entry, Refresh, and successful tool-category mutations.
   Preserve valid selections by ID with current metadata, include labeled inactive
   categories for historical filtering, and clear deleted category selections.
   Reject obsolete category and due-list responses. Controlled-clock maintenance
@@ -312,7 +324,8 @@ history:
   `IConsumablePhotoService`; file picking and Avalonia bitmap decoding remain
   Desktop concerns. Details load the full image through a focused query.
   DataGrid row virtualization loads only thumbnail BLOBs for visible rows
-  through a 32-entry, idle-expiring cache. Never add photo content to normal
+  through a 32-entry, idle-expiring cache. All and Materials share thumbnail
+  leases and clear cached photos together when replacing rows. Never add photo content to normal
   consumable list/details projections or eager-load the photo navigation.
 - The single-photo preview opens fitted without enlarging small images. Its
   viewport supports actual size (one image pixel per screen pixel, accounting
@@ -329,7 +342,7 @@ history:
   a successful atomic save. `EditorLifecycleTests.Photos.cs` and
   `ConsumablePhotoPreviewTests` cover these paths with isolated data and UI
   windows; the existing STA layout test renders `photo-preview.png`.
-- Exact quantities support increment, decrement/use-one, and set-quantity
+- Exact quantities support increment, decrement, and set-quantity
   actions; approximate stock supports setting its level. Quick actions validate
   the complete proposed consumable, then conditionally update only stock and its
   timestamp through `TryUpdateConsumableStockAsync`. Compare every scalar in the
@@ -341,9 +354,9 @@ history:
   actions. Refresh preserves the current selection by ID and clears ordinary
   details when an adjustment filters the item out. Both Low Stock entry points
   exclude Out of Stock; the separately labeled Low or out of stock filter
-  includes both. All Consumables clears every filter. Quantity controls display
+  includes both. All Materials clears every filter. Quantity controls display
   units and disable subtract-one actions below one, retaining fractional values.
-- Consumable category management opens the Consumable Categories type in
+- Consumable category management opens the Material Categories type in
   Workshop Lookups. Referenced category deletion is blocked through
   `WorkshopLookupService`. Startup seeds only missing
   suggested category names and never overwrites existing rows.
@@ -375,7 +388,7 @@ history:
   lookup mutations and their consumer refreshes.
 - Tool details group linked consumables as Required, Replacement Parts,
   Recommended, and Compatible. Required links form a prominent informational
-  stock summary. Consumable details expose the reverse Related Tools list.
+  stock summary. Material details expose the reverse Linked tools list.
   Both directions support add, edit type/notes, confirmed removal, and direct
   navigation to the other entity.
   Relationship navigation loads the destination before publishing its page,
@@ -383,7 +396,7 @@ history:
   labeled record-return trail. Explicit main navigation clears the trail.
   Both lists retain `IsDetailsOpen` across attachment and width changes; compact
   inventory-back actions clear it. Views subscribe only while attached.
-- `ToolConsumableRelationshipEditViewModel` is the shared hidden editor. New
+- `ToolConsumableRelationshipEditViewModel` is hosted in Inventory. New
   links use projected, debounced candidate searches limited to 50 rows; tool-side
   search covers consumable name/manufacturer/product code and includes computed
   stock, while consumable-side search covers the corresponding tool fields.

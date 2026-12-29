@@ -4,7 +4,7 @@
 
 ## Import a Scalemates stash CSV
 
-Import adds model kits from a Scalemates **My stash** CSV. It does not import tools, maintenance, consumables, photos, categories, storage locations, or relationships.
+Import adds model kits from a Scalemates **My stash** CSV. It does not import tools, maintenance, materials, photos, categories, storage locations, or relationships.
 
 1. In Scalemates, obtain the CSV export for **My stash**.
 2. Open **Import** under **UTILITIES**.
@@ -140,11 +140,13 @@ The workbook contains eight sheets:
 7. **Consumable Categories**
 8. **Storage Locations**
 
+Inventory uses the label **Materials**. For workbook compatibility, the sheet names still use **Consumables** and **Consumable Categories**.
+
 Workshop sheets include stable identifiers so maintenance rows and relationship endpoints can be understood alongside the main inventory sheets. Tools, maintenance, and consumables include original purchase amounts/currencies and saved USD, EUR, and local amounts with the local currency code and rate update timestamp. Consumables also include tracking inputs, computed stock, lifecycle and computed expiration, notes, and photo metadata.
 
 ### Photo and recovery limits of export
 
-Excel reports **Has Photo**, content type, dimensions, and the stored main-image byte length. It never contains photo bytes or exported image files. CSV has no consumable data.
+Excel reports **Has Photo**, content type, dimensions, and the stored main-image byte length. It never contains photo bytes or exported image files. CSV has no material data.
 
 Exports are one-way snapshots. The application cannot import its own CSV or Excel output, and export does not provide exact full-catalog recovery. Use [database backup](BackupAndRestore.md) when you need to preserve photos, relationships, and the complete catalog in a restorable form.
 

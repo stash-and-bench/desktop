@@ -6,8 +6,8 @@ public static class WorkshopRelationshipDeletionMessages
     {
         var warning = relatedConsumableCount > 0
             ? $" It is linked to {relatedConsumableCount} "
-                + $"{(relatedConsumableCount == 1 ? "consumable" : "consumables")}; "
-                + "those relationship rows will be removed, but the consumables "
+                + $"{(relatedConsumableCount == 1 ? "material" : "materials")}; "
+                + "those relationship rows will be removed, but the materials "
                 + "will be kept."
             : string.Empty;
 

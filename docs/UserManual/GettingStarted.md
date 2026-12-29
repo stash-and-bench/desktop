@@ -22,7 +22,7 @@ application. The left navigation is divided into three groups:
 | Group | Pages | Use |
 | ----- | ----- | --- |
 | **COLLECTION** | **Kits**, **Summary**, **Add Kit**, **Lookups** | Maintain and review the scale-model collection. |
-| **WORKSHOP** | **Tools**, **Consumables**, **Maintenance Due**, **Low Stock**, **Lookups** | Maintain tools, supplies, maintenance, stock, relationships, categories, and shared locations. |
+| **WORKSHOP** | **Inventory**, **Maintenance Due**, **Lookups** | Maintain tools, supplies, maintenance, stock, relationships, categories, and shared locations. |
 | **UTILITIES** | **Import**, **Export**, **Backup** | Exchange and protect local data. |
 
 **Settings** stays at the bottom-left of the navigation pane. Select it to open the Settings page, where you can change the theme and local currency and check preference storage. In compact navigation, the Settings gear opens the same page directly.
@@ -30,6 +30,18 @@ application. The left navigation is divided into three groups:
 The current page title and a short description appear above the main content. The footer shows **Ready** and the active **Database** path.
 
 Hidden editing pages, such as **Edit Tool** or **Add Maintenance**, appear only when you start the corresponding task. Use **Save**, **Cancel**, or the page-specific back button to return.
+
+## Find or add a Workshop item
+
+Open **Inventory** under **WORKSHOP**. **All** searches tools and materials together. Use **Tools** or **Materials** to see fields and filters for just that type. Search text, manufacturer and storage location follow you between views. Category choices stay with their item type. Choose **Low stock**, **Out of stock**, **Expired** or **Expiring soon** to open a focused list of materials.
+
+![Workshop Inventory with both tools and materials](images/inventory.png)
+
+Use **+ Add** or **Ctrl+N** in **All** to choose a tool or material. In a single type, the same shortcut opens that form directly. Only name and category require a choice with the default tracking settings. Open the optional sections to record more information.
+
+- **Save** or **Ctrl+S** opens the saved item. When it falls outside your filters, the details say **Outside current filters** and the search stays in place.
+- **Save and add another** keeps the same item type and reuses the category and storage location if they are still active. All other fields start fresh. Cancel the empty form when finished.
+- **Link material** or **Link tool** in details connects an existing record. See [Link items](PhotosAndRelationships.md#add-a-relationship-from-a-tool).
 
 ## Use a smaller window
 
@@ -41,27 +53,27 @@ When the window is narrower than about 980 pixels, the navigation becomes an ove
 
 ![Navigation overlay in a compact window](images/compact-navigation.png)
 
-At widths below about 720 pixels, **Kits**, **Tools**, and **Consumables** show the list and details one at a time:
+At widths below about 720 pixels, **Kits** and **Inventory** show the list and details one at a time:
 
 1. Select an item in the list.
 2. Select the row's **View details** action, or press **Enter** while the grid has focus.
-3. Use **Back to collection**, **Back to tools**, or **Back to consumables** to return.
+3. Use **Back to collection** or **Back to inventory** to return.
 
-![Compact Consumables inventory](images/compact-consumables.png)
+![Compact Workshop inventory](images/compact-inventory.png)
 
-![Compact consumable details with Back to consumables](images/consumable-details.png)
+![Compact material details with Back to inventory](images/consumable-details.png)
 
 ## Common list interactions
 
-The three main inventory lists use the same basic pattern:
+Kits and Workshop Inventory share these controls.
 
 - Select a row to load its details. At a wide window size, details appear beside the list.
 - Double-tap a row to edit it.
 - Use the row actions to view, edit, trash, or delete the item.
 - Type in a search box to update results after a short delay; you do not need to press Enter.
-- Select **More filters and sorting** to reveal secondary filters and sorting. Search and active filter fields stay visible when you collapse this area. Scroll within the filter area if all choices do not fit.
+- In **All**, select **Filters** for manufacturer, location and sorting. In the other views, select **More filters and sorting**. Search and active filter fields stay visible when you collapse this area. Scroll within the filter area if all choices do not fit.
 - Choose **Sort by** and optionally **Descending**. On **Kits**, selecting a sortable grid header also changes the sort; selecting it again reverses direction.
-- Select **Clear all** to clear filters. Kits keeps its current sort; Tools returns to name order. On Consumables, **All Consumables** clears every filter and returns to name order.
+- **Clear filters** in **All** and **Clear all** in **Kits** keep your sort order. **Clear all** in **Tools** and **All Materials** in **Materials** clear the filters and return to name order.
 - Select **Refresh** to reload data from the local catalog.
 
 Wide grids have a horizontal scrollbar. Scroll right to reach additional columns and row actions, or use the keyboard shortcuts below for the selected record.
@@ -87,7 +99,7 @@ Shortcuts apply to the current page and available actions. They do not replace n
 | Key | Action |
 | --- | ------ |
 | **Ctrl+F** | Focus and select the current page's search text, where available. |
-| **Ctrl+N** | Start a new record on inventory pages, or a new value in a category/location manager. |
+| **Ctrl+N** | Choose a tool or material in **All**. In a single type, open its Add form directly. In a lookup manager, start a new value. |
 | **F2** | Edit the selected inventory record or manager value. |
 | **Ctrl+S** | Save the current editor or manager value. Invalid forms remain open and focus an invalid field. |
 | **Enter** in an inventory grid | Open selected details. |
@@ -103,7 +115,7 @@ For destructive confirmations, read the message and select the intended button e
 
 ## Save or discard an unfinished edit
 
-Kit, tool, consumable, maintenance, and relationship editors protect unsaved changes when you navigate away, select **Cancel** or **Reset**, or close the application. When **Unsaved changes** appears, choose:
+Kit, tool, material, maintenance, and relationship editors protect unsaved changes when you navigate away, select **Cancel** or **Reset**, or close the application. When **Unsaved changes** appears, choose:
 
 - **Save** to validate and save, then continue the requested action. A failed save keeps the draft open.
 - **Discard** to abandon the changes and continue. Reset then reloads saved values or new-entry defaults.
@@ -111,7 +123,7 @@ Kit, tool, consumable, maintenance, and relationship editors protect unsaved cha
 
 ![Unsaved changes dialog with Stay, Discard, and Save](images/unsaved-changes.png)
 
-Saved-value changes count as edits; search text and validation messages do not. Opening **Manage** beside a tool or consumable's storage location preserves the draft while you manage locations; use **Return to editor** afterward.
+Saved-value changes count as edits; search text and validation messages do not. Opening **Manage** beside a tool or material's storage location preserves the draft while you manage locations; use **Return to editor** afterward.
 
 During photo processing, **Save** waits for processing, **Discard** cancels it and abandons the draft, and **Stay** keeps it running. Cancel and Reset remain available while the form is busy.
 

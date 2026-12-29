@@ -30,7 +30,9 @@ public sealed partial class EditorLifecycleTests
         Assert.Equal(type, manager.SelectedLookupType.LookupType);
         Assert.Equal(NavigationPageKey.WorkshopLookups, navigation.SelectedWorkshopItem?.PageKey);
         Assert.True(await navigation.ReturnFromStorageLocationsAsync());
-        Assert.Equal(inventory, navigation.SelectedWorkshopItem?.PageKey);
+        Assert.Equal(NavigationPageKey.Inventory, navigation.SelectedWorkshopItem?.PageKey);
+        Assert.Equal(inventory == NavigationPageKey.Tools ? InventoryScope.Tools : InventoryScope.Materials,
+            Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.Empty(fixture.Dialogs.Errors);
     }
 
@@ -196,7 +198,7 @@ public sealed partial class EditorLifecycleTests
         var navigation = services.GetRequiredService<NavigationViewModel>();
         Assert.True(await fixture.StartNewAsync("Tool"));
         var editor = services.GetRequiredService<ToolEditViewModel>();
-        navigation.SelectedItem = navigation.WorkshopItems.Single(item => item.PageKey == NavigationPageKey.Tools);
+        navigation.SelectedItem = navigation.WorkshopItems.Single(item => item.PageKey == NavigationPageKey.Inventory);
         navigation.CurrentPage = editor;
         editor.Name = "Unsaved tool";
         Assert.True(await navigation.OpenStorageLocationsAsync());

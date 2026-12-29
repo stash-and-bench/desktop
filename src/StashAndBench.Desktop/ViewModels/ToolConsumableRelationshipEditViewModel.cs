@@ -66,7 +66,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         IWorkshopService workshop,
         IUserDialogService dialogs,
         TimeProvider timeProvider)
-        : base("Add Relationship", "Connect a tool and consumable")
+        : base("Add Relationship", "Connect a tool and material")
     {
         _workshop = workshop;
         _dialogs = dialogs;
@@ -117,12 +117,12 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
     public bool HasNoToolCandidates => ToolCandidates.Count == 0 && !IsBusy && !_isSearchPending;
 
     public string EmptySearchMessage =>
-        $"No matching {(ShowsConsumableCandidates ? "consumables" : "tools")}. "
+        $"No matching {(ShowsConsumableCandidates ? "materials" : "tools")}. "
         + "Try a different search or relationship type. Items already linked with this type are excluded; "
         + "the same pair can use another type.";
 
     public string SaveButtonText =>
-        _isEditMode ? "Save relationship" : "Add relationship";
+        _isEditMode ? "Save changes" : ShowsConsumableCandidates ? "Link material" : "Link tool";
 
     public string SearchPlaceholder => ShowsConsumableCandidates
         ? "Name, manufacturer, or product code"
@@ -179,13 +179,13 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         catch (Exception ex)
         {
             if (!operation.IsCurrent) return false;
-            await _dialogs.ShowErrorAsync("Could not load consumable", "The selected consumable could not be loaded. Try again.", ex);
+            await _dialogs.ShowErrorAsync("Could not load material", "The selected material could not be loaded. Try again.", ex);
             return false;
         }
         if (!operation.IsCurrent) return false;
         if (consumable is null)
         {
-            await _dialogs.ShowErrorAsync("Consumable not found", "The selected consumable no longer exists.");
+            await _dialogs.ShowErrorAsync("Material not found", "The selected material no longer exists.");
             return false;
         }
         _origin = RelationshipEditorOrigin.Consumable;
@@ -194,7 +194,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         _consumableId = consumableId;
         _endpointName = consumable.Name;
         ResetForm();
-        EndpointSummary = $"Consumable: {consumable.Name}";
+        EndpointSummary = $"Material: {consumable.Name}";
         UpdatePageText();
         if (!await RefreshCandidatesCoreAsync(cancellationToken, operation)) return false;
         if (!operation.IsCurrent) return false;
@@ -309,7 +309,7 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
         if (!_isEditMode && ShowsConsumableCandidates
             && (SelectedConsumableCandidate is null || !ConsumableCandidates.Contains(SelectedConsumableCandidate)))
         {
-            CandidateValidationMessage = "Select a consumable.";
+            CandidateValidationMessage = "Select a material.";
         }
 
         if (!_isEditMode && ShowsToolCandidates
@@ -576,10 +576,10 @@ public sealed partial class ToolConsumableRelationshipEditViewModel
 
     private void UpdatePageText()
     {
-        Title = _isEditMode ? "Edit Relationship" : "Add Relationship";
+        Title = _isEditMode ? "Edit link" : ShowsConsumableCandidates ? "Link material" : "Link tool";
         Subtitle = _isEditMode
             ? "Update relationship type or notes"
-            : "Connect a tool and consumable";
+            : "Connect a tool and material";
         OnPropertyChanged(nameof(IsEditMode));
         OnPropertyChanged(nameof(IsAddMode));
         OnPropertyChanged(nameof(ShowsConsumableCandidates));

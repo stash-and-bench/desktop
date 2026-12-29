@@ -10,9 +10,9 @@
 
 **What to do:**
 
-1. Select **Clear all** on Kits or Tools, or **All Consumables** on Consumables.
+1. In **All**, use **Filters** and **Clear filters**. In Kits or Tools use **Clear all**. In Materials use **All Materials**.
 2. For a trashed kit, expand **More filters and sorting**, then enable **Include trash** or choose status **Trashed** to show only trash.
-3. Both **Low Stock** in the navigation and **Low stock** on the page mean Low stock only. Enable **Low or out of stock** in the expanded filters to include both states.
+3. **Low stock** in Inventory and Summary excludes empty items. Enable **Low or out of stock** in the expanded filters to include both states.
 4. Select **Refresh**.
 
 ### A value is missing from a form list
@@ -22,7 +22,7 @@
 **What to do:**
 
 - For kit manufacturers, scales, sellers, and kit kinds, open **Lookups**, enable **Show inactive**, and reactivate or add the value.
-- For a tool or consumable category, open its category manager and select **Active** on the category.
+- For a tool or material category, open its category manager and select **Active** on the category.
 - Open **Lookups** under **WORKSHOP** and select **Storage Locations**, or select **Manage** beside an editor's storage-location field, to add or reactivate a location. **Return to editor** preserves the draft and applies the selected active location.
 - Return to the editor and reload or reopen it if its choices have not refreshed.
 
@@ -58,7 +58,7 @@ If a Scalemates import is running, wait for it to finish before merging. Select 
 
 ### A category cannot be deleted
 
-The category is still assigned to one or more tools or consumables. Reassign those records first, or leave the category present and clear **Active** so it is omitted from normal new choices.
+The category is still assigned to one or more tools or materials. Reassign those records first, or leave the category present and clear **Active** so it is omitted from normal new choices.
 
 ### A memo formatting button makes no change
 
@@ -97,7 +97,7 @@ Only the newest-dated record drives the current schedule. If two records share a
 
 Editing dates can change which history record is newest. Review the active summary and newest-first history. An older record's next date is ignored while a newer record exists.
 
-## Consumable stock and expiration
+## Material stock and expiration
 
 ### Stock status is not what you expected
 
@@ -117,7 +117,7 @@ The new quantity may be negative or the **Set quantity** text may not be a valid
 
 Expiration uses the computer's local calendar date. A date before today is Expired; today through 30 days from today is Expiring soon. Check the Windows date and the saved expiration date.
 
-## Consumable photos
+## Material photos
 
 ### A selected image is rejected
 
@@ -134,17 +134,17 @@ Choose a valid still image, reduce its dimensions or file size outside the appli
 
 ### A stored photo cannot be displayed
 
-Select **Retry loading photo** to retry the image without reloading the other details or changing the draft. If it still fails, edit the consumable and either replace the photo with a valid file or remove it and save. A failed read does not delete the stored photo. If the photo is important, create a database backup before changing the record.
+Select **Retry loading photo** to retry the image without reloading the other details or changing the draft. If it still fails, edit the material and either replace the photo with a valid file or remove it and save. A failed read does not delete the stored photo. If the photo is important, create a database backup before changing the record.
 
 ## Relationships
 
 ### A relationship cannot be added or saved
 
-Select a relationship type and, for a new link, select the opposite item. The exact tool-consumable-type combination must be unique. A pair can have several links only when each uses a different type.
+Select a relationship type and, for a new link, select the opposite item. The exact tool-material-type combination must be unique. A pair can have several links only when each uses a different type.
 
 ### Removing a relationship removed no inventory item
 
-That is expected. **Remove relationship** deletes only the informational link. Deleting a tool or consumable is a separate, permanent action.
+That is expected. **Remove relationship** deletes only the informational link. Deleting a tool or material is a separate, permanent action.
 
 ## Import and export
 
@@ -206,11 +206,11 @@ Keep the failing database and any SQLite sidecar files when investigating an upg
 | ------ | ----------- | -------- |
 | Move kit to trash | Changes status to Trashed. | Use **Restore to Stash**, or edit and choose another status. |
 | Merge scales | Moves all assigned kits, including Trash, and permanently removes the old spelling. | Rename the remaining scale to change its spelling. To recover the original split, restore a backup from before the merge. |
-| Delete tool | Permanently removes the tool, its maintenance, and its links; keeps consumables. | Restore a suitable database backup. |
-| Delete consumable | Permanently removes the item, its photo, and its links; keeps tools. | Restore a suitable database backup. |
+| Delete tool | Permanently removes the tool, its maintenance, and its links; keeps materials. | Restore a suitable database backup. |
+| Delete material | Permanently removes the item, its photo, and its links; keeps tools. | Restore a suitable database backup. |
 | Delete maintenance | Permanently removes one history record. | Restore a suitable database backup. |
 | Delete category | Permanently removes an unused category. | Re-create it, or restore a backup. |
-| Delete storage location | Clears assignments on tools and consumables; keeps inventory records. | Re-create and reassign it, or restore a backup. |
+| Delete storage location | Clears assignments on tools and materials; keeps inventory records. | Re-create and reassign it, or restore a backup. |
 | Deactivate lookup/category | Retains the value and assignments but omits it from normal new choices. | Reactivate it. |
 | Remove relationship | Removes only the link. | Add the relationship again. |
 | Quick stock update | Replaces the current stock value with no history. | Enter the previous value manually if known, or restore a backup. |

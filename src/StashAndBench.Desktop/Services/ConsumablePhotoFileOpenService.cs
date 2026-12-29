@@ -26,7 +26,7 @@ public sealed class ConsumablePhotoFileOpenService
         var files = await owner.StorageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions
             {
-                Title = "Select consumable photo",
+                Title = "Select material photo",
                 AllowMultiple = false,
                 FileTypeFilter = [SupportedImages]
             });

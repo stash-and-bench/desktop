@@ -237,6 +237,11 @@ public sealed partial class EditorLifecycleTests
                     page.Measure(new Size(1200, 1100));
                     page.Arrange(new Rect(0, 0, 1200, 1100));
                     var buttons = page.GetVisualDescendants().OfType<Button>().ToArray();
+                    foreach (var command in new[] { summary.OpenActiveToolsCommand, summary.OpenBrokenToolsCommand,
+                        summary.OpenMaintenanceDueCommand, summary.OpenLowStockConsumablesCommand,
+                        summary.OpenOutOfStockConsumablesCommand, summary.OpenExpiredConsumablesCommand,
+                        summary.OpenExpiringSoonConsumablesCommand })
+                        Assert.Single(buttons, button => ReferenceEquals(button.Command, command));
                     foreach (var row in summary.StatusBreakdown.Concat(summary.ScaleBreakdown).Concat(summary.KitKindBreakdown))
                         Assert.Same(row.OpenCommand, Assert.Single(buttons, button => ReferenceEquals(button.DataContext, row)).Command);
                     using var bitmap = new RenderTargetBitmap(new PixelSize(1200, 1100), new Vector(96, 96));
@@ -342,12 +347,12 @@ public sealed partial class EditorLifecycleTests
         else await consumables.OpenConsumableDetailsAsync(1);
 
         Assert.True(fromTool ? await navigation.OpenRelatedConsumableAsync(1) : await navigation.OpenRelatedToolAsync(1));
-        Assert.Same(fromTool ? (object)consumables : tools, navigation.CurrentPage);
+        Assert.Equal(fromTool ? InventoryScope.Materials : InventoryScope.Tools, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.True(fromTool ? consumables.IsDetailsOpen : tools.IsDetailsOpen);
         Assert.Equal(1, fromTool ? consumables.SelectedConsumableDetails?.Id : tools.SelectedToolDetails?.Id);
         Assert.Null(tools.SelectedTool);
         Assert.Null(consumables.SelectedConsumable);
-        Assert.Equal(fromTool ? "Back to Tool (tool)" : "Back to Consumable (consumable)",
+        Assert.Equal(fromTool ? "Back to Tool (tool)" : "Back to Consumable (material)",
             fromTool ? consumables.RelationshipOriginLabel : tools.RelationshipOriginLabel);
         await tools.ReloadAsync();
         await consumables.ReloadAsync();
@@ -355,7 +360,7 @@ public sealed partial class EditorLifecycleTests
         Assert.Equal(1, consumables.SelectedConsumableDetails?.Id);
 
         Assert.True(await navigation.ReturnToRelationshipOriginAsync());
-        Assert.Same(fromTool ? (object)tools : consumables, navigation.CurrentPage);
+        Assert.Equal(fromTool ? InventoryScope.Tools : InventoryScope.Materials, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.True(fromTool ? tools.IsDetailsOpen : consumables.IsDetailsOpen);
         Assert.False(tools.HasRelationshipOrigin);
         Assert.False(consumables.HasRelationshipOrigin);
@@ -376,14 +381,14 @@ public sealed partial class EditorLifecycleTests
         Assert.True(await navigation.OpenRelatedConsumableAsync(1));
         Assert.True(await navigation.OpenRelatedToolAsync(1));
         Assert.True(await navigation.ReturnToRelationshipOriginAsync());
-        Assert.Same(consumables, navigation.CurrentPage);
+        Assert.Equal(InventoryScope.Materials, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.True(consumables.HasRelationshipOrigin);
         Assert.True(await navigation.ReturnToRelationshipOriginAsync());
-        Assert.Same(tools, navigation.CurrentPage);
+        Assert.Equal(InventoryScope.Tools, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.False(tools.HasRelationshipOrigin);
         Assert.True(await navigation.OpenRelatedConsumableAsync(1));
         Assert.False(await navigation.OpenRelatedToolAsync(999));
-        Assert.Same(consumables, navigation.CurrentPage);
+        Assert.Equal(InventoryScope.Materials, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.True(consumables.HasRelationshipOrigin);
         await navigation.NavigateToPageAsync(NavigationPageKey.Settings);
         Assert.False(await navigation.ReturnToRelationshipOriginAsync());
@@ -973,7 +978,7 @@ public sealed partial class EditorLifecycleTests
         if (isNew) Assert.True(await fixture.StartNewAsync(kind));
         else await fixture.LoadAsync(kind);
         var editor = fixture.Editor(kind);
-        var owner = kind == "Tool" ? NavigationPageKey.Tools : NavigationPageKey.Consumables;
+        var owner = NavigationPageKey.Inventory;
         navigation.SelectedItem = navigation.WorkshopItems.Single(item => item.PageKey == owner);
         navigation.CurrentPage = editor;
         var preciseAmount = 12.345678m.ToString(CultureInfo.CurrentCulture);
@@ -1068,7 +1073,7 @@ public sealed partial class EditorLifecycleTests
         using var fixture = new Fixture();
         var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
         var editor = await fixture.LoadAsync("Tool");
-        navigation.SelectedItem = navigation.WorkshopItems.Single(item => item.PageKey == NavigationPageKey.Tools);
+        navigation.SelectedItem = navigation.WorkshopItems.Single(item => item.PageKey == NavigationPageKey.Inventory);
         navigation.CurrentPage = editor;
         var pending = new TaskCompletionSource<IReadOnlyList<WorkshopLookupValueDto>>();
         fixture.WorkshopLookups.Overrides["ListAsync"] = (_, _) => pending.Task;
@@ -1392,7 +1397,7 @@ public sealed partial class EditorLifecycleTests
         Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
         pending.SetResult(oldResult);
         Assert.False(await first);
-        Assert.IsType<ToolsListViewModel>(navigation.CurrentPage);
+        Assert.Equal(InventoryScope.Tools, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.False(fixture.Services.GetRequiredService<KitEditViewModel>().IsSessionReady);
 
         pending = new TaskCompletionSource<ModelKitDetailsDto?>();
@@ -1401,7 +1406,7 @@ public sealed partial class EditorLifecycleTests
         Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
         pending.SetResult(oldResult);
         Assert.False(await first);
-        Assert.IsType<ToolsListViewModel>(navigation.CurrentPage);
+        Assert.Equal(InventoryScope.Tools, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
     }
 
     [Theory]
@@ -1527,7 +1532,7 @@ public sealed partial class EditorLifecycleTests
         Assert.True(editor.IsDirty);
         fixture.Kits.Overrides.Clear();
         Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
-        Assert.IsType<ToolsListViewModel>(navigation.CurrentPage);
+        Assert.Equal(InventoryScope.Tools, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.Equal("unsaved", (await ((IModelKitService)fixture.Kits.Target).GetDetailsAsync(1))!.Notes);
     }
 
@@ -1637,7 +1642,7 @@ public sealed partial class EditorLifecycleTests
         await tools.ReloadAsync();
         await tools.ViewDetailsCommand.ExecuteAsync(Assert.Single(tools.Tools));
         Assert.False(tools.HasRequiredStockShortages);
-        Assert.Equal("All required consumables are in stock.", tools.RequiredStockSummaryText);
+        Assert.Equal("All required materials are in stock.", tools.RequiredStockSummaryText);
         var categoryId = tools.SelectedCategoryFilter.Id;
 
         // Fail if refreshing Tools regresses to complete inventory/entity graph reads.
@@ -1670,7 +1675,7 @@ public sealed partial class EditorLifecycleTests
         }
 
         Assert.True(await navigation.NavigateToPageAsync(NavigationPageKey.Tools));
-        Assert.Same(tools, navigation.CurrentPage);
+        Assert.Equal(InventoryScope.Tools, Assert.IsType<InventoryViewModel>(navigation.CurrentPage).Scope);
         Assert.Equal(1, tools.SelectedTool?.Id);
         Assert.Equal(1, tools.SelectedToolDetails?.Id);
         Assert.True(tools.HasRequiredStockShortages);
@@ -1696,7 +1701,7 @@ public sealed partial class EditorLifecycleTests
         Assert.True(tools.SelectedToolDetails!.NeedsMaintenanceAttention);
         fixture.Dialogs.Confirm = true;
         await tools.RemoveConsumableRelationshipCommand.ExecuteAsync(Assert.Single(tools.RequiredConsumables));
-        Assert.Equal("No required consumables linked.", tools.RequiredStockSummaryText);
+        Assert.Equal("No required materials linked.", tools.RequiredStockSummaryText);
         Assert.False(tools.HasRequiredStockShortages);
         Assert.Equal(1, tools.SelectedTool?.Id);
         await tools.DeleteMaintenanceCommand.ExecuteAsync(Assert.Single(tools.MaintenanceHistory));
@@ -1934,7 +1939,7 @@ public sealed partial class EditorLifecycleTests
         public ServiceProxy Conversions = null!;
         public ServiceProxy PhotoReads = null!;
         public Fixture(IImportFileOpenService? importPicker = null, bool seedInventory = true, TimeProvider? timeProvider = null,
-            IConsumablePhotoBitmapService? photoBitmaps = null)
+            IConsumablePhotoBitmapService? photoBitmaps = null, bool useThumbnailCache = false)
         {
             Directory.CreateDirectory(_root);
             var services = new ServiceCollection();
@@ -1962,6 +1967,7 @@ public sealed partial class EditorLifecycleTests
             services.AddSingleton<IConsumablePhotoProcessor>(Photos);
             services.AddSingleton<IConsumablePhotoFileOpenService, PhotoPicker>();
             services.AddSingleton<IConsumablePhotoBitmapService>(photoBitmaps ?? new PhotoBitmaps());
+            if (useThumbnailCache) services.AddSingleton<IConsumableThumbnailCache, ConsumableThumbnailCache>();
             foreach (var type in typeof(PageViewModelBase).Assembly.GetTypes().Where(t => !t.IsAbstract && typeof(PageViewModelBase).IsAssignableFrom(t)))
                 services.AddSingleton(type);
             services.AddSingleton<NavigationViewModel>();

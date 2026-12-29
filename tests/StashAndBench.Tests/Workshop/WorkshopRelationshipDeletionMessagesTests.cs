@@ -11,13 +11,13 @@ public sealed class WorkshopRelationshipDeletionMessagesTests
             "Airbrush",
             2);
 
-        Assert.Contains("2 consumables", message, StringComparison.Ordinal);
+        Assert.Contains("2 materials", message, StringComparison.Ordinal);
         Assert.Contains(
             "relationship rows will be removed",
             message,
             StringComparison.Ordinal);
         Assert.Contains(
-            "consumables will be kept",
+            "materials will be kept",
             message,
             StringComparison.Ordinal);
     }

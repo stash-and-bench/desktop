@@ -190,6 +190,43 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     public bool HasNoTools => Tools.Count == 0 && !IsBusy;
 
+    public bool OutsideFilters => _externalToolId.HasValue && HasSelectedToolDetails;
+
+    // The All view owns its rows, but uses the same focused reads and mutation commands.
+    internal Func<CancellationToken, Task>? RefreshInventory { get; set; }
+
+    internal Task ShowInventoryDetailsAsync(int? id, CancellationToken token)
+    {
+        _refreshDebounce?.Cancel();
+        ++_refreshVersion;
+        ++_lookupLoadVersion;
+        _suppressSelectedToolDetailsLoad = true;
+        try { SelectedTool = null; }
+        finally { _suppressSelectedToolDetailsLoad = false; }
+        _externalToolId = null;
+        if (SelectedToolDetails?.Id != id || id is null)
+        {
+            ++_detailsLoadVersion;
+            SelectedToolDetails = null;
+            ReplaceMaintenanceHistory([]);
+            ReplaceConsumableRelationships([]);
+        }
+        IsBusy = false;
+        return id is int key ? LoadDetailsCoreAsync(key, "tool", false, token) : Task.CompletedTask;
+    }
+
+    internal void ApplySharedFilters(string? text, LookupItemDto? maker, WorkshopLookupValueDto? location)
+    {
+        _suppressRefresh = true;
+        try
+        {
+            SearchText = text;
+            SelectedManufacturerFilter = maker;
+            SelectedStorageLocationFilter = location;
+        }
+        finally { _suppressRefresh = false; }
+    }
+
     public bool HasSelectedToolDetails => SelectedToolDetails is not null;
 
     public bool HasNoSelectedToolDetails => SelectedToolDetails is null;
@@ -222,7 +259,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
     {
         get
         {
-            if (!HasRequiredConsumables) return "No required consumables linked.";
+            if (!HasRequiredConsumables) return "No required materials linked.";
             var outOfStock = RequiredConsumables.Count(item =>
                 item.Relationship.StockState == ConsumableStockState.OutOfStock);
             var lowStock = RequiredConsumables.Count(item =>
@@ -235,7 +272,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             if (unknown > 0) summary.Add($"{unknown} unknown or not tracked");
             return summary.Count > 0
                 ? string.Join(" · ", summary)
-                : "All required consumables are in stock.";
+                : "All required materials are in stock.";
         }
     }
 
@@ -436,7 +473,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             "Remove relationship",
             $"Remove the {relationship.RelationshipType.ToLowerInvariant()} "
                 + $"relationship to \"{relationship.ConsumableName}\"? "
-                + "Neither the tool nor consumable will be deleted.",
+                + "Neither the tool nor material will be deleted.",
             "Remove");
         if (!confirmed)
         {
@@ -459,7 +496,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                 return;
             }
 
-            await RefreshCoreAsync(cancellationToken);
+            await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
             StatusText = "Relationship removed";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -511,7 +548,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                 return;
             }
 
-            await RefreshCoreAsync(cancellationToken);
+            await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
             StatusText = "Maintenance record deleted";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -573,7 +610,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
         {
             await _dialogs.ShowErrorAsync(
                 "Could not inspect tool relationships",
-                "Linked consumables could not be checked. The tool was not deleted.",
+                "Linked materials could not be checked. The tool was not deleted.",
                 ex);
             return;
         }
@@ -604,7 +641,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             }
 
             if (_externalToolId == tool.Id) _externalToolId = null;
-            await RefreshCoreAsync(cancellationToken);
+            await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
             StatusText = "Tool deleted";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1035,6 +1072,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     partial void OnSelectedToolDetailsChanged(ToolDetailsSummaryViewModel? value)
     {
+        OnPropertyChanged(nameof(OutsideFilters));
         if (value is null) IsDetailsOpen = false;
         OnSummaryChanged();
     }

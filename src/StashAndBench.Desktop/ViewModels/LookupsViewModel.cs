@@ -39,9 +39,9 @@ public sealed partial class LookupsViewModel : PageViewModelBase
         _dialogs = dialogs;
         LookupTypes = new ObservableCollection<LookupTypeOptionViewModel>
         {
-            new(LookupType.Manufacturer, "Manufacturers", "Manufacturer", "Brands shared by kits, tools, and consumables"),
+            new(LookupType.Manufacturer, "Manufacturers", "Manufacturer", "Brands shared by kits, tools, and materials"),
             new(LookupType.Scale, "Scales", "Scale", "Common modeling scales"),
-            new(LookupType.Seller, "Sellers", "Seller", "Sellers shared by kits, tools, and consumables"),
+            new(LookupType.Seller, "Sellers", "Seller", "Sellers shared by kits, tools, and materials"),
             new(LookupType.KitKind, "Kit Types / Kinds", "Kit type / kind", "Kit categories such as aircraft, armor, and figures")
         };
         SelectedLookupType = LookupTypes[0];

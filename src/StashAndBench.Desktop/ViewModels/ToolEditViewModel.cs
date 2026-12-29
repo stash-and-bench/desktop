@@ -13,7 +13,7 @@ using StashAndBench.Domain.ValueObjects;
 
 namespace StashAndBench.Desktop.ViewModels;
 
-public sealed partial class ToolEditViewModel : EditorViewModelBase
+public sealed partial class ToolEditViewModel : InventoryEditorViewModelBase
 {
     private IReadOnlyList<WorkshopLookupValueDto> _locationValues = [];
     private const int MaxNameLength = 200;
@@ -195,8 +195,6 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
         AcceptDraft();
     }
 
-    public event EventHandler<int>? Saved;
-
     public event EventHandler? CancelRequested;
 
     public event EventHandler? ManageStorageLocationsRequested;
@@ -221,9 +219,9 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
 
     public ObservableCollection<CurrencyOption> Currencies { get; } = new();
 
-    public bool IsEditMode => ToolId.HasValue;
+    public override bool IsEditMode => ToolId.HasValue;
 
-    public string SaveButtonText => IsEditMode ? "Save changes" : "Add tool";
+    public string SaveButtonText => IsEditMode ? "Save changes" : "Save";
 
     public string LocalCurrencyCostLabel => $"Cost {(_currentLocalCurrencyCode.Length > 0 ? _currentLocalCurrencyCode : "(currency unspecified)")}";
 
@@ -264,7 +262,10 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
 
     public string ConversionRateDescription => ExchangeRateSource.Description;
 
-    public async Task<bool> StartNewAsync(CancellationToken cancellationToken = default)
+    protected override (int? Category, int? Location) DefaultsForNextItem =>
+        (SelectedCategory?.Id, SelectedStorageLocation?.Id);
+
+    protected override async Task<bool> StartDraftAsync(int? category, int? location, CancellationToken cancellationToken)
     {
         using var operation = BeginLoad(cancellationToken);
         if (operation is null) return false;
@@ -274,7 +275,9 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
             await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
             cancellationToken.ThrowIfCancellationRequested();
             ResetFields();
-            StatusText = "Ready";
+            SelectedCategory = Categories.FirstOrDefault(item => item.IsActive && item.Id == category);
+            SelectedStorageLocation = StorageLocations.FirstOrDefault(item => item.IsActive && item.Id == location);
+            StatusText = category.HasValue ? "Item saved. Ready for another." : "Ready";
             AcceptDraft();
             return true;
         }
@@ -283,7 +286,9 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
         {
             if (!operation.IsCurrent) return false;
             await _dialogs.ShowErrorAsync("Could not open tool editor",
-                "The editor could not be prepared. Try again.", ex);
+                category.HasValue
+                    ? "Your item was saved. The next form could not be opened. Choose Add in Inventory to try again."
+                    : "The editor could not be prepared. Try again.", ex);
             return false;
         }
     }
@@ -349,8 +354,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
         }
     }
 
-    [RelayCommand]
-    private async Task SaveAsync(CancellationToken cancellationToken)
+    protected override async Task PersistAsync(Action<int> saved, CancellationToken cancellationToken)
     {
         using var operation = BeginOperation("Save", cancellationToken);
         if (operation is null) return;
@@ -390,7 +394,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
 
             StatusText = "Tool saved";
             ToolId = result.Value.Id;
-            CompleteSave(() => Saved?.Invoke(this, result.Value.Id));
+            CompleteSave(() => saved(result.Value.Id));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -726,6 +730,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
             "Original cost amount",
             out var originalCost,
             out var originalMessage);
+        OriginalCostInput = validOriginal ? nameof(SelectedOriginalCostCurrency) : nameof(OriginalCostAmountText);
         if (!validOriginal)
         {
             OriginalCostValidationMessage = originalMessage;
@@ -753,6 +758,7 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
             LocalCurrencyCostLabel,
             out var costLocal,
             out var localMessage);
+        ConvertedCostInput = !validUsd ? nameof(CostUsdText) : !validEur ? nameof(CostEurText) : nameof(CostLocalText);
         if (!validUsd || !validEur || !validLocal)
         {
             ConvertedCostValidationMessage = usdMessage ?? eurMessage ?? localMessage;
@@ -1219,8 +1225,6 @@ public sealed partial class ToolEditViewModel : EditorViewModelBase
         Text(ProductUrl), Text(SerialNumber), Date(WarrantyExpirationDate),
         IsFavorite, IsMaintenanceTrackingEnabled, Text(Notes)
     ];
-
-    protected override Task SaveDraftAsync(CancellationToken cancellationToken) => SaveAsync(cancellationToken);
 
     protected override void OnSessionEnded() => ResetFields();
 }

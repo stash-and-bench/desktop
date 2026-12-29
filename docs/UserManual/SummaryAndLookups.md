@@ -39,17 +39,17 @@ See [Build and manage the kit collection](ManagingKits.md) for exchange-rate cac
 
 ### Workshop shortcuts
 
-Select any Workshop figure to open focused work:
+Workshop shortcuts open Inventory or Maintenance Due and clear previous filters.
 
 | Card | Destination |
 | ---- | ----------- |
 | **Active tools** | **Tools**, excluding Retired, Sold, and Discarded tools. |
 | **Maintenance due** | **Maintenance Due** for tracked tools due through the next 30 days. |
 | **Broken tools** | **Tools** filtered to status Broken. |
-| **Low stock** | **Low Stock**, showing only the Low stock state. |
-| **Out of stock** | **Consumables** filtered to Out of stock. |
-| **Expired** | **Consumables** filtered to Expired. |
-| **Expiring soon** | **Consumables** filtered to Expiring soon. |
+| **Low stock** | **Materials** filtered to Low stock, excluding Out of stock. |
+| **Out of stock** | **Materials** filtered to Out of stock. |
+| **Expired** | **Materials** filtered to Expired. |
+| **Expiring soon** | **Materials** filtered to Expiring soon. |
 
 These cards are shortcuts into existing lists. They do not change inventory records.
 
@@ -64,9 +64,9 @@ These cards are shortcuts into existing lists. They do not change inventory reco
 
 You can add, rename, deactivate and reactivate lookup values. [Merging equivalent scales](#merge-scales) is the only action here that permanently removes an entry.
 
-Manufacturers and sellers are also shared with tools and consumables. Changes refresh the affected inventory filters and editor choices, including pages you have already opened. Current filter and editor selections stay assigned to the same values when names or active states change.
+Manufacturers and sellers are also shared with tools and materials. Changes refresh the affected inventory filters and editor choices, including pages you have already opened. Current filter and editor selections stay assigned to the same values when names or active states change.
 
-In **Lookups**, the **Kits** seller filter, and the kit, tool, and consumable editors, active sellers appear first, followed by any visible inactive sellers. Each group is alphabetical, ignoring capitalization. Sorting the **Kits** grid by **Seller** keeps all seller names in one alphabetical list regardless of status.
+In **Lookups**, the **Kits** seller filter, and the kit, tool, and material editors, active sellers appear first, followed by any visible inactive sellers. Each group is alphabetical, ignoring capitalization. Sorting the **Kits** grid by **Seller** keeps all seller names in one alphabetical list regardless of status.
 
 Use **Search lookup values** to filter the selected type by name. Search ignores letter case and works together with **Show inactive**. The shown/total count describes the current results. The type list keeps separate active and inactive totals. Search preserves the order of scales and sellers.
 
@@ -102,7 +102,7 @@ To restore it:
 2. Select the inactive value.
 3. Select **Reactivate** and confirm.
 
-The page normally includes inactive values and labels each row **Active** or **Inactive**. The selected-value editor explains whether a value is available for new selections. Assigned inactive values remain visible on existing kits, tools, and consumables and can remain selected while editing them. Inventory filters include inactive values and mark them **(inactive)** so older records remain easy to find. New drafts offer active values.
+The page normally includes inactive values and labels each row **Active** or **Inactive**. The selected-value editor explains whether a value is available for new selections. Assigned inactive values remain visible on existing kits, tools, and materials and can remain selected while editing them. Inventory filters include inactive values and mark them **(inactive)** so older records remain easy to find. New drafts offer active values.
 
 ## Clear the selected editor
 
@@ -140,16 +140,16 @@ Only matching ratios in the two supported forms can merge. For example, `1/14`, 
 
 ## Reference-data limitations
 
-The **COLLECTION** and **WORKSHOP** groups each have a **Lookups** page. Workshop Lookups uses the same type selector, counts, search, **Show inactive**, quick-add, and selected-value editing pattern for **Storage Locations**, **Tool Categories**, and **Consumable Categories**. Categories and locations also have descriptions and sort orders. Tool and consumable category rules are described in [Catalog tools and record maintenance](ToolsAndMaintenance.md) and [Track consumables, stock, and expiration](Consumables.md).
+The **COLLECTION** and **WORKSHOP** groups each have a **Lookups** page. Workshop Lookups uses the same type selector, counts, search, **Show inactive**, quick-add, and selected-value editing pattern for **Storage Locations**, **Tool Categories**, and **Material Categories**. Categories and locations also have descriptions and sort orders. Tool and material category rules are described in [Catalog tools and record maintenance](ToolsAndMaintenance.md) and [Track materials, stock, and expiration](Consumables.md).
 
 ## Manage storage locations
 
-1. Open **Lookups** under **WORKSHOP** and select **Storage Locations**, or select **Manage** beside the storage-location field in a tool or consumable editor.
+1. Open **Lookups** under **WORKSHOP** and select **Storage Locations**, or select **Manage** beside the storage-location field in a tool or material editor.
 2. Search by name or description and use **Show inactive** to include inactive values. The type selector shows active/inactive counts; the search bar shows the number of matching values.
 3. For a quick addition, enter **New value** and select **Add location**. To enter more details, select **New**, complete **Name**, optional **Description**, a whole-number **Sort order**, and **Active**, then select **Add location**. Select an existing row and **Save** to update it; **Clear** clears the selected editor.
-4. If opened from an editor, select **Return to editor**. Your draft, including an unsaved consumable photo, is preserved and the selected active location is applied. A newly saved location is selected automatically.
+4. If opened from an editor, select **Return to editor**. Your draft, including an unsaved material photo, is preserved and the selected active location is applied. A newly saved location is selected automatically.
 
-Locations are shared between tools and consumables and included in filters and Excel export. Names are required, unique without regard to case, and limited to 100 characters; descriptions allow 1,000 characters. Lower sort-order values appear first, with ties ordered by name. Negative sort orders are accepted.
+Locations are shared between tools and materials and included in filters and Excel export. Names are required, unique without regard to case, and limited to 100 characters; descriptions allow 1,000 characters. Lower sort-order values appear first, with ties ordered by name. Negative sort orders are accepted.
 
 ![Workshop Lookups with Storage Locations selected, type counts, search, and value editor](images/storage-locations.png)
 
@@ -157,5 +157,5 @@ In a narrow window, choose the lookup type from the dropdown and switch between 
 
 Renaming a location updates its displayed name on assigned inventory. **Deactivate** and **Reactivate** ask for confirmation. Deactivating hides the value from new assignments; existing assignments remain selectable and are marked **inactive**. Inactive locations remain available in inventory filters. Switching lookup types clears the selected row and its editor. If you return from a category type, your draft's storage-location choice stays as it was.
 
-To remove a location, select its row, select **Delete**, and read the confirmation. Deletion clears that location's assignments on tools and consumables without deleting inventory records, maintenance, relationships, or photos. This cannot be undone.
+To remove a location, select its row, select **Delete**, and read the confirmation. Deletion clears that location's assignments on tools and materials without deleting inventory records, maintenance, relationships, or photos. This cannot be undone.
 

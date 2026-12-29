@@ -107,10 +107,22 @@ public sealed partial class EditorLifecycleTests
             locations.SelectedValue = locations.Values.FirstOrDefault();
             Save("storage-locations");
 
+            var inventory = services.GetRequiredService<InventoryViewModel>();
+            inventory.ActivateAsync(InventoryScope.All).GetAwaiter().GetResult();
+            inventory.OpenAsync(new InventoryKey(InventoryScope.Tools, 1)).GetAwaiter().GetResult();
+            Show(new InventoryPage(), inventory, NavigationPageKey.Inventory);
+            Save("inventory");
+            Resize(640, 800);
+            inventory.IsDetailsOpen = false;
+            Layout();
+            Save("compact-inventory");
+
+            inventory.ActivateAsync(InventoryScope.Tools).GetAwaiter().GetResult();
             var tools = services.GetRequiredService<ToolsListViewModel>();
             tools.OpenToolDetailsAsync(1).GetAwaiter().GetResult();
-            var toolsPage = new ToolsPage();
-            Show(toolsPage, tools, NavigationPageKey.Tools);
+            var toolInventory = new InventoryPage();
+            Show(toolInventory, inventory, NavigationPageKey.Inventory);
+            var toolsPage = toolInventory.GetVisualDescendants().OfType<ToolsPage>().Single();
             ExpandFilters(toolsPage);
             Save("tools");
             // Compact details give the maintenance and relationship controls enough
@@ -121,7 +133,7 @@ public sealed partial class EditorLifecycleTests
             Layout();
             Save("tool-details");
             var linksLabel = toolsPage.GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Text == "Consumables");
+                .Single(text => text.Text == "Linked materials");
             ScrollDetailsTo(toolsPage, linksLabel);
             Save("tool-relationships");
             var history = toolsPage.GetVisualDescendants().OfType<Expander>()
@@ -136,6 +148,9 @@ public sealed partial class EditorLifecycleTests
             toolEditor.LoadForEditAsync(1).GetAwaiter().GetResult();
             Show(new ToolEditPage(), toolEditor);
             Save("tool-editor");
+            toolEditor.StartNewAsync().GetAwaiter().GetResult();
+            Layout();
+            Save("add-tool");
             locations.SelectedLookupType = locations.LookupTypes.Single(option => option.LookupType == StashAndBench.Application.Workshop.WorkshopLookupType.ToolCategory);
             Show(new WorkshopLookupsPage(), locations, NavigationPageKey.WorkshopLookups);
             locations.SelectedValue = locations.Values.First();
@@ -152,11 +167,13 @@ public sealed partial class EditorLifecycleTests
             Show(new MaintenanceEditPage(), maintenance);
             Save("maintenance-editor");
 
+            inventory.ActivateAsync(InventoryScope.Materials).GetAwaiter().GetResult();
             var consumables = services.GetRequiredService<ConsumablesListViewModel>();
             consumables.OpenConsumableDetailsAsync(1).GetAwaiter().GetResult();
             PumpUntil(() => consumables.SelectedConsumableDetails?.IsLoadingPhoto == false);
-            var consumablesPage = new ConsumablesPage();
-            Show(consumablesPage, consumables, NavigationPageKey.Consumables);
+            var materialInventory = new InventoryPage();
+            Show(materialInventory, inventory, NavigationPageKey.Inventory);
+            var consumablesPage = materialInventory.GetVisualDescendants().OfType<ConsumablesPage>().Single();
             foreach (var row in consumables.Consumables)
                 consumables.LoadThumbnailAsync(row).GetAwaiter().GetResult();
             ExpandFilters(consumablesPage);
@@ -181,10 +198,10 @@ public sealed partial class EditorLifecycleTests
             var consumableForm = new ConsumableEditPage();
             Show(consumableForm, consumableEditor);
             Save("consumable-editor");
-            var photoLabel = consumableForm.GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Text == "Photo");
-            var photoSection = photoLabel.GetVisualAncestors().OfType<Border>()
-                .First(border => border.Classes.Contains("card"));
+            var photoSection = consumableForm.GetVisualDescendants().OfType<Expander>()
+                .Single(section => Equals(section.Header, "Photo"));
+            photoSection.IsExpanded = true;
+            Layout();
             photoSection.BringIntoView();
             Layout();
             CaptureControl(photoSection, "consumable-photo");
@@ -195,10 +212,20 @@ public sealed partial class EditorLifecycleTests
                 try { preview.Show(); Layout(); CaptureControl((Control)preview.Content!, "photo-preview"); }
                 finally { preview.Close(); }
             }
-            var relationship = services.GetRequiredService<ToolConsumableRelationshipEditViewModel>();
-            relationship.StartAddForToolAsync(1, "Precision airbrush").GetAwaiter().GetResult();
-            Show(new ToolConsumableRelationshipEditPage(), relationship);
+            consumableEditor.StartNewAsync().GetAwaiter().GetResult();
+            Show(new ConsumableEditPage(), consumableEditor);
+            Save("add-material");
+            inventory.ActivateAsync(InventoryScope.Tools).GetAwaiter().GetResult();
+            tools.OpenToolDetailsAsync(1).GetAwaiter().GetResult();
+            Show(new InventoryPage(), inventory, NavigationPageKey.Inventory);
+            tools.AddConsumableRelationshipCommand.Execute(null);
+            PumpUntil(() => inventory.IsLinking);
+            Layout();
             Save("relationship-editor");
+            Resize(640, 800);
+            Save("compact-link");
+            inventory.LinkEditor!.CancelCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+            PumpUntil(() => !inventory.IsLinking);
 
             var import = services.GetRequiredService<ImportViewModel>();
             var validation = import.SelectFileCommand.ExecuteAsync(null);

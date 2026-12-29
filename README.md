@@ -6,16 +6,16 @@
 
 Stash & Bench is a local-first Windows desktop app for cataloging scale-model
 collections and organizing the workshop. It tracks kit build statuses and
-formatted memos, tools, consumables, maintenance, and shared storage locations.
+formatted memos, tools, materials, maintenance, and shared storage locations.
 It is built with Avalonia, .NET 11, EF Core, and SQLite.
 
 The app focuses on practical collection management: tracking kits, normalizing
 lookup values, importing existing Scalemates stash data, exporting the catalog,
 and keeping local database backups.
 
-The app also includes Workshop inventories for tools and consumables, category
+The app also includes one Workshop inventory for tools and materials, category
 management, maintenance history, stock and expiration states, and a 30-day
-Maintenance Due view. Tools and consumables can also be linked as required,
+Maintenance Due view. Tools and materials can also be linked as required,
 replacement-part, recommended, or compatible.
 
 [Report a bug](https://github.com/stash-and-bench/desktop/issues/new?template=bug_report.yml) ·
@@ -32,16 +32,16 @@ replacement-part, recommended, or compatible.
   edit, view, or delete maintenance records.
 - Review tracked tools that are overdue, due today, or due for maintenance
   within 30 days, with status, category, and maintenance-type filters.
-- Browse, search, filter, sort, add, edit, and delete Workshop consumables using
+- Browse, search, filter, sort, add, edit, and delete Workshop materials using
   exact-quantity, approximate-level, or not-tracked stock modes.
 - Add, preview, replace, remove, and view one normalized primary photo for each
-  consumable, including efficient list thumbnails.
+  material, including efficient list thumbnails.
 - Review low/out-of-stock items, track expiration dates, use quick stock
-  actions, and manage consumable categories without creating stock history or
+  actions, and manage material categories without creating stock history or
   shopping lists.
-- Manage tool-consumable relationships from either details pane, review a
-  tool's required-consumable stock summary, and navigate directly between
-  related tools and consumables.
+- Manage links between tools and materials from either details pane, review a
+  tool's stock summary for required materials, and navigate directly between
+  related tools and materials.
 - View collection totals plus actionable Workshop counts for active/broken
   tools, maintenance due, stock attention, and expiration attention.
 - Manage lookup values for manufacturers, scales, kit types, and sellers.
@@ -61,7 +61,7 @@ replacement-part, recommended, or compatible.
 - EF Core 11 with SQLite persistence
 - CsvHelper for CSV import/export
 - ClosedXML for Excel export
-- SkiaSharp for cross-platform consumable-photo decoding, orientation,
+- SkiaSharp for cross-platform decoding of material photos, orientation,
   resizing, and encoding
 - Central package management via `Directory.Packages.props`
 
@@ -124,11 +124,11 @@ The default local fallback is:
 
 The Backup page can create database backups and restore from existing backup
 files. A backup is a complete SQLite database and includes model kits, tools,
-maintenance history, consumables, consumable photos and thumbnails,
+maintenance history, materials, material photos and thumbnails,
 relationships, categories, and storage locations. Restore validates the
 selected database and creates a safety backup before replacing the active
 file. Pending migrations are applied at the next startup, so valid databases
-created before the Workshop module or consumable-photo support remain
+created before the Workshop module or photo support remain
 supported. Photo data can make database and backup files materially larger.
 Replacing or deleting a large photo does not necessarily shrink the physical
 SQLite file until it is compacted; the app deliberately does not run `VACUUM`
@@ -161,14 +161,18 @@ Workshop keeps durable equipment and replaceable supplies distinct:
 - **Tools** are reusable equipment such as airbrushes, cutters, compressors,
   and drills. Tools have status, condition, quantity, warranty information,
   optional maintenance tracking, and maintenance history.
-- **Consumables** are supplies that are depleted or replaced, such as blades,
-  filters, adhesives, and sanding media. Consumables have stock and expiration
+- **Materials** are supplies that are depleted or replaced, such as blades,
+  filters, adhesives, and sanding media. Materials have stock and expiration
   information but no stock-adjustment history.
 
-The Workshop navigation contains Tools, Consumables, Maintenance Due, and Low
-Stock. The Summary page also provides focused links for active and broken tools,
-maintenance attention, low/out-of-stock consumables, and expired/expiring
-consumables.
+Workshop has **Inventory**, **Maintenance Due** and **Lookups**. Inventory
+starts in **All**. Search both item types, switch to **Tools** or **Materials**,
+or open a stock or expiration preset. Summary opens the same focused views.
+
+Use **+ Add** to choose a type. The form shows essentials and tracking first.
+**Save** opens the saved item without clearing filters. **Save and add another**
+starts a clean entry of the same type with the active category and storage
+location. Link an existing material or tool directly from item details.
 
 Maintenance status uses only the newest maintenance record by maintenance date,
 then greatest record ID for a same-day tie. Tracking disabled is **Not
@@ -177,7 +181,7 @@ Dates before today are **Overdue**, today is **Due today**, and later dates are
 **Upcoming**. Maintenance Due includes overdue, due-today, and next-30-day
 records.
 
-Consumable stock tracking supports:
+Materials have three stock tracking modes.
 
 - **Exact quantity**: zero is Out of stock; a positive quantity below the
   minimum is Low stock; the minimum or above is In stock. Missing or invalid
@@ -190,7 +194,7 @@ An expiration date before today is Expired. Today through 30 days ahead,
 inclusive, is Expiring soon; later dates are Valid. A missing date is shown as
 No expiration date.
 
-Each consumable can have one primary photo. JPEG, PNG, and WebP source files
+Each material can have one primary photo. JPEG, PNG, and WebP source files
 are identified by decoded content rather than extension. Animated and
 unsupported images are rejected. The app applies metadata orientation,
 preserves aspect ratio, does not upscale, strips source metadata through
@@ -206,9 +210,9 @@ are loaded asynchronously for visible rows and kept in a small bounded cache.
 The full image is loaded only for the editor, details pane, or enlarged
 in-application preview.
 
-Tools and consumables can be linked as **Required**, **Replacement part**,
+Tools and materials can be linked as **Required**, **Replacement part**,
 **Recommended**, or **Compatible**. The same pair may have multiple types, but
-an exact tool/consumable/type duplicate is rejected. Removing a link preserves
+an exact tool/material/type duplicate is rejected. Removing a link preserves
 both records. Deleting either endpoint warns about affected links and removes
 only those relationship rows plus data owned by the deleted endpoint.
 
@@ -267,7 +271,7 @@ Workshop import is not implemented.
 
 ## Current Workshop Limitations
 
-The initial Workshop release deliberately defers:
+The following Workshop features remain outside the current release.
 
 - Shopping lists
 - Stock-adjustment history
@@ -278,10 +282,10 @@ The initial Workshop release deliberately defers:
 - Maintenance photos and attachments
 - Original unprocessed photo retention, photo-file export, cropping, and
   camera capture
-- Consumable usage prediction
+- Material usage prediction
 - Model-kit build integration
 - Specialized paint inventory
-- Consumable import
+- Material import
 
 The catalog works offline; currency recalculation needs internet access when
 its six-hour rate cache is missing or expired. The app does not run background

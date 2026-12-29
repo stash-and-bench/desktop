@@ -17,6 +17,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly KitsListViewModel _kits;
     private readonly SummaryViewModel _summary;
     private readonly LookupsViewModel _lookups;
+    private readonly InventoryViewModel _inventory;
+    private NavigationItemViewModel InventoryItem => WorkshopItems.First(item => item.PageKey == NavigationPageKey.Inventory);
     private readonly ToolsListViewModel _tools;
     private readonly ToolEditViewModel _toolEditor;
     private readonly MaintenanceEditViewModel _maintenanceEditor;
@@ -27,7 +29,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private readonly WorkshopLookupsViewModel _workshopLookups;
     private EditorViewModelBase? _locationReturnEditor;
     private NavigationItemViewModel? _locationReturnOwner;
-    private NavigationPageKey _lookupReturnPage = NavigationPageKey.Tools;
+    private NavigationPageKey _lookupReturnPage = NavigationPageKey.Inventory;
     private long _navigationVersion;
     private EditorViewModelBase? _openingEditor;
     private bool _confirmingDeparture;
@@ -59,6 +61,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         SummaryViewModel summary,
         KitEditViewModel addKit,
         LookupsViewModel lookups,
+        InventoryViewModel inventory,
         ToolsListViewModel tools,
         ToolEditViewModel toolEditor,
         MaintenanceEditViewModel maintenanceEditor,
@@ -77,6 +80,10 @@ public sealed partial class NavigationViewModel : ViewModelBase
         _summary = summary;
         _lookups = lookups;
         _addKit = addKit;
+        _inventory = inventory;
+        _inventory.ScopeRequested += (_, scope) => RunNavigationTask(
+            () => OpenInventoryAsync(scope, shareFilters: true), "Could not open inventory");
+        _inventory.PresetRequested += OnWorkshopSummaryViewRequested;
         _tools = tools;
         _toolEditor = toolEditor;
         _maintenanceEditor = maintenanceEditor;
@@ -143,22 +150,12 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
         WorkshopItems = new ObservableCollection<NavigationItemViewModel>
         {
-            new("Tools", FluentIconData.Tools, NavigationPageKey.Tools, tools),
-            new(
-                "Consumables",
-                FluentIconData.Consumables,
-                NavigationPageKey.Consumables,
-                consumables),
+            new("Inventory", FluentIconData.Tools, NavigationPageKey.Inventory, inventory),
             new(
                 "Maintenance Due",
                 FluentIconData.Maintenance,
                 NavigationPageKey.MaintenanceDue,
                 maintenanceDue),
-            new(
-                "Low Stock",
-                FluentIconData.Consumables,
-                NavigationPageKey.LowStock,
-                consumables),
             new("Lookups", FluentIconData.Lookups,
                 NavigationPageKey.WorkshopLookups, workshopLookups)
         };
@@ -209,6 +206,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         NavigateTo(NavigationPageKey.Lookups);
     }
+
+    [RelayCommand]
+    private void NavigateToInventory() => NavigateTo(NavigationPageKey.Inventory);
 
     [RelayCommand]
     private void NavigateToTools()
@@ -290,12 +290,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
-    private void NavigateTo(NavigationPageKey pageKey)
-    {
-        var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).Concat(SettingsItems)
-            .FirstOrDefault(x => x.PageKey == pageKey);
-        if (item is not null) SelectItem(item);
-    }
+    private void NavigateTo(NavigationPageKey pageKey) =>
+        RunNavigationTask(() => NavigateToPageAsync(pageKey), "Could not open page");
 
     private void SelectItem(NavigationItemViewModel item)
     {
@@ -321,6 +317,10 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     public async Task<bool> NavigateToPageAsync(NavigationPageKey key)
     {
+        if (key == NavigationPageKey.Inventory) return await OpenInventoryAsync(_inventory.Scope);
+        if (key == NavigationPageKey.Tools) return await OpenInventoryAsync(InventoryScope.Tools);
+        if (key == NavigationPageKey.Consumables) return await OpenInventoryAsync(InventoryScope.Materials);
+        if (key == NavigationPageKey.LowStock) return await OpenWorkshopViewAsync(key, () => _consumables.ShowLowStockViewAsync());
         if (key == NavigationPageKey.WorkshopLookups) return await OpenWorkshopLookupsAsync();
         var item = PrimaryItems.Concat(WorkshopItems).Concat(ToolItems).Concat(SettingsItems)
             .First(x => x.PageKey == key);
@@ -332,7 +332,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
                 NavigationPageKey.Summary => async () => { await _summary.InitializeAsync(); return true; },
                 // Related Workshop data can change while this singleton page is away,
                 // including guarded saves that suppress normal Saved navigation events.
-                NavigationPageKey.Tools => async () => { await _tools.ReloadAsync(); return true; },
+                NavigationPageKey.MaintenanceDue => async () => { await _maintenanceDue.ReloadAsync(); return true; },
                 _ => null
             });
     }
@@ -341,10 +341,25 @@ public sealed partial class NavigationViewModel : ViewModelBase
         () => kitId.HasValue ? _addKit.LoadForEditAsync(kitId.Value) : _addKit.StartNewAsync(),
         NavigationPageKey.AddKit);
 
+    private Task<bool> OpenInventoryAsync(InventoryScope scope, bool shareFilters = false) =>
+        TransitionAsync(_inventory, InventoryItem, async () =>
+        {
+            await _inventory.ActivateAsync(scope, shareFilters);
+            return true;
+        });
+
     private Task<bool> OpenWorkshopViewAsync(NavigationPageKey key, Func<Task> load)
     {
-        var item = WorkshopItems.First(x => x.PageKey == key);
-        return TransitionAsync(item.Page, item, async () => { await load(); return true; });
+        var version = _navigationVersion + 1;
+        return TransitionAsync(_inventory, InventoryItem, async () =>
+        {
+            // All shares the detail loaders. A late refresh must not invalidate the incoming preset.
+            _inventory.Deactivate();
+            await load();
+            if (version != _navigationVersion) return false;
+            _inventory.ShowSpecializedScope(key == NavigationPageKey.Tools ? InventoryScope.Tools : InventoryScope.Materials);
+            return true;
+        });
     }
 
     public Task<bool> OpenKitSummaryViewAsync(ModelKitListQuery query)
@@ -365,6 +380,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         var version = ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
+        _inventory.IsOpeningLink = false;
         if (ReferenceEquals(CurrentPage, page) && load is null)
         {
             if (page is SettingsViewModel)
@@ -387,6 +403,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
             finally { _confirmingDeparture = false; }
             if (!leave || version != _navigationVersion) return false;
             current.EndSession();
+            _inventory.LinkEditor = null;
             _locationReturnEditor = null;
             _locationReturnOwner = null;
             if (SelectedItem?.Page == current)
@@ -404,6 +421,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
             finally { if (version == _navigationVersion) _openingEditor = null; }
             if (!loaded || version != _navigationVersion) return false;
         }
+        if (page != _inventory) _inventory.Deactivate();
         SelectedItem = owner;
         RestoreSelection();
         CurrentPage = page;
@@ -417,9 +435,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
     }
 
     private Task<bool> OpenEditorAsync(EditorViewModelBase editor, Func<Task<bool>> load,
-        NavigationPageKey ownerKey = NavigationPageKey.Tools)
+        NavigationPageKey ownerKey = NavigationPageKey.Inventory)
     {
-        var owner = PrimaryItems.Concat(WorkshopItems).First(x => x.PageKey == ownerKey);
+        var owner = ownerKey is NavigationPageKey.Tools or NavigationPageKey.Consumables
+            ? InventoryItem
+            : PrimaryItems.Concat(WorkshopItems).First(x => x.PageKey == ownerKey);
         return TransitionAsync(editor, owner, load, preserveRelationshipTrail: true);
     }
 
@@ -433,9 +453,11 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         RelationshipReturnTarget? origin = CurrentPage switch
         {
-            ToolsListViewModel when _tools.SelectedToolDetails is { } tool =>
+            InventoryViewModel when (_inventory.IsTools || _inventory.IsAll && _inventory.ShowTool)
+                && _tools.SelectedToolDetails is { } tool =>
                 new(NavigationPageKey.Tools, tool.Id, tool.Name),
-            ConsumablesListViewModel when _consumables.SelectedConsumableDetails is { } consumable =>
+            InventoryViewModel when (_inventory.IsMaterials || _inventory.IsAll && _inventory.ShowMaterial)
+                && _consumables.SelectedConsumableDetails is { } consumable =>
                 new(NavigationPageKey.Consumables, consumable.Id, consumable.Name),
             _ => null
         };
@@ -448,21 +470,24 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     private Task<bool> OpenWorkshopRecordAsync(NavigationPageKey page, int id)
     {
-        var owner = WorkshopItems.First(item => item.PageKey == page);
         var version = _navigationVersion + 1;
-        return TransitionAsync(owner.Page, owner, async () =>
+        var kind = page == NavigationPageKey.Tools ? InventoryScope.Tools : InventoryScope.Materials;
+        return TransitionAsync(_inventory, InventoryItem, async () =>
         {
-            if (page == NavigationPageKey.Tools)
+            if (_inventory.IsAll)
             {
-                await _tools.ReloadAsync();
-                if (version != _navigationVersion) return false;
-                await _tools.OpenToolDetailsAsync(id);
-                return _tools.SelectedToolDetails?.Id == id;
+                // OpenAsync will load the destination once, after checking that navigation is current.
+                await _inventory.ActivateAsync(InventoryScope.All, deferMixedDetails: true);
+                return version == _navigationVersion && await _inventory.OpenAsync(new(kind, id));
             }
-            await _consumables.ReloadAsync();
-            if (version != _navigationVersion) return false;
-            await _consumables.OpenConsumableDetailsAsync(id);
-            return _consumables.SelectedConsumableDetails?.Id == id;
+
+            // Keep the origin visible until the destination has loaded successfully.
+            if (kind == InventoryScope.Tools) await _tools.ReloadAsync();
+            else await _consumables.ReloadAsync();
+            if (version != _navigationVersion || !await _inventory.OpenAsync(new(kind, id))
+                || version != _navigationVersion) return false;
+            _inventory.ShowSpecializedScope(kind);
+            return true;
         }, preserveRelationshipTrail: true);
     }
 
@@ -478,7 +503,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     private void UpdateRelationshipBackLabels()
     {
         var label = _relationshipTrail.TryPeek(out var origin)
-            ? $"Back to {origin.Name} ({(origin.Page == NavigationPageKey.Tools ? "tool" : "consumable")})"
+            ? $"Back to {origin.Name} ({(origin.Page == NavigationPageKey.Tools ? "tool" : "material")})"
             : null;
         _tools.RelationshipOriginLabel = label;
         _consumables.RelationshipOriginLabel = label;
@@ -494,18 +519,21 @@ public sealed partial class NavigationViewModel : ViewModelBase
         ++_navigationVersion;
         _openingEditor?.EndSession();
         _openingEditor = null;
+        _inventory.IsOpeningLink = false;
         if (DepartureEditor is not { } editor) return true;
         if (!await editor.CanLeaveAsync(_dialogs, "close the application")) return false;
         editor.EndSession();
+        _inventory.LinkEditor = null;
         _locationReturnEditor = null;
         _locationReturnOwner = null;
         return true;
     }
 
-    private EditorViewModelBase? DepartureEditor => CurrentPage as EditorViewModelBase ?? _locationReturnEditor;
+    private EditorViewModelBase? DepartureEditor => CurrentPage as EditorViewModelBase
+        ?? _inventory.LinkEditor ?? _locationReturnEditor;
 
     public async Task<bool> OpenWorkshopLookupsAsync(WorkshopLookupType? lookupType = null,
-        NavigationPageKey returnPage = NavigationPageKey.Tools)
+        NavigationPageKey returnPage = NavigationPageKey.Inventory)
     {
         if (CurrentPage == _workshopLookups) return true;
         var owner = WorkshopItems.First(item => item.PageKey == NavigationPageKey.WorkshopLookups);
@@ -595,25 +623,6 @@ public sealed partial class NavigationViewModel : ViewModelBase
             case LookupsViewModel lookups:
                 RunNavigationTask(() => lookups.InitializeAsync(), "Could not load lookups");
                 break;
-            case ToolsListViewModel:
-                RunNavigationTask(() => _tools.InitializeAsync(), "Could not load tools");
-                break;
-            case MaintenanceDueViewModel:
-                RunNavigationTask(
-                    () => _maintenanceDue.InitializeAsync(),
-                    "Could not load maintenance due");
-                break;
-            case ConsumablesListViewModel
-                when item.PageKey == NavigationPageKey.LowStock:
-                RunNavigationTask(
-                    () => _consumables.ShowLowStockViewAsync(),
-                    "Could not load low-stock consumables");
-                break;
-            case ConsumablesListViewModel:
-                RunNavigationTask(
-                    () => _consumables.InitializeAsync(),
-                    "Could not load consumables");
-                break;
             case BackupViewModel backup:
                 RunNavigationTask(backup.InitializeAsync, "Could not load backups");
                 break;
@@ -632,14 +641,16 @@ public sealed partial class NavigationViewModel : ViewModelBase
                     await OpenWorkshopViewAsync(NavigationPageKey.Tools, () => _tools.ShowActiveToolsAsync());
                     break;
                 case WorkshopSummaryNavigationTarget.MaintenanceDue:
-                    NavigateTo(NavigationPageKey.MaintenanceDue);
+                    await TransitionAsync(_maintenanceDue,
+                        WorkshopItems.First(item => item.PageKey == NavigationPageKey.MaintenanceDue),
+                        async () => { await _maintenanceDue.ShowAllAsync(); return true; });
                     break;
                 case WorkshopSummaryNavigationTarget.BrokenTools:
                     await OpenWorkshopViewAsync(NavigationPageKey.Tools,
                         () => _tools.ShowStatusAsync(ToolStatus.Broken));
                     break;
                 case WorkshopSummaryNavigationTarget.LowStockConsumables:
-                    NavigateTo(NavigationPageKey.LowStock);
+                    await NavigateToPageAsync(NavigationPageKey.LowStock);
                     break;
                 case WorkshopSummaryNavigationTarget.OutOfStockConsumables:
                     await OpenWorkshopViewAsync(NavigationPageKey.Consumables,
@@ -703,7 +714,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await OpenEditorAsync(_maintenanceEditor, () => _maintenanceEditor.StartNewAsync(toolId));
+            await OpenEditorAsync(_maintenanceEditor, () => _maintenanceEditor.StartNewAsync(toolId),
+                sender == _maintenanceDue ? NavigationPageKey.MaintenanceDue : NavigationPageKey.Inventory);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -723,20 +735,44 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
+    private async Task<bool> OpenLinkAsync(Func<Task<bool>> load)
+    {
+        if (CurrentPage != _inventory || !_inventory.CanBrowse || _confirmingDeparture) return false;
+        var version = ++_navigationVersion;
+        _openingEditor?.EndSession();
+        _openingEditor = _relationshipEditor;
+        _inventory.IsOpeningLink = true;
+        try
+        {
+            if (!await load() || version != _navigationVersion) return false;
+            _inventory.LinkEditor = _relationshipEditor;
+            return true;
+        }
+        finally
+        {
+            if (version == _navigationVersion)
+            {
+                _openingEditor = null;
+                _inventory.IsOpeningLink = false;
+                if (!_inventory.IsLinking) _relationshipEditor.EndSession();
+            }
+        }
+    }
+
     private async void OnAddConsumableRelationshipRequested(
         object? sender,
         int toolId)
     {
         try
         {
-            await OpenEditorAsync(_relationshipEditor,
+            await OpenLinkAsync(
                 () => _relationshipEditor.StartAddForToolAsync(toolId,
                     _tools.SelectedToolDetails?.Name ?? "Selected tool"));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await ShowNavigationErrorAsync(
-                "Could not add consumable relationship",
+                "Could not add material relationship",
                 ex);
         }
     }
@@ -745,7 +781,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         object? sender,
         ToolConsumableRelationshipDto relationship)
     {
-        RunNavigationTask(() => OpenEditorAsync(_relationshipEditor,
+        RunNavigationTask(() => OpenLinkAsync(
             () => _relationshipEditor.StartEditAsync(relationship, RelationshipEditorOrigin.Tool)),
             "Could not open relationship editor");
     }
@@ -761,7 +797,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await ShowNavigationErrorAsync(
-                "Could not open consumable details",
+                "Could not open material details",
                 ex);
         }
     }
@@ -772,10 +808,9 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            await OpenEditorAsync(_relationshipEditor,
+            await OpenLinkAsync(
                 () => _relationshipEditor.StartAddForConsumableAsync(consumableId,
-                    _consumables.SelectedConsumableDetails?.Name ?? "Selected consumable"),
-                NavigationPageKey.Consumables);
+                    _consumables.SelectedConsumableDetails?.Name ?? "Selected material"));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -789,9 +824,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         object? sender,
         ToolConsumableRelationshipDto relationship)
     {
-        RunNavigationTask(() => OpenEditorAsync(_relationshipEditor,
-            () => _relationshipEditor.StartEditAsync(relationship, RelationshipEditorOrigin.Consumable),
-            NavigationPageKey.Consumables), "Could not open relationship editor");
+        RunNavigationTask(() => OpenLinkAsync(
+            () => _relationshipEditor.StartEditAsync(relationship, RelationshipEditorOrigin.Consumable)), "Could not open relationship editor");
     }
 
     private async void OnConsumableToolOpenRequested(
@@ -810,63 +844,26 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
-    private async void OnRelationshipSaved(
-        object? sender,
-        ToolConsumableRelationshipSavedEventArgs e)
-    {
-        try
-        {
-            if (e.Origin == RelationshipEditorOrigin.Tool)
-            {
-                await OpenWorkshopRecordAsync(NavigationPageKey.Tools, e.ToolId);
-            }
-            else
-            {
-                await OpenWorkshopRecordAsync(NavigationPageKey.Consumables, e.ConsumableId);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await ShowNavigationErrorAsync(
-                "Could not reopen relationship details",
-                ex);
-        }
-    }
+    private void OnRelationshipSaved(object? sender, ToolConsumableRelationshipSavedEventArgs e) =>
+        ReturnFromLink(e.Origin, e.ToolId, e.ConsumableId);
 
-    private async void OnRelationshipCanceled(
-        object? sender,
-        ToolConsumableRelationshipCanceledEventArgs e)
+    private void OnRelationshipCanceled(object? sender, ToolConsumableRelationshipCanceledEventArgs e) =>
+        ReturnFromLink(e.Origin, e.ToolId, e.ConsumableId);
+
+    private void ReturnFromLink(RelationshipEditorOrigin origin, int toolId, int materialId)
     {
-        try
-        {
-            if (e.Origin == RelationshipEditorOrigin.Tool)
-            {
-                if (e.ToolId > 0)
-                {
-                    await OpenWorkshopRecordAsync(NavigationPageKey.Tools, e.ToolId);
-                }
-            }
-            else
-            {
-                if (e.ConsumableId > 0)
-                {
-                    await OpenWorkshopRecordAsync(NavigationPageKey.Consumables, e.ConsumableId);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await ShowNavigationErrorAsync(
-                "Could not reopen relationship details",
-                ex);
-        }
+        if (!_inventory.IsLinking) return;
+        var fromTool = origin == RelationshipEditorOrigin.Tool;
+        RunNavigationTask(() => OpenWorkshopRecordAsync(
+            fromTool ? NavigationPageKey.Tools : NavigationPageKey.Consumables, fromTool ? toolId : materialId),
+            "Could not reopen linked item details");
     }
 
     private async void OnToolSaved(object? sender, int toolId)
     {
         try
         {
-            await NavigateToPageAsync(NavigationPageKey.Tools);
+            await OpenWorkshopRecordAsync(NavigationPageKey.Tools, toolId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -876,16 +873,19 @@ public sealed partial class NavigationViewModel : ViewModelBase
 
     private void OnToolEditCanceled(object? sender, EventArgs e)
     {
-        NavigateTo(NavigationPageKey.Tools);
+        NavigateTo(NavigationPageKey.Inventory);
     }
 
     private async void OnMaintenanceSaved(object? sender, int toolId)
     {
         try
         {
-            if (await NavigateToPageAsync(NavigationPageKey.Tools))
-                await _tools.OpenToolDetailsAsync(toolId);
-            await _maintenanceDue.ReloadAsync();
+            if (SelectedItem?.Page == _maintenanceDue) await NavigateToPageAsync(NavigationPageKey.MaintenanceDue);
+            else
+            {
+                await OpenWorkshopRecordAsync(NavigationPageKey.Tools, toolId);
+                await _maintenanceDue.ReloadAsync();
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -897,8 +897,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            if (await NavigateToPageAsync(NavigationPageKey.Tools))
-                await _tools.OpenToolDetailsAsync(toolId);
+            if (SelectedItem?.Page == _maintenanceDue) await NavigateToPageAsync(NavigationPageKey.MaintenanceDue);
+            else await OpenWorkshopRecordAsync(NavigationPageKey.Tools, toolId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -910,8 +910,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            if (await NavigateToPageAsync(NavigationPageKey.Tools))
-                await _tools.OpenToolDetailsAsync(toolId);
+            await OpenWorkshopRecordAsync(NavigationPageKey.Tools, toolId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -928,7 +927,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await ShowNavigationErrorAsync("Could not add consumable", ex);
+            await ShowNavigationErrorAsync("Could not add material", ex);
         }
     }
 
@@ -941,7 +940,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await ShowNavigationErrorAsync("Could not edit consumable", ex);
+            await ShowNavigationErrorAsync("Could not edit material", ex);
         }
     }
 
@@ -956,7 +955,7 @@ public sealed partial class NavigationViewModel : ViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await ShowNavigationErrorAsync(
-                "Could not open consumable categories",
+                "Could not open material categories",
                 ex);
         }
     }
@@ -965,19 +964,17 @@ public sealed partial class NavigationViewModel : ViewModelBase
     {
         try
         {
-            NavigateTo(NavigationPageKey.Consumables);
-            await _consumables.ReloadAsync();
-            await _consumables.OpenConsumableDetailsAsync(consumableId);
+            await OpenWorkshopRecordAsync(NavigationPageKey.Consumables, consumableId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await ShowNavigationErrorAsync("Could not reload consumables", ex);
+            await ShowNavigationErrorAsync("Could not reload materials", ex);
         }
     }
 
     private void OnConsumableEditCanceled(object? sender, EventArgs e)
     {
-        NavigateTo(NavigationPageKey.Consumables);
+        NavigateTo(NavigationPageKey.Inventory);
     }
 
     private async void OnNewKitRequested(object? sender, EventArgs e)

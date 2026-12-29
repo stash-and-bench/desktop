@@ -4,7 +4,7 @@
 
 ## Find and inspect tools
 
-1. Open **Tools** under **WORKSHOP**.
+1. Open **Inventory** under **WORKSHOP** and select **Tools**.
 2. Enter text in **Search** to match a tool's name, manufacturer, product code, description, or notes.
 3. Expand **More filters and sorting**, then filter by **Category**, **Manufacturer**, **Status**, **Condition**, or **Storage location**. Active filter fields remain visible after you collapse the area.
 4. Select **Favorites** if you want only favorite tools.
@@ -17,23 +17,24 @@ Summary's **Active tools** card excludes Retired, Sold, and Discarded tools. Whe
 
 ![Tools with expanded filters and selected details](images/tools.png)
 
-Tool details begin with status, condition, maintenance attention, and a required-stock summary. Low and out-of-stock required consumables are highlighted; unknown and untracked stock are reported separately. Expand **Maintenance history and costs** or **Purchase and warranty** for secondary details. Select **Open product URL** within the purchase section to open a valid HTTP or HTTPS address.
+Tool details begin with status, condition, maintenance attention, and a required-stock summary. Low and out-of-stock required materials are highlighted; unknown and untracked stock are reported separately. Expand **Maintenance history and costs** or **Purchase and warranty** for secondary details. Select **Open product URL** within the purchase section to open a valid HTTP or HTTPS address.
 
-Returning to **Tools** refreshes the list and selected details automatically, including stock changes made to linked consumables. Your filters, sort order, and selected tool are retained if the tool still matches the filters.
+Returning to **Tools** refreshes the list and selected details automatically, including stock changes made to linked materials. Your filters, sort order, and selected tool are retained if the tool still matches the filters.
 
-On a smaller window, use the row's **View details** action and then **Back to tools**.
+On a smaller window, use the row's **View details** action and then **Back to inventory**.
 
 ## Add a tool
 
-1. Open **Tools** and select **Add tool**.
-2. Enter **Name**, select **Category**, and enter a **Quantity** of at least 1.
-3. Choose **Status** and **Condition**.
-4. Complete any optional overview, purchase, product, warranty, and notes fields.
-5. Select **Track maintenance** if the tool should participate in due-state calculations.
-6. If you entered an original cost, select **Recalculate using preferred currency** when you want saved USD, EUR, and local values. Rates are fetched online when the six-hour settings cache is missing or expired; original purchase values are preserved.
-7. Select **Add tool**.
+1. In **Inventory**, choose **Tools** and select **Add tool**.
+2. Enter **Name** and choose **Category**. Optionally choose a **Storage location** and enable **Track maintenance**.
+3. Expand **Product details and condition** to change quantity, status or condition. The purchase, warranty and notes sections are optional.
+4. Select **Save** to open this tool or **Save and add another** to keep the active category and location for another tool.
 
-![Tool editor with overview and purchase information](images/tool-editor.png)
+![New tool with its essential fields and tracking switch](images/add-tool.png)
+
+For a purchase in another currency, **Recalculate using preferred currency** fills the USD, EUR and local amounts. Rates are fetched online when the six-hour cache is missing or expired.
+
+![Tool editor with a saved tool](images/tool-editor.png)
 
 ### Tool fields
 
@@ -74,10 +75,10 @@ Select **Reset** to reload saved values, or **Cancel** to return. If changes are
 > **Warning:** deleting a tool cannot be undone.
 
 1. Select the row's **Delete tool** action.
-2. Read the confirmation. If the tool is linked to consumables, the message reports the number of linked consumables.
+2. Read the confirmation. If the tool is linked to materials, the message reports the number of linked materials.
 3. Select **Delete**.
 
-The tool and all its maintenance records are removed. Relationship rows are removed, but the consumables themselves are kept.
+The tool and all its maintenance records are removed. Relationship rows are removed, but the materials themselves are kept.
 
 ## Manage tool categories
 
@@ -165,6 +166,8 @@ Maintenance deletion is permanent. If you delete the active record, the next new
 2. Optionally filter by **Due status**, **Tool category**, or **Maintenance type**.
 3. Select **Open** on a row to open that tool's details.
 4. Select **Add Maintenance** directly on a due row to record completed work, or add or edit maintenance from the tool's details.
+
+Save or cancel to return to the filtered **Maintenance Due** list when you started there. A new maintenance record can move a tool out of the list. When you start from tool details, you return to the same tool.
 
 ![Maintenance Due with overdue, due-today, and upcoming tools](images/maintenance-due.png)
 

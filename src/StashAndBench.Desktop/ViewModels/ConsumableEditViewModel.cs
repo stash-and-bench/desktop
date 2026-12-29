@@ -18,7 +18,7 @@ using StashAndBench.Domain.ValueObjects;
 namespace StashAndBench.Desktop.ViewModels;
 
 public sealed partial class ConsumableEditViewModel
-    : EditorViewModelBase,
+    : InventoryEditorViewModelBase,
       IDisposable
 {
     private IReadOnlyList<WorkshopLookupValueDto> _locationValues = [];
@@ -129,6 +129,9 @@ public sealed partial class ConsumableEditViewModel
     private string? notes;
 
     [ObservableProperty]
+    private string? notesValidationMessage;
+
+    [ObservableProperty]
     private string statusText = "Ready";
 
     [ObservableProperty]
@@ -141,21 +144,27 @@ public sealed partial class ConsumableEditViewModel
     private string? trackingValidationMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowExactFields), nameof(HasInactiveStockError))]
     private string? currentQuantityValidationMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowExactFields), nameof(HasInactiveStockError))]
     private string? quantityUnitValidationMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLevelFields), nameof(HasInactiveStockError))]
     private string? approximateLevelValidationMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowExactFields), nameof(HasInactiveStockError))]
     private string? minimumQuantityValidationMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowExactFields), nameof(HasInactiveStockError))]
     private string? targetQuantityValidationMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowExactFields), nameof(HasInactiveStockError))]
     private string? packageSizeValidationMessage;
 
     [ObservableProperty]
@@ -205,7 +214,7 @@ public sealed partial class ConsumableEditViewModel
         IConsumablePhotoBitmapService? photoBitmaps = null,
         IConsumablePhotoPreviewService? photoPreviewService = null,
         ILogger<ConsumableEditViewModel>? logger = null)
-        : base("Add Consumable", "Workshop stock inventory")
+        : base("Add Material", "Workshop stock inventory")
     {
         _workshop = workshop;
         _kitLookups = kitLookups;
@@ -246,8 +255,6 @@ public sealed partial class ConsumableEditViewModel
         AcceptDraft();
     }
 
-    public event EventHandler<int>? Saved;
-
     public event EventHandler? CancelRequested;
 
     public event EventHandler? ManageStorageLocationsRequested;
@@ -280,10 +287,10 @@ public sealed partial class ConsumableEditViewModel
 
     public ObservableCollection<CurrencyOption> Currencies { get; } = new();
 
-    public bool IsEditMode => ConsumableId.HasValue;
+    public override bool IsEditMode => ConsumableId.HasValue;
 
     public string SaveButtonText =>
-        IsEditMode ? "Save changes" : "Add consumable";
+        IsEditMode ? "Save changes" : "Save";
 
     public string ConversionRateDescription => ExchangeRateSource.Description;
 
@@ -315,8 +322,8 @@ public sealed partial class ConsumableEditViewModel
 
     public string PhotoChangeStatusText => _photoChangeKind switch
     {
-        ConsumablePhotoChangeKind.Replace => "Pending photo replacement — saved only when you save the consumable.",
-        ConsumablePhotoChangeKind.Remove => "Pending photo removal — saved only when you save the consumable.",
+        ConsumablePhotoChangeKind.Replace => "Pending photo replacement — saved only when you save the material.",
+        ConsumablePhotoChangeKind.Remove => "Pending photo removal — saved only when you save the material.",
         _ => ""
     };
 
@@ -337,7 +344,10 @@ public sealed partial class ConsumableEditViewModel
             "Stock status and low-stock calculations are unavailable. Existing stock values are preserved."
     };
 
-    public async Task<bool> StartNewAsync(CancellationToken cancellationToken = default)
+    protected override (int? Category, int? Location) DefaultsForNextItem =>
+        (SelectedCategory?.Id, SelectedStorageLocation?.Id);
+
+    protected override async Task<bool> StartDraftAsync(int? category, int? location, CancellationToken cancellationToken)
     {
         using var operation = BeginLoad(cancellationToken);
         if (operation is null) return false;
@@ -347,7 +357,9 @@ public sealed partial class ConsumableEditViewModel
             await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
             cancellationToken.ThrowIfCancellationRequested();
             ResetFields();
-            StatusText = "Ready";
+            SelectedCategory = Categories.FirstOrDefault(item => item.IsActive && item.Id == category);
+            SelectedStorageLocation = StorageLocations.FirstOrDefault(item => item.IsActive && item.Id == location);
+            StatusText = category.HasValue ? "Item saved. Ready for another." : "Ready";
             AcceptDraft();
             return true;
         }
@@ -355,8 +367,10 @@ public sealed partial class ConsumableEditViewModel
         catch (Exception ex)
         {
             if (!operation.IsCurrent) return false;
-            await _dialogs.ShowErrorAsync("Could not open consumable editor",
-                "The editor could not be prepared. Try again.", ex);
+            await _dialogs.ShowErrorAsync("Could not open material editor",
+                category.HasValue
+                    ? "Your item was saved. The next form could not be opened. Choose Add in Inventory to try again."
+                    : "The editor could not be prepared. Try again.", ex);
             return false;
         }
     }
@@ -369,7 +383,7 @@ public sealed partial class ConsumableEditViewModel
         if (operation is null) return false;
         cancellationToken = operation.Token;
 
-        StatusText = "Loading consumable";
+        StatusText = "Loading material";
         try
         {
             await EnsureLookupsLoadedAsync(cancellationToken, forceReload: true);
@@ -378,8 +392,8 @@ public sealed partial class ConsumableEditViewModel
             if (consumable is null)
             {
                 await _dialogs.ShowErrorAsync(
-                    "Consumable not found",
-                    "The selected consumable no longer exists.");
+                    "Material not found",
+                    "The selected material no longer exists.");
                 return false;
             }
 
@@ -394,10 +408,10 @@ public sealed partial class ConsumableEditViewModel
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             if (!operation.IsCurrent) return false;
-            StatusText = "Could not load consumable";
+            StatusText = "Could not load material";
             await _dialogs.ShowErrorAsync(
-                "Could not load consumable",
-                "The consumable could not be loaded for editing.",
+                "Could not load material",
+                "The material could not be loaded for editing.",
                 ex);
             return false;
         }
@@ -407,8 +421,7 @@ public sealed partial class ConsumableEditViewModel
         }
     }
 
-    [RelayCommand]
-    private async Task SaveAsync(CancellationToken cancellationToken)
+    protected override async Task PersistAsync(Action<int> saved, CancellationToken cancellationToken)
     {
         using var operation = BeginOperation("Save", cancellationToken);
         if (operation is null) return;
@@ -419,7 +432,7 @@ public sealed partial class ConsumableEditViewModel
             return;
         }
 
-        StatusText = IsEditMode ? "Saving consumable" : "Adding consumable";
+        StatusText = IsEditMode ? "Saving material" : "Adding material";
         try
         {
             var result = IsEditMode
@@ -436,7 +449,7 @@ public sealed partial class ConsumableEditViewModel
             if (!operation.IsCurrent) return;
             if (result.IsMissing)
             {
-                FormValidationMessage = "The consumable no longer exists.";
+                FormValidationMessage = "The material no longer exists.";
                 return;
             }
 
@@ -451,7 +464,7 @@ public sealed partial class ConsumableEditViewModel
                 return;
             }
 
-            StatusText = "Consumable saved";
+            StatusText = "Material saved";
             var savedId = result.Value.Id;
             ConsumableId = savedId;
             if (_photoChangeKind != ConsumablePhotoChangeKind.Unchanged)
@@ -462,17 +475,17 @@ public sealed partial class ConsumableEditViewModel
             _photoChangeKind = ConsumablePhotoChangeKind.Unchanged;
             _pendingPhoto = null;
             NotifyPhotoStateChanged();
-            CompleteSave(() => Saved?.Invoke(this, savedId));
+            CompleteSave(() => saved(savedId));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             if (!operation.IsCurrent) return;
             FormValidationMessage =
-                "The consumable could not be saved. Review the form and try again.";
-            StatusText = "Could not save consumable";
+                "The material could not be saved. Review the form and try again.";
+            StatusText = "Could not save material";
             await _dialogs.ShowErrorAsync(
-                "Could not save consumable",
+                "Could not save material",
                 FormValidationMessage,
                 ex);
         }
@@ -563,6 +576,7 @@ public sealed partial class ConsumableEditViewModel
             PhotoStatusText =
                 $"{selection.FileName} · {processed.Width} × {processed.Height} · "
                 + $"{FormatBytes(processed.Content.Length)}";
+            operation.PhotoAccepted = true;
             StatusText = "Photo ready";
             NotifyPhotoStateChanged();
         }
@@ -579,7 +593,7 @@ public sealed partial class ConsumableEditViewModel
             if (!operation.IsCurrent) return;
             _logger.LogWarning(
                 ex,
-                "Consumable photo processing failed with {ProcessingError}.",
+                "Material photo processing failed with {ProcessingError}.",
                 ex.Error);
             PhotoValidationMessage = ex.Message + " Choose another file to retry. The previous photo choice is unchanged.";
             StatusText = "Photo not changed";
@@ -587,7 +601,7 @@ public sealed partial class ConsumableEditViewModel
         catch (Exception ex)
         {
             if (!operation.IsCurrent) return;
-            _logger.LogWarning(ex, "Could not read the selected consumable photo.");
+            _logger.LogWarning(ex, "Could not read the selected material photo.");
             PhotoValidationMessage =
                 "The selected photo could not be read. Choose another file to retry. The previous photo choice is unchanged.";
             StatusText = "Photo not changed";
@@ -660,7 +674,7 @@ public sealed partial class ConsumableEditViewModel
         {
             if (!await _photoPreviewService.ShowAsync(
                     string.IsNullOrWhiteSpace(Name)
-                        ? "Consumable photo"
+                        ? "Material photo"
                         : $"{Name} photo",
                     content,
                     cancellationToken) && ReferenceEquals(content, _photoContentForPreview))
@@ -671,7 +685,7 @@ public sealed partial class ConsumableEditViewModel
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not open the consumable photo preview.");
+            _logger.LogWarning(ex, "Could not open the material photo preview.");
             if (ReferenceEquals(content, _photoContentForPreview))
                 PhotoValidationMessage = "The photo preview could not be opened. Try Open preview again. Your photo choice is unchanged.";
         }
@@ -760,7 +774,7 @@ public sealed partial class ConsumableEditViewModel
         ValidateRequiredText(
             trimmedName,
             MaxNameLength,
-            "Consumable name",
+            "Material name",
             message => NameValidationMessage = message,
             ref isValid);
         ValidateOptionalText(
@@ -779,7 +793,7 @@ public sealed partial class ConsumableEditViewModel
             Notes,
             MaxNotesLength,
             "Notes",
-            message => FormValidationMessage = message,
+            message => NotesValidationMessage = message,
             ref isValid);
 
         if (SelectedCategory is null)
@@ -886,6 +900,7 @@ public sealed partial class ConsumableEditViewModel
             "Original cost amount",
             out var originalCost,
             out var originalMessage);
+        OriginalCostInput = validOriginal ? nameof(SelectedOriginalCostCurrency) : nameof(OriginalCostAmountText);
         if (!validOriginal)
         {
             OriginalCostValidationMessage = originalMessage;
@@ -913,6 +928,7 @@ public sealed partial class ConsumableEditViewModel
             LocalCurrencyCostLabel,
             out var costLocal,
             out var localMessage);
+        ConvertedCostInput = !validUsd ? nameof(CostUsdText) : !validEur ? nameof(CostEurText) : nameof(CostLocalText);
         if (!validUsd || !validEur || !validLocal)
         {
             ConvertedCostValidationMessage =
@@ -1127,7 +1143,7 @@ public sealed partial class ConsumableEditViewModel
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            _logger.LogWarning(ex, "Could not load the stored photo for consumable {ConsumableId}.", consumableId);
+            _logger.LogWarning(ex, "Could not load the stored photo for material {ConsumableId}.", consumableId);
             _hadStoredPhoto = true;
             IsStoredPhotoUnavailable = true;
             PhotoStatusText = "Stored photo unavailable.";
@@ -1135,6 +1151,16 @@ public sealed partial class ConsumableEditViewModel
         }
         NotifyPhotoStateChanged();
     }
+
+    public bool HasPhotoChange => _photoChangeKind != ConsumablePhotoChangeKind.Unchanged;
+
+    public bool ShowExactFields => IsExactQuantity || CurrentQuantityValidationMessage is not null
+        || QuantityUnitValidationMessage is not null || MinimumQuantityValidationMessage is not null
+        || TargetQuantityValidationMessage is not null || PackageSizeValidationMessage is not null && IsNotTracked;
+
+    public bool ShowLevelFields => IsApproximateLevel || ApproximateLevelValidationMessage is not null;
+
+    public bool HasInactiveStockError => ShowExactFields && !IsExactQuantity || ShowLevelFields && !IsApproximateLevel;
 
     private ConsumablePhotoChange CreatePhotoChange()
     {
@@ -1177,6 +1203,7 @@ public sealed partial class ConsumableEditViewModel
         OnPropertyChanged(nameof(CanRemovePhoto));
         OnPropertyChanged(nameof(SelectPhotoButtonText));
         OnPropertyChanged(nameof(PhotoChangeStatusText));
+        OnPropertyChanged(nameof(HasPhotoChange));
         OnPropertyChanged(nameof(CanRetryStoredPhoto));
     }
 
@@ -1274,6 +1301,9 @@ public sealed partial class ConsumableEditViewModel
                 case nameof(Consumable.ProductUrl):
                     ProductUrlValidationMessage = error.Message;
                     break;
+                case nameof(Consumable.Notes):
+                    NotesValidationMessage = error.Message;
+                    break;
                 case nameof(Consumable.ExpirationDate):
                     LifecycleValidationMessage = error.Message;
                     break;
@@ -1299,17 +1329,21 @@ public sealed partial class ConsumableEditViewModel
         ConvertedCostValidationMessage = null;
         ProductUrlValidationMessage = null;
         LifecycleValidationMessage = null;
+        NotesValidationMessage = null;
         FormValidationMessage = null;
     }
 
     private void NotifyModeChanged()
     {
-        Title = IsEditMode ? "Edit Consumable" : "Add Consumable";
+        Title = IsEditMode ? "Edit Material" : "Add Material";
         Subtitle = IsEditMode
             ? "Update workshop stock"
             : "Create a workshop stock item";
         OnPropertyChanged(nameof(IsEditMode));
         OnPropertyChanged(nameof(SaveButtonText));
+        OnPropertyChanged(nameof(ShowExactFields));
+        OnPropertyChanged(nameof(ShowLevelFields));
+        OnPropertyChanged(nameof(HasInactiveStockError));
         OnPropertyChanged(nameof(IsExactQuantity));
         OnPropertyChanged(nameof(IsApproximateLevel));
         OnPropertyChanged(nameof(IsNotTracked));
@@ -1590,8 +1624,6 @@ public sealed partial class ConsumableEditViewModel
         ExchangeRateUpdatedAt, Text(ProductUrl), Date(PurchaseDate), Date(OpenedDate),
         Date(ExpirationDate), Text(Notes), _photoChangeKind, _pendingPhoto
     ];
-
-    protected override Task SaveDraftAsync(CancellationToken cancellationToken) => SaveAsync(cancellationToken);
 
     protected override void OnSessionEnded() => ResetFields();
 }

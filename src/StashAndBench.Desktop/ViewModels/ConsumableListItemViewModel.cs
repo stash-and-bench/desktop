@@ -79,8 +79,6 @@ public sealed partial class ConsumableListItemViewModel : ObservableObject
 
     public bool HasNoThumbnail => Thumbnail is null;
 
-    internal bool ThumbnailLeaseHeld { get; set; }
-
     partial void OnThumbnailChanged(IImage? value)
     {
         OnPropertyChanged(nameof(HasThumbnail));

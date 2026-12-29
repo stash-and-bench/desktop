@@ -53,7 +53,7 @@ Built-in choices are:
 
 The selection is the default for new entries and the target of future explicit recalculations. Existing records and populated drafts keep their saved amount and currency together, including after restart. Their labels continue to show that saved currency. Currency choices remain limited to the supported codes listed above.
 
-> **Existing saved costs are not recalculated or relabeled.** To store a new local-currency amount on an existing kit, tool, maintenance record, or consumable, edit that record, select **Recalculate using preferred currency**, and save it. Original purchase amounts and currencies are preserved.
+> **Existing saved costs are not recalculated or relabeled.** To store a new local-currency amount on an existing kit, tool, maintenance record, or material, edit that record, select **Recalculate using preferred currency**, and save it. Original purchase amounts and currencies are preserved.
 
 ## Exchange rates
 

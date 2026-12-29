@@ -349,7 +349,7 @@ public sealed class CurrencyIntegrityTests
         Assert.Null(editors.Consumable.FormValidationMessage);
         Assert.Null(editors.Maintenance.FormValidationMessage);
         Assert.Equal("Tool saved", editors.Tool.StatusText);
-        Assert.Equal("Consumable saved", editors.Consumable.StatusText);
+        Assert.Equal("Material saved", editors.Consumable.StatusText);
     }
 
     private static async Task AssertDisplaysAndExportsAsync(ServiceProvider services)
