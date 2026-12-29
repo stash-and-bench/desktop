@@ -7,13 +7,17 @@ public abstract partial class InventoryEditorViewModelBase : EditorViewModelBase
 {
     protected InventoryEditorViewModelBase(string title, string subtitle) : base(title, subtitle) { }
 
-    private bool _submitting;
+    private long? _submittingSession;
 
     public event EventHandler<int>? Saved;
     public event EventHandler? NewDraftReady;
     public event EventHandler? ValidationFailed;
     public bool CanSubmit => IsEditingEnabled || PendingPhoto is not null && !IsDecisionPending;
     public abstract bool IsEditMode { get; }
+
+    // Each cost message covers several inputs. Keep the first invalid field for keyboard focus.
+    public string? OriginalCostInput { get; protected set => SetProperty(ref field, value); }
+    public string? ConvertedCostInput { get; protected set => SetProperty(ref field, value); }
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -44,12 +48,20 @@ public abstract partial class InventoryEditorViewModelBase : EditorViewModelBase
 
     private async Task SubmitAsync(bool another, CancellationToken token)
     {
-        if (_submitting || !another && PendingPhoto is not null) return;
-        _submitting = true;
         var session = Session;
+        if (_submittingSession == session || !another && PendingPhoto is not null) return;
+        _submittingSession = session;
         try
         {
-            if (PendingPhoto is { } photo) await photo.WaitAsync(token);
+            if (PendingPhoto is { } photo)
+            {
+                await photo.Completion.WaitAsync(token);
+                if (!photo.PhotoAccepted)
+                {
+                    if (session == Session) ValidationFailed?.Invoke(this, EventArgs.Empty);
+                    return;
+                }
+            }
             if (session != Session || !CanStartOperation || token.IsCancellationRequested) return;
             var defaults = DefaultsForNextItem;
             int? created = null;
@@ -79,6 +91,9 @@ public abstract partial class InventoryEditorViewModelBase : EditorViewModelBase
             Saved?.Invoke(this, id);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        finally { _submitting = false; }
+        finally
+        {
+            if (_submittingSession == session) _submittingSession = null;
+        }
     }
 }

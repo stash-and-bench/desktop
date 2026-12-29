@@ -494,7 +494,35 @@ public sealed partial class EditorLifecycleTests
         PumpUntil(() => product.IsExpanded);
         Assert.Contains(product.GetVisualDescendants().OfType<TextBox>(), input =>
             input.Text == "-1" && input.IsEffectivelyVisible);
+        editor.QuantityText = "1";
+        editor.OriginalCostAmountText = "-10";
+        editor.SaveCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        var original = form.GetVisualDescendants().OfType<TextBox>().Single(input => input.Text == "-10");
+        Assert.True(original.IsFocused);
+        editor.OriginalCostAmountText = null;
+        editor.CostEurText = "-20";
+        Assert.True(SendKey(original, Key.S, KeyModifiers.Control).Handled);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(form.GetVisualDescendants().OfType<TextBox>().Single(input => input.Text == "-20").IsFocused);
         editor.EndSession();
+
+        var material = fixture.Services.GetRequiredService<ConsumableEditViewModel>();
+        material.StartNewAsync().GetAwaiter().GetResult();
+        var materialForm = new ConsumableEditPage { DataContext = material };
+        shell.FindControl<Border>("PageContentBorder")!.Child = materialForm;
+        Dispatcher.UIThread.RunJobs();
+        material.Name = "Masking tape";
+        material.SelectedCategory = material.Categories.First();
+        material.SelectedTrackingMode = material.TrackingModes.Single(mode =>
+            mode.TrackingMode == Domain.Enums.ConsumableTrackingMode.ApproximateLevel);
+        material.SelectedApproximateLevel = material.ApproximateLevels.First();
+        material.PackageSizeText = "-30";
+        material.SaveAndAddAnotherCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(materialForm.GetVisualDescendants().OfType<TextBox>()
+            .Single(input => input.Text == "-30" && input.IsEffectivelyVisible).IsFocused);
+        material.EndSession();
     }
 
     private static void VerifyInventoryKeyboard(MainWindow shell)

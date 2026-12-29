@@ -256,7 +256,9 @@ history:
 - `InventoryEditorViewModelBase` shares persistence for Save and Save and add
   another. Open saved items even outside current filters. Repeated Add starts
   a fresh session with just the two active lookup IDs for category and storage.
-  Never copy photos, money or tracking state. Guarded navigation owns its destination.
+  Never copy photos, money or tracking state. A queued save waits for a successful
+  photo selection. Failure or cancellation keeps the draft open, and discarding
+  the draft releases its queued save. Guarded navigation owns its destination.
 - `ToolsListViewModel` and `ToolsPage` provide debounced search, filters, all
   supported sorts, a responsive list/details layout, and delete confirmation.
   Entering Tools reloads its projected list and selected details so consumable
@@ -322,7 +324,8 @@ history:
   `IConsumablePhotoService`; file picking and Avalonia bitmap decoding remain
   Desktop concerns. Details load the full image through a focused query.
   DataGrid row virtualization loads only thumbnail BLOBs for visible rows
-  through a 32-entry, idle-expiring cache. Never add photo content to normal
+  through a 32-entry, idle-expiring cache. All and Materials share thumbnail
+  leases and clear cached photos together when replacing rows. Never add photo content to normal
   consumable list/details projections or eager-load the photo navigation.
 - The single-photo preview opens fitted without enlarging small images. Its
   viewport supports actual size (one image pixel per screen pixel, accounting

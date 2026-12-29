@@ -151,9 +151,9 @@
               <controls:ResponsiveFormGrid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                 <StackPanel Spacing="5"><TextBlock Text="Purchase date" Classes="field-label" /><DatePicker SelectedDate="{Binding PurchaseDate}" AutomationProperties.Name="Purchase date" /></StackPanel>
                 <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Opened date" Classes="field-label" /><DatePicker SelectedDate="{Binding OpenedDate}" AutomationProperties.Name="Opened date" /></StackPanel>
-                <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="Expiration date" Classes="field-label" /><DatePicker SelectedDate="{Binding ExpirationDate}" AutomationProperties.Name="Expiration date" /></StackPanel>
+                <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="Expiration date" Classes="field-label" /><DatePicker x:Name="ExpirationDate" SelectedDate="{Binding ExpirationDate}" AutomationProperties.Name="Expiration date" /></StackPanel>
               </controls:ResponsiveFormGrid>
-              <TextBlock Text="{Binding LifecycleValidationMessage}" Classes="validation" IsVisible="{Binding LifecycleValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Tag="ExpirationDate" Text="{Binding LifecycleValidationMessage}" Classes="validation" IsVisible="{Binding LifecycleValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
           </Border>
         </Expander>
@@ -172,25 +172,25 @@
               <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
                 <StackPanel Spacing="5">
                   <TextBlock Text="Original cost" Classes="field-label" />
-                  <TextBox Text="{Binding OriginalCostAmountText}" Classes="form-input" AutomationProperties.Name="Original cost" />
+                  <TextBox x:Name="OriginalCostAmountText" Text="{Binding OriginalCostAmountText}" Classes="form-input" AutomationProperties.Name="Original cost" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="5">
                   <TextBlock Text="Original currency" Classes="field-label" />
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                    <controls:WheelComboBox ItemsSource="{Binding Currencies}" SelectedItem="{Binding SelectedOriginalCostCurrency}" Classes="form-input" AutomationProperties.Name="Original currency">
+                    <controls:WheelComboBox x:Name="SelectedOriginalCostCurrency" ItemsSource="{Binding Currencies}" SelectedItem="{Binding SelectedOriginalCostCurrency}" Classes="form-input" AutomationProperties.Name="Original currency">
                       <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
                     </controls:WheelComboBox>
                     <Button Grid.Column="1" Content="Clear" Command="{Binding ClearOriginalCostCurrencyCommand}" />
                   </Grid>
                 </StackPanel>
-                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding OriginalCostValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Tag="{Binding OriginalCostInput}" Text="{Binding OriginalCostValidationMessage}" Classes="validation" IsVisible="{Binding OriginalCostValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
                 <controls:ResponsiveFormGrid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*" ColumnSpacing="12">
-                  <StackPanel Spacing="5"><TextBlock Text="Cost USD" Classes="field-label" /><TextBox Text="{Binding CostUsdText}" Classes="form-input" AutomationProperties.Name="Cost USD" /></StackPanel>
-                  <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Cost EUR" Classes="field-label" /><TextBox Text="{Binding CostEurText}" Classes="form-input" AutomationProperties.Name="Cost EUR" /></StackPanel>
-                  <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" /><TextBox Text="{Binding CostLocalText}" Classes="form-input" AutomationProperties.Name="{Binding LocalCurrencyCostLabel}" /></StackPanel>
+                  <StackPanel Spacing="5"><TextBlock Text="Cost USD" Classes="field-label" /><TextBox x:Name="CostUsdText" Text="{Binding CostUsdText}" Classes="form-input" AutomationProperties.Name="Cost USD" /></StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Cost EUR" Classes="field-label" /><TextBox x:Name="CostEurText" Text="{Binding CostEurText}" Classes="form-input" AutomationProperties.Name="Cost EUR" /></StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" /><TextBox x:Name="CostLocalText" Text="{Binding CostLocalText}" Classes="form-input" AutomationProperties.Name="{Binding LocalCurrencyCostLabel}" /></StackPanel>
                 </controls:ResponsiveFormGrid>
               </controls:ResponsiveFormGrid>
-              <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding ConvertedCostValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Tag="{Binding ConvertedCostInput}" Text="{Binding ConvertedCostValidationMessage}" Classes="validation" IsVisible="{Binding ConvertedCostValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               <Button Content="Recalculate using preferred currency" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
               <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
               <HyperlinkButton Content="Rates By Exchange Rate API" NavigateUri="https://www.exchangerate-api.com" HorizontalAlignment="Left" Padding="0" />
@@ -236,12 +236,12 @@
 
               <TextBlock Text="{Binding PhotoStatusText}" Classes="caption" />
               <TextBlock
-                  Text="{Binding PhotoValidationMessage}"
+                  Tag="SelectPhoto" Text="{Binding PhotoValidationMessage}"
                   Classes="validation" IsVisible="{Binding PhotoValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                   TextWrapping="Wrap" />
               <WrapPanel>
                 <Button
-                    Content="{Binding SelectPhotoButtonText}"
+                    x:Name="SelectPhoto" Content="{Binding SelectPhotoButtonText}"
                     Command="{Binding SelectPhotoCommand}"
                     Margin="0,0,8,0" />
                 <Button
@@ -275,6 +275,7 @@
           <Border Classes="card" Padding="18">
             <StackPanel Spacing="8">
               <controls:MarkdownMemoEditor Text="{Binding Notes, Mode=TwoWay}" />
+              <TextBlock Text="{Binding NotesValidationMessage}" Classes="validation" IsVisible="{Binding NotesValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
           </Border>
         </Expander>

@@ -42,7 +42,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     private readonly IKitLookupService _lookups;
     private readonly IWorkshopLookupService _workshopLookups;
     private readonly IUserDialogService _dialogs;
-    private readonly TimeProvider _clock;
+    private readonly TimeProvider _timeProvider;
     private CancellationTokenSource? _debounce;
     private long _version;
     private long _selectionVersion;
@@ -52,7 +52,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     public InventoryViewModel(ToolsListViewModel tools, ConsumablesListViewModel materials,
         IWorkshopService store, IKitLookupService lookups, IWorkshopLookupService workshopLookups,
-        IUserDialogService dialogs, TimeProvider clock) : base("Inventory", "Workshop tools and materials")
+        IUserDialogService dialogs, TimeProvider timeProvider) : base("Inventory", "Workshop tools and materials")
     {
         Tools = tools;
         Materials = materials;
@@ -60,7 +60,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         _lookups = lookups;
         _workshopLookups = workshopLookups;
         _dialogs = dialogs;
-        _clock = clock;
+        _timeProvider = timeProvider;
     }
 
     [ObservableProperty]
@@ -228,7 +228,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         Scope = next;
     }
 
-    public async Task ActivateAsync(InventoryScope next, bool shareFilters = false)
+    public async Task ActivateAsync(InventoryScope next, bool shareFilters = false, bool deferMixedDetails = false)
     {
         var previous = Scope;
         var key = previous switch
@@ -263,7 +263,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
         if (IsAll)
         {
             Tools.RefreshInventory = Materials.RefreshInventory = RefreshMixedAsync;
-            await RefreshMixedAsync(default, shareFilters ? key : null);
+            await RefreshMixedAsync(default, shareFilters ? key : null, deferMixedDetails);
         }
         else if (IsTools) await Tools.ReloadAsync();
         else await Materials.ReloadAsync();
@@ -290,8 +290,10 @@ public sealed partial class InventoryViewModel : PageViewModelBase
 
     private Task RefreshMixedAsync(CancellationToken token) => RefreshMixedAsync(token, null);
 
-    private async Task RefreshMixedAsync(CancellationToken token, InventoryKey? enteringSelection)
+    private async Task RefreshMixedAsync(CancellationToken token, InventoryKey? enteringSelection,
+        bool deferDetails = false)
     {
+        if (!_active || !IsAll) return;
         var version = ++_version;
         var text = SearchText;
         var maker = Manufacturer?.Id;
@@ -320,8 +322,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
                 Locations.Clear();
                 foreach (var location in locations.Result) Locations.Add(location);
                 Location = Locations.FirstOrDefault(x => x.Id == place);
-                foreach (var row in Rows)
-                    if (row.Material is { ThumbnailLeaseHeld: true } material) Materials.ReleaseThumbnail(material);
+                Materials.ResetThumbnails();
                 Rows = rows;
                 _selected = selected;
                 OnPropertyChanged(nameof(Selected));
@@ -329,12 +330,12 @@ public sealed partial class InventoryViewModel : PageViewModelBase
             finally { _publishing = false; }
             if (place != Location?.Id || maker != Manufacturer?.Id)
             {
-                await RefreshMixedAsync(token);
+                await RefreshMixedAsync(token, enteringSelection, deferDetails);
                 return;
             }
             Status = string.Join(" · ", new[] { rows.Length == 1 ? "1 item" : $"{rows.Length} items",
                 Manufacturer?.DisplayName, Location?.Name }.Where(value => !string.IsNullOrEmpty(value)));
-            await DisplayAsync(selected?.Key ?? _outside, false);
+            if (!deferDetails) await DisplayAsync(selected?.Key ?? _outside, false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
@@ -383,7 +384,7 @@ public sealed partial class InventoryViewModel : PageViewModelBase
     {
         try
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(250), _clock, source.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(250), _timeProvider, source.Token);
             await RefreshMixedAsync(source.Token);
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }

@@ -46,15 +46,19 @@ internal static class InventoryFormFocus
             {
                 if (sender != editor) return;
                 var error = page.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(text =>
-                    text.Classes.Contains("validation") && !string.IsNullOrWhiteSpace(text.Text));
+                    text.Classes.Contains("validation") && !string.IsNullOrWhiteSpace(text.Text)
+                    && text.GetLogicalAncestors().OfType<ResponsiveFormGrid>().All(grid => grid.IsVisible));
                 if (error is null) return;
                 foreach (var section in error.GetLogicalAncestors().OfType<Expander>()) section.IsExpanded = true;
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (sender != editor || error.Parent is not StackPanel field) return;
-                    PageKeyboard.Focus(field.GetVisualDescendants().OfType<Control>().FirstOrDefault(input =>
-                        input is TextBox or ComboBox or DatePicker && input.IsEffectivelyVisible));
-                    error.BringIntoView();
+                    if (sender != editor || !error.IsEffectivelyVisible) return;
+                    var input = error.Tag is string name
+                        ? page.FindControl<Control>(name)
+                        : (error.Parent as StackPanel)?.GetVisualDescendants().OfType<Control>()
+                            .FirstOrDefault(control => control is TextBox or ComboBox or DatePicker && control.IsEffectivelyVisible);
+                    if (input is null) error.BringIntoView();
+                    else PageKeyboard.Focus(input);
                 }, DispatcherPriority.Loaded);
             }, DispatcherPriority.Loaded);
         }

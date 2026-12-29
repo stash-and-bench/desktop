@@ -66,6 +66,37 @@ public sealed partial class EditorLifecycleTests
     }
 
     [Fact]
+    public async Task Inventory_LateAllRefreshCannotCancelIncomingLowStockPreset()
+    {
+        using var fixture = new Fixture();
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        await navigation.NavigateToPageAsync(NavigationPageKey.Consumables);
+        Assert.Single(inventory.Materials.Consumables);
+        await inventory.ActivateAsync(InventoryScope.All);
+        var mixed = new TaskCompletionSource<IReadOnlyList<ToolListItemDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var preset = new TaskCompletionSource<IReadOnlyList<ConsumableListItemDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Workshop.Overrides[nameof(IWorkshopService.ListToolItemsAsync)] = (_, _) => mixed.Task;
+        var refresh = inventory.RefreshCommand.ExecuteAsync(null);
+        fixture.Workshop.Overrides[nameof(IWorkshopService.ListConsumableItemsAsync)] = (_, _) =>
+        {
+            loading.SetResult();
+            return preset.Task;
+        };
+        var open = navigation.NavigateToPageAsync(NavigationPageKey.LowStock);
+        await loading.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        mixed.SetResult([]);
+        await refresh;
+        preset.SetResult([]);
+        Assert.True(await open);
+        Assert.True(inventory.IsMaterials);
+        Assert.Equal(ConsumableStockState.LowStock, inventory.Materials.SelectedStockStateFilter?.StockState);
+        Assert.Empty(inventory.Materials.Consumables);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
     public async Task Inventory_DelayedOrFailedQueryCannotPublishPartialResults()
     {
         using var fixture = new Fixture();
@@ -175,6 +206,39 @@ public sealed partial class EditorLifecycleTests
     }
 
     [Fact]
+    public async Task Inventory_RelatedNavigationReadsOnlyTheRequestedDetailsAndPhoto()
+    {
+        using var fixture = new Fixture();
+        var navigation = fixture.Services.GetRequiredService<NavigationViewModel>();
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        var photos = fixture.Services.GetRequiredService<IConsumablePhotoService>();
+        await photos.SetAsync(1, Fixture.Photo());
+        await navigation.NavigateToPageAsync(NavigationPageKey.Inventory);
+        Assert.True(await inventory.OpenAsync(new InventoryKey(InventoryScope.Materials, 1)));
+        var materialReads = 0;
+        var photoReads = 0;
+        fixture.Workshop.Overrides[nameof(IWorkshopService.GetConsumableDetailsAsync)] = (method, args) =>
+        {
+            ++materialReads;
+            return method.Invoke(fixture.Workshop.Target, args);
+        };
+        fixture.PhotoReads.Overrides[nameof(IConsumablePhotoService.GetAsync)] = (method, args) =>
+        {
+            ++photoReads;
+            return method.Invoke(fixture.PhotoReads.Target, args);
+        };
+
+        Assert.True(await navigation.OpenRelatedToolAsync(1));
+        Assert.Equal(0, materialReads);
+        Assert.Equal(0, photoReads);
+        Assert.True(await navigation.ReturnToRelationshipOriginAsync());
+        Assert.Equal(1, materialReads);
+        Assert.Equal(1, photoReads);
+        Assert.Equal("Consumable", inventory.Materials.SelectedConsumableDetails?.Name);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
     public async Task Inventory_RepeatMaterialWaitsForPhotoAndSavesOnlyOnce()
     {
         using var fixture = new Fixture();
@@ -214,6 +278,144 @@ public sealed partial class EditorLifecycleTests
         await editor.CancelCommand.ExecuteAsync(null);
         Assert.False(editor.IsSessionReady);
         Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inventory_RepeatKeepsDraftWhenPendingPhotoDoesNotSucceed(bool cancel)
+    {
+        using var fixture = new Fixture();
+        var editor = fixture.Services.GetRequiredService<ConsumableEditViewModel>();
+        Assert.True(await editor.StartNewAsync());
+        editor.Name = "Tape";
+        editor.SelectedCategory = editor.Categories.First();
+        var image = new TaskCompletionSource<ProcessedConsumablePhoto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Photos.Process = (_, _) => image.Task;
+        var select = editor.SelectPhotoCommand.ExecuteAsync(null);
+        var repeat = editor.SaveAndAddAnotherCommand.ExecuteAsync(null);
+        Assert.False(repeat.IsCompleted);
+        if (cancel)
+        {
+            editor.CancelPhotoProcessingCommand.Execute(null);
+            image.SetResult(Fixture.Photo());
+        }
+        else image.SetException(new InvalidOperationException());
+
+        await Task.WhenAll(select, repeat);
+        Assert.Equal("Tape", editor.Name);
+        Assert.True(editor.IsDirty);
+        Assert.NotNull(editor.PhotoValidationMessage);
+        using var db = fixture.Services.GetRequiredService<IDbContextFactory<StashAndBenchDbContext>>().CreateDbContext();
+        Assert.False(await db.Consumables.AnyAsync(row => row.Name == "Tape"));
+        await editor.SaveCommand.ExecuteAsync(null);
+        Assert.Single(db.Consumables.Where(row => row.Name == "Tape"));
+    }
+
+    [Fact]
+    public async Task Inventory_GuardedSaveStaysInEditorWhenPendingPhotoFails()
+    {
+        using var fixture = new Fixture();
+        var editor = fixture.Services.GetRequiredService<ConsumableEditViewModel>();
+        Assert.True(await editor.StartNewAsync());
+        editor.Name = "Tape";
+        editor.SelectedCategory = editor.Categories.First();
+        var image = new TaskCompletionSource<ProcessedConsumablePhoto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Photos.Process = (_, _) => image.Task;
+        var select = editor.SelectPhotoCommand.ExecuteAsync(null);
+        fixture.Dialogs.Choice = UnsavedChangesChoice.Save;
+        var leave = editor.CanLeaveAsync(fixture.Dialogs, "leave this editor");
+        Assert.False(leave.IsCompleted);
+        image.SetException(new IOException());
+        await select;
+        Assert.False(await leave);
+        Assert.True(editor.IsDirty);
+        Assert.NotNull(editor.PhotoValidationMessage);
+        Assert.True(editor.IsEditingEnabled);
+        using var db = fixture.Services.GetRequiredService<IDbContextFactory<StashAndBenchDbContext>>().CreateDbContext();
+        Assert.False(await db.Consumables.AnyAsync(row => row.Name == "Tape"));
+    }
+
+    [Fact]
+    public async Task Inventory_DiscardReleasesQueuedRepeatBeforeOldProcessorFinishes()
+    {
+        using var fixture = new Fixture();
+        var editor = fixture.Services.GetRequiredService<ConsumableEditViewModel>();
+        Assert.True(await editor.StartNewAsync());
+        editor.Name = "Old draft";
+        editor.SelectedCategory = editor.Categories.First();
+        var image = new TaskCompletionSource<ProcessedConsumablePhoto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Photos.Process = (_, _) => { started.SetResult(); return image.Task; };
+        var select = editor.SelectPhotoCommand.ExecuteAsync(null);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var repeat = editor.SaveAndAddAnotherCommand.ExecuteAsync(null);
+        fixture.Dialogs.Choice = UnsavedChangesChoice.Discard;
+        try
+        {
+            await editor.ResetCommand.ExecuteAsync(null);
+            editor.Name = "New draft";
+            editor.SelectedCategory = editor.Categories.First();
+            await editor.SaveCommand.ExecuteAsync(null);
+            Assert.False(editor.IsDirty);
+        }
+        finally
+        {
+            image.SetResult(Fixture.Photo());
+            await Task.WhenAll(select, repeat);
+        }
+        using var db = fixture.Services.GetRequiredService<IDbContextFactory<StashAndBenchDbContext>>().CreateDbContext();
+        Assert.False(await db.Consumables.AnyAsync(row => row.Name == "Old draft"));
+        Assert.Single(db.Consumables.Where(row => row.Name == "New draft"));
+        Assert.Null(editor.PhotoPreview);
+    }
+
+    [Fact]
+    public async Task Inventory_AllRefreshInvalidatesReplacedMaterialThumbnail()
+    {
+        using var fixture = new Fixture(photoBitmaps: new TrackingPhotoBitmaps(), useThumbnailCache: true);
+        var photos = fixture.Services.GetRequiredService<IConsumablePhotoService>();
+        await photos.SetAsync(1, Fixture.Photo());
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        await inventory.ActivateAsync(InventoryScope.All);
+        var first = inventory.Rows.Single(row => row.Material is not null).Material!;
+        await inventory.Materials.LoadThumbnailAsync(first);
+        var previous = Assert.IsType<TrackingPhotoImage>(first.Thumbnail);
+        var replacement = Fixture.Photo();
+        replacement.ThumbnailContent[0]++;
+        await photos.SetAsync(1, replacement);
+        await inventory.RefreshCommand.ExecuteAsync(null);
+        var next = inventory.Rows.Single(row => row.Material is not null).Material!;
+        await inventory.Materials.LoadThumbnailAsync(next);
+        Assert.Null(first.Thumbnail);
+        Assert.NotSame(previous, Assert.IsType<TrackingPhotoImage>(next.Thumbnail));
+        Assert.Equal(1, previous.DisposeCount);
+        inventory.Materials.ReleaseThumbnail(next);
+    }
+
+    [Fact]
+    public async Task Inventory_LateMissingThumbnailCannotClearReacquiredImage()
+    {
+        var bitmaps = new TrackingPhotoBitmaps();
+        using var fixture = new Fixture(photoBitmaps: bitmaps, useThumbnailCache: true);
+        var photos = fixture.Services.GetRequiredService<IConsumablePhotoService>();
+        await photos.SetAsync(1, Fixture.Photo());
+        var inventory = fixture.Services.GetRequiredService<InventoryViewModel>();
+        await inventory.ActivateAsync(InventoryScope.All);
+        var row = inventory.Rows.Single(item => item.Material is not null).Material!;
+        var delayed = new TaskCompletionSource<ConsumablePhotoThumbnailDto?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.PhotoReads.Overrides[nameof(IConsumablePhotoService.GetThumbnailAsync)] = (_, _) => delayed.Task;
+        var first = inventory.Materials.LoadThumbnailAsync(row);
+        inventory.Materials.ReleaseThumbnail(row);
+        fixture.PhotoReads.Overrides.Clear();
+        await inventory.Materials.LoadThumbnailAsync(row);
+        var current = Assert.IsType<TrackingPhotoImage>(row.Thumbnail);
+        delayed.SetResult(null);
+        await first;
+        Assert.Same(current, row.Thumbnail);
+        await inventory.ActivateAsync(InventoryScope.Materials);
+        Assert.Null(row.Thumbnail);
+        Assert.All(bitmaps.Images, image => Assert.Equal(1, image.DisposeCount));
     }
 
     [Fact]

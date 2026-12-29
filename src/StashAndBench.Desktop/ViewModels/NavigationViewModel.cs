@@ -353,6 +353,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         var version = _navigationVersion + 1;
         return TransitionAsync(_inventory, InventoryItem, async () =>
         {
+            // All shares the detail loaders. A late refresh must not invalidate the incoming preset.
+            _inventory.Deactivate();
             await load();
             if (version != _navigationVersion) return false;
             _inventory.ShowSpecializedScope(key == NavigationPageKey.Tools ? InventoryScope.Tools : InventoryScope.Materials);
@@ -474,7 +476,8 @@ public sealed partial class NavigationViewModel : ViewModelBase
         {
             if (_inventory.IsAll)
             {
-                await _inventory.ActivateAsync(InventoryScope.All);
+                // OpenAsync will load the destination once, after checking that navigation is current.
+                await _inventory.ActivateAsync(InventoryScope.All, deferMixedDetails: true);
                 return version == _navigationVersion && await _inventory.OpenAsync(new(kind, id));
             }
 

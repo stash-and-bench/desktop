@@ -24,7 +24,7 @@ public abstract class EditorViewModelBase : PageViewModelBase
     public bool IsEditingEnabled => IsSessionReady && !IsBusy && !_deciding;
     protected bool CanStartOperation => IsSessionReady && !IsBusy && (!_deciding || _savingForLeave);
     protected long Session => _session;
-    protected Task? PendingPhoto => _operation is { Kind: "Photo" } photo ? photo.Completion : null;
+    protected EditorOperation? PendingPhoto => _operation is { Kind: "Photo" } photo ? photo : null;
     protected abstract object?[] CaptureDraft();
     protected abstract Task SaveDraftAsync(CancellationToken cancellationToken);
     protected virtual void OnSessionEnded() { }
@@ -128,13 +128,18 @@ public abstract class EditorViewModelBase : PageViewModelBase
             if (session != _session) return false;
             if (!IsDirty && _operation?.Kind != "Photo") return true;
 
+            var photo = PendingPhoto;
             var choice = await dialogs.UnsavedChangesAsync(action);
             if (session != _session) return false;
             if (choice == UnsavedChangesChoice.Stay) return false;
             if (choice == UnsavedChangesChoice.Discard) return true;
 
             // Save includes a photo that is still being selected or processed.
-            if (_operation is { } pending) await pending.Completion;
+            if (photo is not null)
+            {
+                await photo.Completion;
+                if (!photo.PhotoAccepted) return false;
+            }
             if (session != _session || !IsSessionReady) return false;
             var previousSaves = _saves;
             _savingForLeave = true;
@@ -193,9 +198,15 @@ public abstract class EditorViewModelBase : PageViewModelBase
         public string Kind { get; }
         public CancellationToken Token => _cancellation.Token;
         public Task Completion => _completion.Task;
+        public bool PhotoAccepted { get; set; }
         public bool OwnsSession => ReferenceEquals(_owner._operation, this);
         public bool IsCurrent => OwnsSession && !Token.IsCancellationRequested;
-        public void Cancel() => _cancellation.Cancel();
+        public void Cancel()
+        {
+            _cancellation.Cancel();
+            // A detached processor may ignore cancellation. Release its waiting save immediately.
+            if (Kind == "Photo" && !OwnsSession) _completion.TrySetResult();
+        }
         public void Dispose()
         {
             if (ReferenceEquals(_owner._operation, this))

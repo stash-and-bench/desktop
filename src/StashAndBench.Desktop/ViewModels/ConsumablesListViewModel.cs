@@ -32,6 +32,9 @@ public sealed partial class ConsumablesListViewModel
     private readonly IConsumablePhotoBitmapService? _photoBitmaps;
     private readonly IConsumablePhotoPreviewService? _photoPreviewService;
     private readonly IConsumableThumbnailCache? _thumbnailCache;
+    // Both All and Materials virtualize rows against the same cache.
+    private readonly Dictionary<ConsumableListItemViewModel, long> _thumbnailLeases = [];
+    private long _nextThumbnailLease;
     private readonly ILogger<ConsumablesListViewModel> _logger;
     private CancellationTokenSource? _refreshDebounce;
     private bool _isInitialized;
@@ -422,19 +425,20 @@ public sealed partial class ConsumablesListViewModel
     {
         ArgumentNullException.ThrowIfNull(consumable);
         if (!consumable.HasPhoto
-            || consumable.ThumbnailLeaseHeld
+            || _thumbnailLeases.ContainsKey(consumable)
             || _thumbnailCache is null)
         {
             return;
         }
 
-        consumable.ThumbnailLeaseHeld = true;
+        var lease = ++_nextThumbnailLease;
+        _thumbnailLeases.Add(consumable, lease);
         try
         {
             var thumbnail = await _thumbnailCache.AcquireAsync(
                 consumable.Id,
                 cancellationToken);
-            if (!consumable.ThumbnailLeaseHeld)
+            if (_thumbnailLeases.GetValueOrDefault(consumable) != lease)
             {
                 if (thumbnail is not null)
                 {
@@ -445,34 +449,26 @@ public sealed partial class ConsumablesListViewModel
             }
 
             consumable.Thumbnail = thumbnail;
-            if (thumbnail is null)
-            {
-                consumable.ThumbnailLeaseHeld = false;
-            }
         }
-        catch (OperationCanceledException)
-        {
-            consumable.ThumbnailLeaseHeld = false;
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            consumable.ThumbnailLeaseHeld = false;
             _logger.LogWarning(
                 ex,
                 "Could not load the thumbnail for material {ConsumableId}.",
                 consumable.Id);
+        }
+        finally
+        {
+            if (consumable.Thumbnail is null && _thumbnailLeases.GetValueOrDefault(consumable) == lease)
+                _thumbnailLeases.Remove(consumable);
         }
     }
 
     public void ReleaseThumbnail(ConsumableListItemViewModel consumable)
     {
         ArgumentNullException.ThrowIfNull(consumable);
-        if (!consumable.ThumbnailLeaseHeld)
-        {
-            return;
-        }
-
-        consumable.ThumbnailLeaseHeld = false;
+        if (!_thumbnailLeases.Remove(consumable) || consumable.Thumbnail is null) return;
         consumable.Thumbnail = null;
         _thumbnailCache?.Release(consumable.Id);
     }
@@ -1143,8 +1139,7 @@ public sealed partial class ConsumablesListViewModel
                 cancellationToken);
 
             if (version != _refreshVersion || cancellationToken.IsCancellationRequested) return;
-            ReleaseAllThumbnails();
-            _thumbnailCache?.Clear();
+            ResetThumbnails();
             var selectedId = SelectedConsumable?.Id ?? _externalConsumableId;
             _suppressSelectedDetailsLoad = true;
             try
@@ -1333,12 +1328,10 @@ public sealed partial class ConsumablesListViewModel
         previous?.Dispose();
     }
 
-    private void ReleaseAllThumbnails()
+    internal void ResetThumbnails()
     {
-        foreach (var consumable in Consumables)
-        {
-            ReleaseThumbnail(consumable);
-        }
+        foreach (var row in _thumbnailLeases.Keys.ToArray()) ReleaseThumbnail(row);
+        _thumbnailCache?.Clear();
     }
 
     private static T? FindById<T>(IEnumerable<T> values, int? id)
@@ -1364,7 +1357,7 @@ public sealed partial class ConsumablesListViewModel
         _refreshDebounce?.Cancel();
         _refreshDebounce?.Dispose();
         _localCurrencySettings.LocalCurrencyChanged -= OnLocalCurrencyChanged;
-        ReleaseAllThumbnails();
+        ResetThumbnails();
         ReplaceSelectedDetails(null);
         _selectedPhotoContent = null;
     }

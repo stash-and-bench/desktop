@@ -730,6 +730,7 @@ public sealed partial class ToolEditViewModel : InventoryEditorViewModelBase
             "Original cost amount",
             out var originalCost,
             out var originalMessage);
+        OriginalCostInput = validOriginal ? nameof(SelectedOriginalCostCurrency) : nameof(OriginalCostAmountText);
         if (!validOriginal)
         {
             OriginalCostValidationMessage = originalMessage;
@@ -757,6 +758,7 @@ public sealed partial class ToolEditViewModel : InventoryEditorViewModelBase
             LocalCurrencyCostLabel,
             out var costLocal,
             out var localMessage);
+        ConvertedCostInput = !validUsd ? nameof(CostUsdText) : !validEur ? nameof(CostEurText) : nameof(CostLocalText);
         if (!validUsd || !validEur || !validLocal)
         {
             ConvertedCostValidationMessage = usdMessage ?? eurMessage ?? localMessage;

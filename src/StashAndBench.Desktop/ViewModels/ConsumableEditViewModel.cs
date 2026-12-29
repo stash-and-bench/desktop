@@ -129,6 +129,9 @@ public sealed partial class ConsumableEditViewModel
     private string? notes;
 
     [ObservableProperty]
+    private string? notesValidationMessage;
+
+    [ObservableProperty]
     private string statusText = "Ready";
 
     [ObservableProperty]
@@ -573,6 +576,7 @@ public sealed partial class ConsumableEditViewModel
             PhotoStatusText =
                 $"{selection.FileName} · {processed.Width} × {processed.Height} · "
                 + $"{FormatBytes(processed.Content.Length)}";
+            operation.PhotoAccepted = true;
             StatusText = "Photo ready";
             NotifyPhotoStateChanged();
         }
@@ -789,7 +793,7 @@ public sealed partial class ConsumableEditViewModel
             Notes,
             MaxNotesLength,
             "Notes",
-            message => FormValidationMessage = message,
+            message => NotesValidationMessage = message,
             ref isValid);
 
         if (SelectedCategory is null)
@@ -896,6 +900,7 @@ public sealed partial class ConsumableEditViewModel
             "Original cost amount",
             out var originalCost,
             out var originalMessage);
+        OriginalCostInput = validOriginal ? nameof(SelectedOriginalCostCurrency) : nameof(OriginalCostAmountText);
         if (!validOriginal)
         {
             OriginalCostValidationMessage = originalMessage;
@@ -923,6 +928,7 @@ public sealed partial class ConsumableEditViewModel
             LocalCurrencyCostLabel,
             out var costLocal,
             out var localMessage);
+        ConvertedCostInput = !validUsd ? nameof(CostUsdText) : !validEur ? nameof(CostEurText) : nameof(CostLocalText);
         if (!validUsd || !validEur || !validLocal)
         {
             ConvertedCostValidationMessage =
@@ -1295,6 +1301,9 @@ public sealed partial class ConsumableEditViewModel
                 case nameof(Consumable.ProductUrl):
                     ProductUrlValidationMessage = error.Message;
                     break;
+                case nameof(Consumable.Notes):
+                    NotesValidationMessage = error.Message;
+                    break;
                 case nameof(Consumable.ExpirationDate):
                     LifecycleValidationMessage = error.Message;
                     break;
@@ -1320,6 +1329,7 @@ public sealed partial class ConsumableEditViewModel
         ConvertedCostValidationMessage = null;
         ProductUrlValidationMessage = null;
         LifecycleValidationMessage = null;
+        NotesValidationMessage = null;
         FormValidationMessage = null;
     }
 

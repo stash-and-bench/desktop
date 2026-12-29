@@ -1939,7 +1939,7 @@ public sealed partial class EditorLifecycleTests
         public ServiceProxy Conversions = null!;
         public ServiceProxy PhotoReads = null!;
         public Fixture(IImportFileOpenService? importPicker = null, bool seedInventory = true, TimeProvider? timeProvider = null,
-            IConsumablePhotoBitmapService? photoBitmaps = null)
+            IConsumablePhotoBitmapService? photoBitmaps = null, bool useThumbnailCache = false)
         {
             Directory.CreateDirectory(_root);
             var services = new ServiceCollection();
@@ -1967,6 +1967,7 @@ public sealed partial class EditorLifecycleTests
             services.AddSingleton<IConsumablePhotoProcessor>(Photos);
             services.AddSingleton<IConsumablePhotoFileOpenService, PhotoPicker>();
             services.AddSingleton<IConsumablePhotoBitmapService>(photoBitmaps ?? new PhotoBitmaps());
+            if (useThumbnailCache) services.AddSingleton<IConsumableThumbnailCache, ConsumableThumbnailCache>();
             foreach (var type in typeof(PageViewModelBase).Assembly.GetTypes().Where(t => !t.IsAbstract && typeof(PageViewModelBase).IsAssignableFrom(t)))
                 services.AddSingleton(type);
             services.AddSingleton<NavigationViewModel>();
