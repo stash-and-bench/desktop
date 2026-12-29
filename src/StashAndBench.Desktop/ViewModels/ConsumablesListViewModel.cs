@@ -271,6 +271,40 @@ public sealed partial class ConsumablesListViewModel
 
     public bool HasNoConsumables => Consumables.Count == 0 && !IsBusy;
 
+    public bool OutsideFilters => _externalConsumableId.HasValue && HasSelectedConsumableDetails;
+
+    // The All view owns its rows, but uses the same focused reads and mutation commands.
+    internal Func<CancellationToken, Task>? RefreshInventory { get; set; }
+
+    internal Task ShowInventoryDetailsAsync(int? id, CancellationToken token)
+    {
+        _refreshDebounce?.Cancel();
+        ++_refreshVersion;
+        ++_lookupLoadVersion;
+        _suppressSelectedDetailsLoad = true;
+        try { SelectedConsumable = null; }
+        finally { _suppressSelectedDetailsLoad = false; }
+        _externalConsumableId = null;
+        if (SelectedConsumableDetails?.Id != id || id is null)
+        {
+            ClearSelectedDetails();
+        }
+        IsBusy = false;
+        return id is int key ? LoadDetailsCoreAsync(key, token) : Task.CompletedTask;
+    }
+
+    internal void ApplySharedFilters(string? text, LookupItemDto? maker, WorkshopLookupValueDto? location)
+    {
+        _suppressRefresh = true;
+        try
+        {
+            SearchText = text;
+            SelectedManufacturerFilter = maker;
+            SelectedStorageLocationFilter = location;
+        }
+        finally { _suppressRefresh = false; }
+    }
+
     public bool HasSelectedConsumableDetails => SelectedConsumableDetails is not null;
 
     public bool HasNoSelectedConsumableDetails => SelectedConsumableDetails is null;
@@ -718,7 +752,7 @@ public sealed partial class ConsumablesListViewModel
 
             ReplaceSelectedDetails(null);
             _selectedPhotoContent = null;
-            await RefreshCoreAsync(cancellationToken);
+            await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
             StatusText = "Consumable deleted";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -934,7 +968,7 @@ public sealed partial class ConsumablesListViewModel
                 return;
             }
 
-            await RefreshCoreAsync(cancellationToken);
+            await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
             StatusText = successMessage;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1055,7 +1089,7 @@ public sealed partial class ConsumablesListViewModel
     private async Task<bool> LoadLookupsAsync(CancellationToken cancellationToken)
     {
         var version = ++_lookupLoadVersion;
-        var categories = await _workshopLookups.ListAsync(WorkshopLookupType.ConsumableCategory, activeOnly: true, cancellationToken);
+        var categories = await _workshopLookups.ListAsync(WorkshopLookupType.ConsumableCategory, activeOnly: false, cancellationToken);
         var manufacturers = await _kitLookups.ListManufacturersAsync(false, cancellationToken);
         var locations = await _workshopLookups.ListAsync(WorkshopLookupType.StorageLocation, activeOnly: false, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -1266,6 +1300,7 @@ public sealed partial class ConsumablesListViewModel
     partial void OnSelectedConsumableDetailsChanged(
         ConsumableDetailsSummaryViewModel? value)
     {
+        OnPropertyChanged(nameof(OutsideFilters));
         if (value is null) IsDetailsOpen = false;
         NotifyStateChanged();
     }

@@ -190,6 +190,43 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     public bool HasNoTools => Tools.Count == 0 && !IsBusy;
 
+    public bool OutsideFilters => _externalToolId.HasValue && HasSelectedToolDetails;
+
+    // The All view owns its rows, but uses the same focused reads and mutation commands.
+    internal Func<CancellationToken, Task>? RefreshInventory { get; set; }
+
+    internal Task ShowInventoryDetailsAsync(int? id, CancellationToken token)
+    {
+        _refreshDebounce?.Cancel();
+        ++_refreshVersion;
+        ++_lookupLoadVersion;
+        _suppressSelectedToolDetailsLoad = true;
+        try { SelectedTool = null; }
+        finally { _suppressSelectedToolDetailsLoad = false; }
+        _externalToolId = null;
+        if (SelectedToolDetails?.Id != id || id is null)
+        {
+            ++_detailsLoadVersion;
+            SelectedToolDetails = null;
+            ReplaceMaintenanceHistory([]);
+            ReplaceConsumableRelationships([]);
+        }
+        IsBusy = false;
+        return id is int key ? LoadDetailsCoreAsync(key, "tool", false, token) : Task.CompletedTask;
+    }
+
+    internal void ApplySharedFilters(string? text, LookupItemDto? maker, WorkshopLookupValueDto? location)
+    {
+        _suppressRefresh = true;
+        try
+        {
+            SearchText = text;
+            SelectedManufacturerFilter = maker;
+            SelectedStorageLocationFilter = location;
+        }
+        finally { _suppressRefresh = false; }
+    }
+
     public bool HasSelectedToolDetails => SelectedToolDetails is not null;
 
     public bool HasNoSelectedToolDetails => SelectedToolDetails is null;
@@ -459,7 +496,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                 return;
             }
 
-            await RefreshCoreAsync(cancellationToken);
+            await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
             StatusText = "Relationship removed";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -511,7 +548,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
                 return;
             }
 
-            await RefreshCoreAsync(cancellationToken);
+            await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
             StatusText = "Maintenance record deleted";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -604,7 +641,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
             }
 
             if (_externalToolId == tool.Id) _externalToolId = null;
-            await RefreshCoreAsync(cancellationToken);
+            await (RefreshInventory?.Invoke(cancellationToken) ?? RefreshCoreAsync(cancellationToken));
             StatusText = "Tool deleted";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1035,6 +1072,7 @@ public sealed partial class ToolsListViewModel : PageViewModelBase
 
     partial void OnSelectedToolDetailsChanged(ToolDetailsSummaryViewModel? value)
     {
+        OnPropertyChanged(nameof(OutsideFilters));
         if (value is null) IsDetailsOpen = false;
         OnSummaryChanged();
     }

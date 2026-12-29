@@ -1,0 +1,115 @@
+<UserControl x:Class="StashAndBench.Desktop.Views.AllItemsView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:StashAndBench.Desktop.Views"
+    xmlns:controls="using:StashAndBench.Desktop.Controls"
+    controls:PageKeyboard.IsEnabled="True"
+    controls:PageKeyboard.PreferDetailsFocus="{Binding IsDetailsOpen}"
+    controls:PageKeyboard.NewCommand="{Binding AddCommand}"
+    controls:PageKeyboard.EditCommand="{Binding EditCommand}"
+    controls:PageKeyboard.EditParameter="{Binding Selected}">
+  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Border Classes="command-bar">
+      <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+          <TextBox Text="{Binding SearchText}" Classes="form-input search-input initial-focus"
+                   PlaceholderText="Search tools and materials" AutomationProperties.Name="Search inventory" />
+          <ToggleButton Grid.Column="1" Content="Filters" IsChecked="{Binding #Filters.IsExpanded, Mode=TwoWay}" />
+          <Button Grid.Column="2" Content="Refresh" Command="{Binding RefreshCommand}" />
+          <Button Grid.Column="3" x:Name="AddButton" Content="+ Add" Classes="primary" ToolTip.Tip="New (Ctrl+N)">
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="Add tool" Command="{Binding Tools.NewToolCommand}" />
+                <MenuItem Header="Add material" Command="{Binding Materials.NewConsumableCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+        <controls:FilterPanel Grid.Row="1" x:Name="Filters" Columns="4">
+          <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding Manufacturer}">
+            <TextBlock Text="Manufacturer" Classes="field-label" />
+            <controls:LookupTypeSearchComboBox Classes="form-input" ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding Manufacturer}" HorizontalAlignment="Stretch" AutomationProperties.Name="Manufacturer">
+              <controls:LookupTypeSearchComboBox.ItemTemplate>
+                <DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+              </controls:LookupTypeSearchComboBox.ItemTemplate>
+            </controls:LookupTypeSearchComboBox>
+          </StackPanel>
+          <StackPanel Classes="filter-cell" controls:FilterPanel.ActiveValue="{Binding Location}">
+            <TextBlock Text="Storage location" Classes="field-label" />
+            <controls:WheelComboBox ItemsSource="{Binding Locations}" SelectedItem="{Binding Location}" HorizontalAlignment="Stretch" AutomationProperties.Name="Storage location">
+              <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+            </controls:WheelComboBox>
+          </StackPanel>
+          <StackPanel Classes="filter-cell">
+            <TextBlock Text="Sort by" Classes="field-label" />
+            <controls:WheelComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}" HorizontalAlignment="Stretch" AutomationProperties.Name="Sort by" />
+          </StackPanel>
+          <StackPanel Classes="filter-cell">
+            <CheckBox Content="Descending" IsChecked="{Binding Descending}" />
+            <Button Content="Clear filters" Command="{Binding ClearCommand}" />
+          </StackPanel>
+        </controls:FilterPanel>
+        <TextBlock Grid.Row="2" Text="{Binding Status}" Classes="caption" TextWrapping="Wrap" />
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" x:Name="Panes" ColumnDefinitions="3*,1.6*" ColumnSpacing="12">
+      <Border x:Name="CollectionPanel" Classes="card">
+        <Grid RowDefinitions="Auto,*">
+          <ProgressBar Classes="page-progress" IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
+          <DataGrid Grid.Row="1" x:Name="ItemsGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
+                    Classes="modern-grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                    CanUserSortColumns="False" LoadingRow="LoadRow" UnloadingRow="UnloadRow" DoubleTapped="EditRow"
+                    AutomationProperties.Name="Workshop inventory" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="Item" Width="225">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="6,4">
+                      <Image Source="{Binding Material.Thumbnail}" IsVisible="{Binding Material.HasThumbnail, FallbackValue=False}" Width="36" Height="36" Stretch="Uniform" />
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                        <TextBlock Text="{Binding Kind}" Classes="caption" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="125" />
+              <DataGridTextColumn Header="Quantity" Binding="{Binding Amount}" Width="115" />
+              <DataGridTemplateColumn Header="Actions" Width="115">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <Button Classes="compact icon" ToolTip.Tip="View details" AutomationProperties.Name="View details" Command="{Binding DataContext.ViewDetailsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IconView}" />
+                      </Button>
+                      <Button Classes="compact icon" ToolTip.Tip="Edit" AutomationProperties.Name="Edit" Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IconEdit}" />
+                      </Button>
+                      <Button Classes="compact icon danger" ToolTip.Tip="Delete" AutomationProperties.Name="Delete" Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IconDelete}" />
+                      </Button>
+                    </StackPanel>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="155" />
+              <DataGridTextColumn Header="Storage" Binding="{Binding Storage}" Width="145" />
+              <DataGridTextColumn Header="Manufacturer" Binding="{Binding Manufacturer}" Width="140" />
+              <DataGridTextColumn Header="Product code" Binding="{Binding ProductCode}" Width="115" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock Grid.Row="1" IsVisible="{Binding HasNoRows}" Text="No items to show" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+      <Border x:Name="DetailsPanel" Grid.Column="1" Classes="card" Padding="16">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Button x:Name="CloseDetails" Content="← Back to inventory" Classes="compact" Click="Close" IsVisible="False" Margin="0,0,0,8" />
+          <TextBlock Grid.Row="1" Text="Outside current filters" Classes="caption" IsVisible="{Binding OutsideFilters}" />
+          <TextBlock Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Select an item to see its details" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding HasNoDetails}" />
+          <ContentControl Grid.Row="2" x:Name="DetailHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

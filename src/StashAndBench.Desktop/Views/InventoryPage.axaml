@@ -1,0 +1,23 @@
+<UserControl x:Class="StashAndBench.Desktop.Views.InventoryPage"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:StashAndBench.Desktop.ViewModels"
+    xmlns:views="using:StashAndBench.Desktop.Views"
+    xmlns:controls="using:StashAndBench.Desktop.Controls">
+  <Grid RowDefinitions="Auto,*" RowSpacing="10">
+    <WrapPanel Orientation="Horizontal">
+      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,16,4">
+        <Button Content="All" Classes.primary="{Binding IsAll}" Command="{Binding SwitchScopeCommand}" CommandParameter="{x:Static vm:InventoryScope.All}" />
+        <Button Content="Tools" Classes.primary="{Binding IsTools}" Command="{Binding SwitchScopeCommand}" CommandParameter="{x:Static vm:InventoryScope.Tools}" />
+        <Button Content="Materials" Classes.primary="{Binding IsMaterials}" Command="{Binding SwitchScopeCommand}" CommandParameter="{x:Static vm:InventoryScope.Materials}" />
+      </StackPanel>
+      <WrapPanel Orientation="Horizontal">
+        <Button Margin="0,0,4,4" Content="Low stock" Command="{Binding PresetCommand}" CommandParameter="{x:Static vm:WorkshopSummaryNavigationTarget.LowStockConsumables}" />
+        <Button Margin="0,0,4,4" Content="Out of stock" Command="{Binding PresetCommand}" CommandParameter="{x:Static vm:WorkshopSummaryNavigationTarget.OutOfStockConsumables}" />
+        <Button Margin="0,0,4,4" Content="Expired" Command="{Binding PresetCommand}" CommandParameter="{x:Static vm:WorkshopSummaryNavigationTarget.ExpiredConsumables}" />
+        <Button Margin="0,0,0,4" Content="Expiring soon" Command="{Binding PresetCommand}" CommandParameter="{x:Static vm:WorkshopSummaryNavigationTarget.ExpiringSoonConsumables}" />
+      </WrapPanel>
+    </WrapPanel>
+    <ContentControl Grid.Row="1" x:Name="ScopeHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+  </Grid>
+</UserControl>
