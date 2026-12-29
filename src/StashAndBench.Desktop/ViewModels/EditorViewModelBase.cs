@@ -23,6 +23,8 @@ public abstract class EditorViewModelBase : PageViewModelBase
         && !_baseline.SequenceEqual(CaptureDraft());
     public bool IsEditingEnabled => IsSessionReady && !IsBusy && !_deciding;
     protected bool CanStartOperation => IsSessionReady && !IsBusy && (!_deciding || _savingForLeave);
+    protected long Session => _session;
+    protected Task? PendingPhoto => _operation is { Kind: "Photo" } photo ? photo.Completion : null;
     protected abstract object?[] CaptureDraft();
     protected abstract Task SaveDraftAsync(CancellationToken cancellationToken);
     protected virtual void OnSessionEnded() { }

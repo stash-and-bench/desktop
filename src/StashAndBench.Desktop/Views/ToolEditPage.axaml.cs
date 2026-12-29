@@ -7,5 +7,6 @@ public sealed partial class ToolEditPage : UserControl
     public ToolEditPage()
     {
         InitializeComponent();
+        InventoryFormFocus.Attach(this);
     }
 }

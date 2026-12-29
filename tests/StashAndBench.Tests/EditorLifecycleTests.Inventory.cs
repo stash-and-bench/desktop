@@ -1,3 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using StashAndBench.Application.ConsumablePhotos;
+using StashAndBench.Domain.Entities;
+using StashAndBench.Domain.Enums;
+using StashAndBench.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using StashAndBench.Application.Workshop;
 using StashAndBench.Desktop.ViewModels;
@@ -143,5 +148,102 @@ public sealed partial class EditorLifecycleTests
         Assert.Equal("Airbrush", inventory.Tools.SelectedToolDetails?.Name);
         Assert.Equal("Consumable", inventory.SearchText);
         Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Inventory_RepeatMaterialWaitsForPhotoAndSavesOnlyOnce()
+    {
+        using var fixture = new Fixture();
+        var editor = fixture.Services.GetRequiredService<ConsumableEditViewModel>();
+        using var db = fixture.Services.GetRequiredService<IDbContextFactory<StashAndBenchDbContext>>().CreateDbContext();
+        db.StorageLocations.Add(new StorageLocation { Name = "Drawer" });
+        await db.SaveChangesAsync();
+        Assert.True(await editor.StartNewAsync());
+        editor.Name = "Masking tape";
+        editor.SelectedCategory = editor.Categories.First();
+        editor.SelectedStorageLocation = editor.StorageLocations.Single(item => item.Name == "Drawer");
+        var category = editor.SelectedCategory.Id;
+        var location = editor.SelectedStorageLocation.Id;
+        editor.SelectedTrackingMode = editor.TrackingModes.First(mode => mode.TrackingMode == ConsumableTrackingMode.ExactQuantity);
+        editor.CurrentQuantityText = "4";
+        editor.Notes = "Narrow";
+        var image = new TaskCompletionSource<ProcessedConsumablePhoto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Photos.Process = (_, _) => image.Task;
+        var select = editor.SelectPhotoCommand.ExecuteAsync(null);
+        Assert.True(editor.IsProcessingPhoto);
+        var repeat = editor.SaveAndAddAnotherCommand.ExecuteAsync(null);
+        Assert.False(repeat.IsCompleted);
+        await editor.SaveCommand.ExecuteAsync(null);
+        image.SetResult(Fixture.Photo());
+        await Task.WhenAll(repeat, select);
+        var saved = await db.Consumables.SingleAsync(item => item.Name == "Masking tape");
+        Assert.NotNull(await fixture.Services.GetRequiredService<IConsumablePhotoService>().GetAsync(saved.Id));
+        Assert.Equal(category, editor.SelectedCategory?.Id);
+        Assert.Equal(location, editor.SelectedStorageLocation?.Id);
+        Assert.True(editor.IsNotTracked);
+        Assert.Equal("0", editor.CurrentQuantityText);
+        Assert.Empty(editor.Name);
+        Assert.Null(editor.Notes);
+        Assert.False(editor.HasPhotoChange);
+        Assert.Null(editor.PhotoPreview);
+        Assert.False(editor.IsDirty);
+        await editor.CancelCommand.ExecuteAsync(null);
+        Assert.False(editor.IsSessionReady);
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Inventory_RepeatToolRejectsInvalidDraftAndDropsInactiveDefaults()
+    {
+        using var fixture = new Fixture();
+        var editor = fixture.Services.GetRequiredService<ToolEditViewModel>();
+        using var db = fixture.Services.GetRequiredService<IDbContextFactory<StashAndBenchDbContext>>().CreateDbContext();
+        db.StorageLocations.Add(new StorageLocation { Name = "Shelf" });
+        await db.SaveChangesAsync();
+        Assert.True(await editor.StartNewAsync());
+        editor.Name = "Airbrush";
+        editor.SelectedCategory = editor.Categories.First();
+        editor.SelectedStorageLocation = editor.StorageLocations.Single(item => item.Name == "Shelf");
+        editor.IsMaintenanceTrackingEnabled = true;
+        editor.QuantityText = "-1";
+        await editor.SaveAndAddAnotherCommand.ExecuteAsync(null);
+        Assert.Equal("Airbrush", editor.Name);
+        Assert.NotNull(editor.QuantityValidationMessage);
+        Assert.True(editor.IsDirty);
+        editor.QuantityText = "2";
+        db.ToolCategories.Single(item => item.Id == editor.SelectedCategory.Id).IsActive = false;
+        db.StorageLocations.Single(item => item.Name == "Shelf").IsActive = false;
+        await db.SaveChangesAsync();
+        await editor.SaveAndAddAnotherCommand.ExecuteAsync(null);
+        Assert.Empty(editor.Name);
+        Assert.Equal("1", editor.QuantityText);
+        Assert.False(editor.IsMaintenanceTrackingEnabled);
+        Assert.Null(editor.SelectedCategory);
+        Assert.Null(editor.SelectedStorageLocation);
+        Assert.False(editor.IsDirty);
+        Assert.Single(db.Tools.Where(item => item.Name == "Airbrush"));
+        Assert.Empty(fixture.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Inventory_RepeatFailureAfterCommitReturnsSavedIdWithoutAnotherWrite()
+    {
+        using var fixture = new Fixture();
+        var editor = fixture.Services.GetRequiredService<ToolEditViewModel>();
+        Assert.True(await editor.StartNewAsync());
+        editor.Name = "Airbrush";
+        editor.SelectedCategory = editor.Categories.First();
+        int? saved = null;
+        editor.Saved += (_, id) => saved = id;
+        fixture.WorkshopLookups.Overrides[nameof(IWorkshopLookupService.ListAsync)] = (_, _) =>
+            throw new InvalidOperationException();
+        await editor.SaveAndAddAnotherCommand.ExecuteAsync(null);
+        Assert.NotNull(saved);
+        Assert.False(editor.IsSessionReady);
+        Assert.Single(fixture.Dialogs.Errors);
+        fixture.WorkshopLookups.Overrides.Clear();
+        Assert.True(await editor.StartNewAsync());
+        var rows = await fixture.Services.GetRequiredService<IWorkshopService>().ListToolItemsAsync(new ToolListQuery());
+        Assert.Equal(saved, Assert.Single(rows, item => item.Name == "Airbrush").Id);
     }
 }

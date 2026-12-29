@@ -20,7 +20,6 @@
       <controls:ResponsiveFormGrid Breakpoint="760" RowSpacing="8" ColumnDefinitions="*,Auto">
         <StackPanel>
           <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding TrackingHelpText}" Classes="caption" TextWrapping="Wrap" />
         </StackPanel>
         <ProgressBar Grid.Column="1" Width="120" Classes="page-progress" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
       </controls:ResponsiveFormGrid>
@@ -30,8 +29,8 @@
       <StackPanel Spacing="14" MaxWidth="1040" HorizontalAlignment="Stretch">
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="14">
-            <TextBlock Text="Overview" Classes="section-title" />
-            <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+            <TextBlock Text="Essentials" Classes="section-title" />
+            <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="12">
               <StackPanel Spacing="5">
                 <TextBlock Text="Name *" Classes="field-label" />
                 <TextBox Text="{Binding Name}" Classes="initial-focus form-input" MaxLength="200" AutomationProperties.Name="Name *" AutomationProperties.HelpText="{Binding NameValidationMessage}" />
@@ -45,23 +44,15 @@
                 <TextBlock Text="{Binding CategoryValidationMessage}" Classes="validation" />
               </StackPanel>
 
-              <StackPanel Grid.Row="1" Spacing="5">
-                <TextBlock Text="Manufacturer" Classes="field-label" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <controls:WheelComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturer}" Classes="form-input" AutomationProperties.Name="Manufacturer">
-                    <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+              <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="5">
+                <TextBlock Text="Storage location" Classes="field-label" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                  <controls:WheelComboBox ItemsSource="{Binding StorageLocations}" SelectedItem="{Binding SelectedStorageLocation}" Classes="form-input" AutomationProperties.Name="Storage location">
+                    <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
                   </controls:WheelComboBox>
-                  <Button Grid.Column="1" Content="Clear" Command="{Binding ClearManufacturerCommand}" />
+                  <Button Grid.Column="1" Content="Clear" Command="{Binding ClearStorageLocationCommand}" />
+                  <Button Grid.Column="2" Content="Manage" Command="{Binding ManageStorageLocationsCommand}" ToolTip.Tip="Manage shared storage locations and return to this draft" />
                 </Grid>
-              </StackPanel>
-              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
-                <TextBlock Text="Product code" Classes="field-label" />
-                <TextBox Text="{Binding ProductCode}" Classes="form-input" MaxLength="100" AutomationProperties.Name="Product code" />
-              </StackPanel>
-
-              <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="5">
-                <TextBlock Text="Description" Classes="field-label" />
-                <TextBox Text="{Binding Description}" Classes="form-input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxLength="2000" AutomationProperties.Name="Description" />
               </StackPanel>
             </controls:ResponsiveFormGrid>
           </StackPanel>
@@ -79,7 +70,8 @@
               <TextBlock Text="{Binding TrackingValidationMessage}" Classes="validation" />
             </StackPanel>
 
-            <controls:ResponsiveFormGrid IsVisible="{Binding IsExactQuantity}" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+            <TextBlock Text="Correct the retained stock values below. Your tracking mode stays unchanged." Classes="caption" TextWrapping="Wrap" IsVisible="{Binding HasInactiveStockError}" />
+            <controls:ResponsiveFormGrid IsVisible="{Binding ShowExactFields}" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
               <StackPanel Spacing="5">
                 <TextBlock Text="Current quantity *" Classes="field-label" />
                 <TextBox Text="{Binding CurrentQuantityText}" Classes="form-input" AutomationProperties.Name="Current quantity *" AutomationProperties.HelpText="{Binding CurrentQuantityValidationMessage}" />
@@ -109,7 +101,7 @@
               </StackPanel>
             </controls:ResponsiveFormGrid>
 
-            <controls:ResponsiveFormGrid IsVisible="{Binding IsApproximateLevel}" ColumnDefinitions="*,*" ColumnSpacing="16">
+            <controls:ResponsiveFormGrid IsVisible="{Binding ShowLevelFields}" ColumnDefinitions="*,*" ColumnSpacing="16">
               <StackPanel Spacing="5">
                 <TextBlock Text="Approximate level *" Classes="field-label" />
                 <controls:WheelComboBox ItemsSource="{Binding ApproximateLevels}" SelectedItem="{Binding SelectedApproximateLevel}" Classes="form-input" AutomationProperties.Name="Approximate level *" AutomationProperties.HelpText="{Binding ApproximateLevelValidationMessage}">
@@ -130,146 +122,148 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card" Padding="18">
-          <StackPanel Spacing="14">
-            <TextBlock Text="Location and seller" Classes="section-title" />
-            <controls:ResponsiveFormGrid ColumnDefinitions="*,*" ColumnSpacing="16">
-              <StackPanel Spacing="5">
-                <TextBlock Text="Storage location" Classes="field-label" />
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                  <controls:WheelComboBox ItemsSource="{Binding StorageLocations}" SelectedItem="{Binding SelectedStorageLocation}" Classes="form-input" AutomationProperties.Name="Storage location">
-                    <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-                  </controls:WheelComboBox>
-                  <Button Grid.Column="1" Content="Clear" Command="{Binding ClearStorageLocationCommand}" />
-                  <Button Grid.Column="2" Content="Manage" Command="{Binding ManageStorageLocationsCommand}" ToolTip.Tip="Manage shared storage locations and return to this draft" />
-                </Grid>
-              </StackPanel>
-              <StackPanel Grid.Column="1" Spacing="5">
-                <TextBlock Text="Seller" Classes="field-label" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <controls:WheelComboBox ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSeller}" Classes="form-input" AutomationProperties.Name="Seller">
-                    <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-                  </controls:WheelComboBox>
-                  <Button Grid.Column="1" Content="Clear" Command="{Binding ClearSellerCommand}" />
-                </Grid>
-              </StackPanel>
-            </controls:ResponsiveFormGrid>
-          </StackPanel>
-        </Border>
-
-        <Border Classes="card" Padding="18">
-          <StackPanel Spacing="14">
-            <TextBlock Text="Purchase cost" Classes="section-title" />
-            <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
-              <StackPanel Spacing="5">
-                <TextBlock Text="Original cost" Classes="field-label" />
-                <TextBox Text="{Binding OriginalCostAmountText}" Classes="form-input" AutomationProperties.Name="Original cost" />
-              </StackPanel>
-              <StackPanel Grid.Column="1" Spacing="5">
-                <TextBlock Text="Original currency" Classes="field-label" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <controls:WheelComboBox ItemsSource="{Binding Currencies}" SelectedItem="{Binding SelectedOriginalCostCurrency}" Classes="form-input" AutomationProperties.Name="Original currency">
-                    <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
-                  </controls:WheelComboBox>
-                  <Button Grid.Column="1" Content="Clear" Command="{Binding ClearOriginalCostCurrencyCommand}" />
-                </Grid>
-              </StackPanel>
-              <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OriginalCostValidationMessage}" Classes="validation" />
-              <controls:ResponsiveFormGrid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*" ColumnSpacing="12">
-                <StackPanel Spacing="5"><TextBlock Text="Cost USD" Classes="field-label" /><TextBox Text="{Binding CostUsdText}" Classes="form-input" AutomationProperties.Name="Cost USD" /></StackPanel>
-                <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Cost EUR" Classes="field-label" /><TextBox Text="{Binding CostEurText}" Classes="form-input" AutomationProperties.Name="Cost EUR" /></StackPanel>
-                <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" /><TextBox Text="{Binding CostLocalText}" Classes="form-input" AutomationProperties.Name="{Binding LocalCurrencyCostLabel}" /></StackPanel>
-              </controls:ResponsiveFormGrid>
-            </controls:ResponsiveFormGrid>
-            <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" />
-            <Button Content="Recalculate using preferred currency" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
-            <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
-            <HyperlinkButton Content="Rates By Exchange Rate API" NavigateUri="https://www.exchangerate-api.com" HorizontalAlignment="Left" Padding="0" />
-          </StackPanel>
-        </Border>
-
-        <Border Classes="card" Padding="18">
-          <StackPanel Spacing="14">
-            <TextBlock Text="Product and lifecycle" Classes="section-title" />
-            <StackPanel Spacing="5">
-              <TextBlock Text="Product URL" Classes="field-label" />
-              <TextBox Text="{Binding ProductUrl}" Classes="form-input" MaxLength="2048" AutomationProperties.Name="Product URL" AutomationProperties.HelpText="{Binding ProductUrlValidationMessage}" />
-              <TextBlock Text="{Binding ProductUrlValidationMessage}" Classes="validation" />
-            </StackPanel>
-            <controls:ResponsiveFormGrid ColumnDefinitions="*,*,*" ColumnSpacing="12">
-              <StackPanel Spacing="5"><TextBlock Text="Purchase date" Classes="field-label" /><DatePicker SelectedDate="{Binding PurchaseDate}" AutomationProperties.Name="Purchase date" /></StackPanel>
-              <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Opened date" Classes="field-label" /><DatePicker SelectedDate="{Binding OpenedDate}" AutomationProperties.Name="Opened date" /></StackPanel>
-              <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="Expiration date" Classes="field-label" /><DatePicker SelectedDate="{Binding ExpirationDate}" AutomationProperties.Name="Expiration date" /></StackPanel>
-            </controls:ResponsiveFormGrid>
-            <TextBlock Text="{Binding LifecycleValidationMessage}" Classes="validation" />
-          </StackPanel>
-        </Border>
-
-        <Border Classes="card" Padding="18">
-          <StackPanel Spacing="12">
-            <TextBlock Text="Photo" Classes="section-title" />
-            <TextBlock
-                Text="One primary photo is normalized and stored with the database backup."
-                Classes="muted"
-                TextWrapping="Wrap" />
-
-            <Border
-                MinHeight="180"
-                MaxWidth="420"
-                HorizontalAlignment="Left"
-                Classes="empty-state"
-                Padding="10">
-              <Grid>
-                <Image
-                    Source="{Binding PhotoPreview}"
-                    MaxWidth="400"
-                    MaxHeight="280"
-                    Stretch="Uniform"
-                    IsVisible="{Binding HasPhotoPreview}" />
-                <StackPanel
-                    IsVisible="{Binding HasNoPhotoPreview}"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Spacing="6">
-                  <PathIcon
-                      Width="28"
-                      Height="28"
-                      Data="{StaticResource IconView}"
-                      Foreground="{DynamicResource MutedTextBrush}" />
-                  <TextBlock Text="No photo preview" Classes="muted" />
+        <Expander Header="Product details and dates" HorizontalAlignment="Stretch" Classes="optional">
+          <Border Classes="card" Padding="18">
+            <StackPanel Spacing="14">
+              <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+                <StackPanel Spacing="5">
+                  <TextBlock Text="Manufacturer" Classes="field-label" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <controls:WheelComboBox ItemsSource="{Binding Manufacturers}" SelectedItem="{Binding SelectedManufacturer}" Classes="form-input" AutomationProperties.Name="Manufacturer">
+                      <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                    </controls:WheelComboBox>
+                    <Button Grid.Column="1" Content="Clear" Command="{Binding ClearManufacturerCommand}" />
+                  </Grid>
                 </StackPanel>
-              </Grid>
-            </Border>
+                <StackPanel Grid.Column="1" Spacing="5">
+                  <TextBlock Text="Product code" Classes="field-label" />
+                  <TextBox Text="{Binding ProductCode}" Classes="form-input" MaxLength="100" AutomationProperties.Name="Product code" />
+                </StackPanel>
 
-            <TextBlock Text="{Binding PhotoStatusText}" Classes="caption" />
-            <TextBlock Text="{Binding PhotoChangeStatusText}" Classes="field-label" TextWrapping="Wrap" />
-            <TextBlock
-                Text="{Binding PhotoValidationMessage}"
-                Classes="validation"
-                TextWrapping="Wrap" />
-            <WrapPanel>
-              <Button
-                  Content="{Binding SelectPhotoButtonText}"
-                  Command="{Binding SelectPhotoCommand}"
-                  Margin="0,0,8,0" />
-              <Button
-                  Content="Open preview"
-                  Command="{Binding OpenPhotoPreviewCommand}"
-                  IsVisible="{Binding HasPhotoPreview}"
-                  Margin="0,0,8,0" />
-              <Button
-                  Content="Retry loading photo"
-                  Command="{Binding RetryStoredPhotoCommand}"
-                  IsVisible="{Binding CanRetryStoredPhoto}"
-                  Margin="0,0,8,0" />
-              <Button
-                  Content="Remove photo"
-                  Command="{Binding RemovePhotoCommand}"
-                  IsVisible="{Binding CanRemovePhoto}" />
-            </WrapPanel>
-          </StackPanel>
-        </Border>
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="5">
+                  <TextBlock Text="Description" Classes="field-label" />
+                  <TextBox Text="{Binding Description}" Classes="form-input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxLength="2000" AutomationProperties.Name="Description" />
+                </StackPanel>
+              </controls:ResponsiveFormGrid>
+              <StackPanel Spacing="5">
+                <TextBlock Text="Product URL" Classes="field-label" />
+                <TextBox Text="{Binding ProductUrl}" Classes="form-input" MaxLength="2048" AutomationProperties.Name="Product URL" AutomationProperties.HelpText="{Binding ProductUrlValidationMessage}" />
+                <TextBlock Text="{Binding ProductUrlValidationMessage}" Classes="validation" />
+              </StackPanel>
+              <controls:ResponsiveFormGrid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <StackPanel Spacing="5"><TextBlock Text="Purchase date" Classes="field-label" /><DatePicker SelectedDate="{Binding PurchaseDate}" AutomationProperties.Name="Purchase date" /></StackPanel>
+                <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Opened date" Classes="field-label" /><DatePicker SelectedDate="{Binding OpenedDate}" AutomationProperties.Name="Opened date" /></StackPanel>
+                <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="Expiration date" Classes="field-label" /><DatePicker SelectedDate="{Binding ExpirationDate}" AutomationProperties.Name="Expiration date" /></StackPanel>
+              </controls:ResponsiveFormGrid>
+              <TextBlock Text="{Binding LifecycleValidationMessage}" Classes="validation" />
+            </StackPanel>
+          </Border>
+        </Expander>
+        <Expander Header="Purchase and seller" HorizontalAlignment="Stretch" Classes="optional">
+          <Border Classes="card" Padding="18">
+            <StackPanel Spacing="14">
+                <StackPanel Spacing="5">
+                  <TextBlock Text="Seller" Classes="field-label" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <controls:WheelComboBox ItemsSource="{Binding Sellers}" SelectedItem="{Binding SelectedSeller}" Classes="form-input" AutomationProperties.Name="Seller">
+                      <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                    </controls:WheelComboBox>
+                    <Button Grid.Column="1" Content="Clear" Command="{Binding ClearSellerCommand}" />
+                  </Grid>
+                </StackPanel>
+              <controls:ResponsiveFormGrid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+                <StackPanel Spacing="5">
+                  <TextBlock Text="Original cost" Classes="field-label" />
+                  <TextBox Text="{Binding OriginalCostAmountText}" Classes="form-input" AutomationProperties.Name="Original cost" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="5">
+                  <TextBlock Text="Original currency" Classes="field-label" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <controls:WheelComboBox ItemsSource="{Binding Currencies}" SelectedItem="{Binding SelectedOriginalCostCurrency}" Classes="form-input" AutomationProperties.Name="Original currency">
+                      <controls:WheelComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></controls:WheelComboBox.ItemTemplate>
+                    </controls:WheelComboBox>
+                    <Button Grid.Column="1" Content="Clear" Command="{Binding ClearOriginalCostCurrencyCommand}" />
+                  </Grid>
+                </StackPanel>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OriginalCostValidationMessage}" Classes="validation" />
+                <controls:ResponsiveFormGrid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                  <StackPanel Spacing="5"><TextBlock Text="Cost USD" Classes="field-label" /><TextBox Text="{Binding CostUsdText}" Classes="form-input" AutomationProperties.Name="Cost USD" /></StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="5"><TextBlock Text="Cost EUR" Classes="field-label" /><TextBox Text="{Binding CostEurText}" Classes="form-input" AutomationProperties.Name="Cost EUR" /></StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="5"><TextBlock Text="{Binding LocalCurrencyCostLabel}" Classes="field-label" /><TextBox Text="{Binding CostLocalText}" Classes="form-input" AutomationProperties.Name="{Binding LocalCurrencyCostLabel}" /></StackPanel>
+                </controls:ResponsiveFormGrid>
+              </controls:ResponsiveFormGrid>
+              <TextBlock Text="{Binding ConvertedCostValidationMessage}" Classes="validation" />
+              <Button Content="Recalculate using preferred currency" Command="{Binding RecalculateCurrenciesCommand}" HorizontalAlignment="Left" />
+              <TextBlock Text="{Binding ConversionRateDescription}" Classes="muted" TextWrapping="Wrap" />
+              <HyperlinkButton Content="Rates By Exchange Rate API" NavigateUri="https://www.exchangerate-api.com" HorizontalAlignment="Left" Padding="0" />
+            </StackPanel>
+          </Border>
+        </Expander>
+        <TextBlock Text="{Binding PhotoChangeStatusText}" Classes="caption" TextWrapping="Wrap" IsVisible="{Binding HasPhotoChange}" />
+        <Expander Header="Photo" HorizontalAlignment="Stretch" Classes="optional">
+          <Border Classes="card" Padding="18">
+            <StackPanel Spacing="12">
+              <TextBlock
+                  Text="One primary photo is normalized and stored with the database backup."
+                  Classes="muted"
+                  TextWrapping="Wrap" />
 
+              <Border
+                  MinHeight="180"
+                  MaxWidth="420"
+                  HorizontalAlignment="Left"
+                  Classes="empty-state"
+                  Padding="10">
+                <Grid>
+                  <Image
+                      Source="{Binding PhotoPreview}"
+                      MaxWidth="400"
+                      MaxHeight="280"
+                      Stretch="Uniform"
+                      IsVisible="{Binding HasPhotoPreview}" />
+                  <StackPanel
+                      IsVisible="{Binding HasNoPhotoPreview}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Spacing="6">
+                    <PathIcon
+                        Width="28"
+                        Height="28"
+                        Data="{StaticResource IconView}"
+                        Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Text="No photo preview" Classes="muted" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <TextBlock Text="{Binding PhotoStatusText}" Classes="caption" />
+              <TextBlock
+                  Text="{Binding PhotoValidationMessage}"
+                  Classes="validation"
+                  TextWrapping="Wrap" />
+              <WrapPanel>
+                <Button
+                    Content="{Binding SelectPhotoButtonText}"
+                    Command="{Binding SelectPhotoCommand}"
+                    Margin="0,0,8,0" />
+                <Button
+                    Content="Open preview"
+                    Command="{Binding OpenPhotoPreviewCommand}"
+                    IsVisible="{Binding HasPhotoPreview}"
+                    Margin="0,0,8,0" />
+                <Button
+                    Content="Retry loading photo"
+                    Command="{Binding RetryStoredPhotoCommand}"
+                    IsVisible="{Binding CanRetryStoredPhoto}"
+                    Margin="0,0,8,0" />
+                <Button
+                    Content="Remove photo"
+                    Command="{Binding RemovePhotoCommand}"
+                    IsVisible="{Binding CanRemovePhoto}" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </Expander>
         <Border Classes="card" Padding="18" IsEnabled="True" IsVisible="{Binding IsProcessingPhoto}">
           <StackPanel Spacing="10">
             <TextBlock Text="{Binding PhotoProcessingText}" TextWrapping="Wrap" />
@@ -279,12 +273,13 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card" Padding="18">
-          <StackPanel Spacing="8">
-            <TextBlock Text="Notes" Classes="section-title" />
-            <controls:MarkdownMemoEditor Text="{Binding Notes, Mode=TwoWay}" />
-          </StackPanel>
-        </Border>
+        <Expander Header="Notes" HorizontalAlignment="Stretch" Classes="optional">
+          <Border Classes="card" Padding="18">
+            <StackPanel Spacing="8">
+              <controls:MarkdownMemoEditor Text="{Binding Notes, Mode=TwoWay}" />
+            </StackPanel>
+          </Border>
+        </Expander>
 
       </StackPanel>
     </ScrollViewer>
@@ -295,6 +290,8 @@
         <WrapPanel HorizontalAlignment="Right">
           <Button Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,8,0" />
           <Button Content="Reset" Command="{Binding ResetCommand}" Margin="0,0,8,0" />
+          <Button Content="Save and add another" IsEnabled="{Binding CanSubmit}" IsVisible="{Binding !IsEditMode}"
+              Command="{Binding SaveAndAddAnotherCommand}" Margin="0,0,8,0" />
           <Button Content="{Binding SaveButtonText}" Classes="primary save-editor" Command="{Binding SaveCommand}"
               ToolTip.Tip="Save (Ctrl+S)" AutomationProperties.AcceleratorKey="Ctrl+S" />
         </WrapPanel>
