@@ -28,6 +28,8 @@ On a smaller window, use **View material details** and **Back to inventory**.
 4. Expand a section to add product details, dates, costs, a photo or notes.
 5. Select **Save** to open the material. For repeated entry, select **Save and add another**. The next material keeps only the active category and storage location. Enter stock and choose a photo separately for each item.
 
+**Save and add another** waits for any photo still processing. If processing fails or you cancel it, the material stays unsaved and the current form stays open with your entries intact. Check the message in **Photo**, then [retry or keep your previous photo choice](PhotosAndRelationships.md#add-a-primary-material-photo) and select **Save and add another** again.
+
 ![New material with its default tracking mode](images/add-material.png)
 
 ![Material editor showing exact-quantity stock fields](images/consumable-editor.png)

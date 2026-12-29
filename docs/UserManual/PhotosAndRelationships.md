@@ -13,7 +13,9 @@ Each material can have one primary photo.
 5. Optionally select **Open preview**.
 6. Save the material.
 
-While processing, **Cancel photo processing** keeps the previous photo choice, including a pending replacement or removal. The form shows when cancellation is in progress. If processing fails, choose another file to retry; the previous choice remains available.
+Select **Cancel photo processing** to stop processing the new file. The form shows when cancellation is in progress. If processing fails or you cancel it, your previous photo choice stays intact, including any pending replacement or removal.
+
+If you selected **Save and add another** while the photo was processing, a failure or cancellation stops the save. The form stays open with your entries and a message in **Photo**. Choose another file to retry, or keep the previous choice, even if that means no photo. Select **Save and add another** again to save this material and start the next one.
 
 ![Material Photo section with a saved sample image and photo controls](images/consumable-photo.png)
 
