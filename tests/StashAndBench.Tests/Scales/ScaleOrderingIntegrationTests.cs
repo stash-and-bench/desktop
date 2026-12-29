@@ -1,6 +1,7 @@
 using StashAndBench.Application.Currencies;
 using StashAndBench.Application.Lookups;
 using StashAndBench.Application.ModelKits;
+using StashAndBench.Application.Persistence;
 using StashAndBench.Desktop.ViewModels;
 using StashAndBench.Domain.Entities;
 using StashAndBench.Domain.Enums;
@@ -44,17 +45,28 @@ public sealed class ScaleOrderingIntegrationTests
             Scale(2, "1/12"),
             Scale(3, "Unknown")
         ]);
+        using var scaleAssignments = new ScaleAssignmentGate();
         var service = new LookupManagementService(
             manufacturerStore,
             scaleStore,
             new FakeLookupStore<Seller>(),
-            new FakeLookupStore<KitKind>());
+            new FakeLookupStore<KitKind>(),
+            new UnusedScaleMerges(),
+            scaleAssignments);
 
         var scales = await service.ListAsync(LookupType.Scale);
         var manufacturers = await service.ListAsync(LookupType.Manufacturer);
 
         Assert.Equal(["1/12", "1/100", "Unknown"], scales.Select(value => value.Name));
         Assert.Equal(["Zeta", "Alpha"], manufacturers.Select(value => value.Name));
+    }
+
+    private sealed class UnusedScaleMerges : IScaleMergeStore
+    {
+        public Task<ScaleMergePreview?> PreviewAsync(LookupValueDto source, LookupValueDto target, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+        public Task<bool> TryMergeAsync(ScaleMergePreview preview, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 
     [Fact]

@@ -489,6 +489,19 @@ management list; and Summary applies it to the scale breakdown. Preserve
 selected lookup references across collection reloads, and insert an assigned
 inactive scale at its comparer-determined position.
 
+Scale merges keep the selected active scale. Only the other spelling returned
+by `ModelScaleParser.AlternateName` is eligible, including an inactive source.
+Use `ILookupManagementService` and `IScaleMergeStore` to preview the counts
+and recheck both entries and counts inside the transaction. Move every kit
+including trash before deleting the source, since the foreign key uses SetNull.
+Pass the committed mapping to lookup consumers so filters, editor drafts and
+remembered selections cannot retain a deleted ID. Startup, restore and Scalemates
+import reuse equivalent spellings, including inactive ones. Prefer exact names
+and leave existing pairs alone until explicitly merged. Hold the shared
+`ScaleAssignmentGate` while importing rows so a merge cannot delete a cached
+scale ID between validation and save. Validation-only runs need no gate.
+See the ScaleMerge tests.
+
 When adding or changing a persisted kit field, trace it through all relevant
 layers: domain entity, save/details/list DTOs, `ModelKitService` validation and
 mapping, `EfModelKitStore.ApplyModelKitValues`, DbContext configuration,

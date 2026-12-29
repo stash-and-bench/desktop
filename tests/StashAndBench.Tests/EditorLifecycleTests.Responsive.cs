@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using StashAndBench.Application.Lookups;
 using StashAndBench.Desktop.Configuration;
 using StashAndBench.Desktop.Controls;
 using StashAndBench.Desktop.Services;
@@ -241,7 +242,10 @@ public sealed partial class EditorLifecycleTests
         locations.InitializeAsync().GetAwaiter().GetResult();
         locations.NewName = "Layout test storage location";
         locations.AddCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        lookups.SelectedLookupType = lookups.LookupTypes.Single(type => type.LookupType == LookupType.Scale);
         lookups.InitializeAsync().GetAwaiter().GetResult();
+        lookups.NewName = "1:24";
+        lookups.AddCommand.ExecuteAsync(null).GetAwaiter().GetResult();
         UserControl[] pages = [new WorkshopLookupsPage { DataContext = locations }, new LookupsPage { DataContext = lookups }];
         foreach (var page in pages)
         {
@@ -254,6 +258,16 @@ public sealed partial class EditorLifecycleTests
             {
                 Assert.True(workshopPage.FindControl<WheelComboBox>("CompactTypeSelector")!.IsVisible);
                 Assert.False(workshopPage.FindControl<Border>("TypeRail")!.IsVisible);
+            }
+            else
+            {
+                var merge = Assert.Single(page.GetVisualDescendants().OfType<Button>(),
+                    button => ReferenceEquals(button.Command, lookups.MergeScalesCommand));
+                Assert.True(merge.IsEffectivelyVisible && merge.IsEnabled);
+                Assert.Equal("Merge 1/24 into 1:24", merge.Content);
+                var position = merge.TranslatePoint(default, page)!.Value;
+                Assert.InRange(position.X, 0, page.Bounds.Width - merge.Bounds.Width + 1);
+                Assert.InRange(position.Y, 0, page.Bounds.Height - merge.Bounds.Height + 1);
             }
             var managerTabs = page.GetVisualDescendants().OfType<TabControl>()
                 .FirstOrDefault(control => control.Classes.Contains("manager-tabs"));

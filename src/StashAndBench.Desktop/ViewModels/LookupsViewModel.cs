@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StashAndBench.Application.Lookups;
 using StashAndBench.Desktop.Services;
+using StashAndBench.Domain.Scales;
 
 namespace StashAndBench.Desktop.ViewModels;
 
@@ -47,7 +48,7 @@ public sealed partial class LookupsViewModel : PageViewModelBase
     }
 
     // A completed mutation includes refreshes of its consumers, even if the user switches types.
-    public event Func<LookupType, Task>? LookupChanged;
+    public event Func<LookupType, ScaleMergePreview?, Task>? LookupChanged;
 
     public ObservableCollection<LookupTypeOptionViewModel> LookupTypes { get; }
     public ObservableCollection<LookupValueRowViewModel> LookupValues { get; } = new();
@@ -58,6 +59,13 @@ public sealed partial class LookupsViewModel : PageViewModelBase
     public bool CanEditSelected => !IsBusy && HasSelectedLookupValue;
     public bool CanDeactivateSelected => HasSelectedLookupValue && SelectedLookupValue!.IsActive;
     public bool CanReactivateSelected => HasSelectedLookupValue && !SelectedLookupValue!.IsActive;
+    private LookupValueDto? MergeSource =>
+        SelectedLookupValue is { LookupType: LookupType.Scale, IsActive: true } row && IsOwnedRow(row)
+            && ModelScaleParser.AlternateName(row.Name) is { } alternate
+            ? _loadedValues.FirstOrDefault(value => value.Name == alternate) : null;
+    public bool HasEquivalentScale => MergeSource is not null;
+    public bool CanMergeScales => !IsBusy && HasEquivalentScale && EditName == SelectedLookupValue?.Name;
+    public string MergeButtonText => MergeSource is { } source ? $"Merge {source.Name} into {SelectedLookupValue!.Name}" : string.Empty;
     public bool HasErrorMessage => !string.IsNullOrWhiteSpace(ErrorMessage);
     public string AddButtonText => SelectedLookupType is null ? "Add" : $"Add {SelectedLookupType.SingularName}";
     public string SelectionStatusText => SelectedLookupValue is null ? "Select a value to edit."
@@ -179,10 +187,64 @@ public sealed partial class LookupsViewModel : PageViewModelBase
         finally { SetMutating(false); }
     }
 
-    private async Task NotifyLookupChangedAsync(LookupType type)
+    [RelayCommand(CanExecute = nameof(CanMergeScales))]
+    private async Task MergeScalesAsync(CancellationToken cancellationToken)
+    {
+        if (!CanMergeScales || SelectedLookupType is not { } type || SelectedLookupValue is not { } row
+            || MergeSource is not { } source) return;
+        var version = _loadVersion;
+        bool StillSelected() => IsCurrent(version, type, cancellationToken)
+            && ReferenceEquals(row, SelectedLookupValue) && EditName == row.Name;
+        var committed = false;
+        SetMutating(true);
+        ErrorMessage = null;
+        try
+        {
+            var preview = await _lookups.PreviewScaleMergeAsync(source, row.Value, cancellationToken);
+            if (!StillSelected()) return;
+            if (preview is not null)
+            {
+                var kits = preview.KitCount == 1 ? "1 kit" : $"{preview.KitCount} kits";
+                var trash = preview.TrashedCount == 0 ? "" : $", including {preview.TrashedCount} in Trash,";
+                var message = preview.KitCount == 0
+                    ? $"No kits use {source.Name}. Permanently delete {source.Name} and keep {row.Name}?"
+                    : $"Move {kits}{trash} from {source.Name} to {row.Name} and permanently delete {source.Name}?";
+                if (!await _dialogs.ConfirmAsync("Merge scales", message, "Merge") || !StillSelected()) return;
+                committed = await _lookups.TryMergeScalesAsync(preview, cancellationToken);
+            }
+            if (!committed)
+            {
+                if (StillSelected())
+                    ErrorMessage = "Could not merge scales. Wait for any import to finish, then refresh and check the scales and kit counts.";
+                return;
+            }
+
+            // A committed deletion must survive selection changes and failed consumer refreshes.
+            if (ReferenceEquals(type, SelectedLookupType))
+            {
+                _loadedValues = _loadedValues.Where(value => value.Id != source.Id).ToArray();
+                ApplyFilter(SelectedLookupValue?.Id == source.Id ? row.Id : SelectedLookupValue?.Id);
+            }
+            await Task.WhenAll(NotifyLookupChangedAsync(LookupType.Scale, preview), RefreshChangedCountAsync(LookupType.Scale));
+            if (StillSelected()) StatusText = $"Merged {source.Name} into {row.Name}";
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!committed && !StillSelected()) return;
+            var message = committed ? "The scales were merged. Refresh to see the changes."
+                : "The scale merge could not be confirmed. Refresh before trying again.";
+            if (StillSelected()) ErrorMessage = message;
+            await _dialogs.ShowErrorAsync("Merge scales", message, ex);
+        }
+        finally { SetMutating(false); }
+    }
+
+    private async Task NotifyLookupChangedAsync(LookupType type, ScaleMergePreview? merge = null)
     {
         if (LookupChanged is { } handlers)
-            await Task.WhenAll(handlers.GetInvocationList().Cast<Func<LookupType, Task>>().Select(handler => handler(type)));
+            await Task.WhenAll(handlers.GetInvocationList().Cast<Func<LookupType, ScaleMergePreview?, Task>>()
+                .Select(handler => handler(type, merge)));
     }
 
     private async Task RefreshChangedCountAsync(LookupType type)
@@ -306,6 +368,9 @@ public sealed partial class LookupsViewModel : PageViewModelBase
         OnPropertyChanged(nameof(CanEditSelected));
         OnPropertyChanged(nameof(CanDeactivateSelected));
         OnPropertyChanged(nameof(CanReactivateSelected));
+        OnPropertyChanged(nameof(HasEquivalentScale));
+        OnPropertyChanged(nameof(MergeButtonText));
+        MergeScalesCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(SelectionStatusText));
         AddCommand.NotifyCanExecuteChanged();
         SaveSelectedCommand.NotifyCanExecuteChanged();
@@ -339,6 +404,7 @@ public sealed partial class LookupsViewModel : PageViewModelBase
     }
 
     partial void OnShowInactiveChanged(bool value) => ApplyFilter(SelectedLookupValue?.Id);
+    partial void OnEditNameChanged(string? value) => MergeScalesCommand.NotifyCanExecuteChanged();
     partial void OnSearchTextChanged(string? value) => ApplyFilter(SelectedLookupValue?.Id);
     partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasErrorMessage));
     partial void OnIsBusyChanged(bool value) { OnLookupValuesChanged(); NotifyActions(); }

@@ -482,8 +482,20 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
         OnPropertyChanged(nameof(LookupSummary));
     }
 
-    public Task RefreshLookupsAsync(CancellationToken cancellationToken = default) =>
-        RefreshSessionLookupsAsync(token => EnsureLookupsLoadedAsync(token, forceReload: true), cancellationToken);
+    public Task RefreshLookupsAsync(CancellationToken cancellationToken = default, ScaleMergePreview? merge = null)
+    {
+        if (merge is not null && _lastScaleId == merge.Source.Id) _lastScaleId = merge.Target.Id;
+        return RefreshSessionLookupsAsync(token =>
+        {
+            if (merge is not null)
+            {
+                RemapBaselineValue(new DraftScale(merge.Source.Id), new DraftScale(merge.Target.Id));
+                if (SelectedScale?.Id == merge.Source.Id)
+                    SelectedScale = new LookupItemDto(merge.Target.Id, merge.Target.Name, merge.Target.IsActive);
+            }
+            return EnsureLookupsLoadedAsync(token, forceReload: true);
+        }, cancellationToken);
+    }
 
     private void ApplyDetails(ModelKitDetailsDto details)
     {
@@ -1014,9 +1026,11 @@ public sealed partial class KitEditViewModel : EditorViewModelBase
         return currency.DisplayName.EndsWith(" (saved)", StringComparison.Ordinal);
     }
 
+    private readonly record struct DraftScale(int? Id);
+
     protected override object?[] CaptureDraft() =>
     [
-        Text(Name), Text(ManufacturerCode), SelectedManufacturer?.Id, SelectedScale?.Id,
+        Text(Name), Text(ManufacturerCode), SelectedManufacturer?.Id, new DraftScale(SelectedScale?.Id),
         SelectedKitKind?.Id, SelectedSeller?.Id, SelectedStatus?.Status, Date(BoughtDate),
         Number(OriginalCostAmountText), SelectedOriginalCostCurrency?.Currency,
         Number(CostUsdText), Number(CostEurText), Number(CostLocalText),

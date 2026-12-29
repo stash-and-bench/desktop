@@ -55,13 +55,15 @@ Link
 | Title | Name | Required; up to 200 characters. |
 | Brand | Manufacturer | A non-empty value not already present is created as a lookup. |
 | Number | Manufacturer Code | Up to 100 characters. |
-| Scale | Scale | **No** becomes missing; a non-empty value not already present is created as a lookup. |
+| Scale | Scale | **No** becomes missing. Import uses an exact match first, then an equivalent spelling, even if inactive. It creates a new scale only when neither exists. |
 | Type | Kit Kind | A non-empty value not already present is created as a lookup. |
 | Price | Original cost and the matching converted-currency field | See the price format below. |
 | Bought on | Bought Date | See the date format below. |
 | Bought at | Seller | A non-empty value not already present is created as a lookup. |
 | Link | External Link | Must be HTTP/HTTPS; used for repeat-import accounting. |
 | Topic, Location, Room, Shelf, Box | Notes | Combined as plain text that remains valid Markdown. |
+
+For example, if you have only `1:24`, a row with `1/24` uses `1:24`. The same rule works in reverse. If both already exist, you can [merge scales](SummaryAndLookups.md#merge-scales) in Lookups. This changes the scale assigned to the kits and keeps each kit as a separate record.
 
 Imported records may lack Manufacturer, Scale, or Kit Kind when the corresponding source cell is blank. The normal kit editor requires you to choose those values before saving a later edit.
 

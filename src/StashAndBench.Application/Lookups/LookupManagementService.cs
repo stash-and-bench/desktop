@@ -12,20 +12,39 @@ public sealed class LookupManagementService
     private readonly ILookupStore<Scale> _scales;
     private readonly ILookupStore<Seller> _sellers;
     private readonly ILookupStore<KitKind> _kitKinds;
+    private readonly IScaleMergeStore _scaleMerges;
+    private readonly ScaleAssignmentGate _scaleAssignments;
 
     public LookupManagementService(
         ILookupStore<Manufacturer> manufacturers,
         ILookupStore<Scale> scales,
         ILookupStore<Seller> sellers,
-        ILookupStore<KitKind> kitKinds)
+        ILookupStore<KitKind> kitKinds,
+        IScaleMergeStore scaleMerges,
+        ScaleAssignmentGate scaleAssignments)
     {
         _manufacturers = manufacturers;
         _scales = scales;
         _sellers = sellers;
         _kitKinds = kitKinds;
+        _scaleMerges = scaleMerges;
+        _scaleAssignments = scaleAssignments;
     }
 
     private const int MaxNameLength = 100;
+
+    public Task<ScaleMergePreview?> PreviewScaleMergeAsync(LookupValueDto source, LookupValueDto target,
+        CancellationToken cancellationToken = default) =>
+        ScaleMergePreview.CanMerge(source, target)
+            ? _scaleMerges.PreviewAsync(source, target, cancellationToken)
+            : Task.FromResult<ScaleMergePreview?>(null);
+
+    public async Task<bool> TryMergeScalesAsync(ScaleMergePreview preview, CancellationToken cancellationToken = default)
+    {
+        if (!ScaleMergePreview.CanMerge(preview.Source, preview.Target)) return false;
+        using var assignment = _scaleAssignments.TryEnterMerge(cancellationToken);
+        return assignment is not null && await _scaleMerges.TryMergeAsync(preview, cancellationToken);
+    }
 
     public Task<IReadOnlyList<LookupValueDto>> ListAsync(
         LookupType lookupType,

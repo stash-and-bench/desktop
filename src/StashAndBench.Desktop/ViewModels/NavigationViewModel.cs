@@ -1040,13 +1040,13 @@ public sealed partial class NavigationViewModel : ViewModelBase
         }
     }
 
-    private Task RefreshLookupConsumersAsync(LookupType type)
+    private Task RefreshLookupConsumersAsync(LookupType type, ScaleMergePreview? merge)
     {
         var refreshes = new List<Task>
         {
-            _kits.ReloadAsync(),
+            _kits.ReloadAsync(merge: merge),
             _summary.InitializeAsync(),
-            _addKit.RefreshLookupsAsync()
+            _addKit.RefreshLookupsAsync(merge: merge)
         };
         if (type is LookupType.Manufacturer or LookupType.Seller)
         {

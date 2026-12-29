@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using StashAndBench.Application.ConsumablePhotos;
 using StashAndBench.Application.Currencies;
+using StashAndBench.Application.Lookups;
 using StashAndBench.Desktop.Configuration;
 using StashAndBench.Desktop.Controls;
 using StashAndBench.Desktop.Services;
@@ -91,10 +92,14 @@ public sealed partial class EditorLifecycleTests
             Show(new SummaryPage(), summary, NavigationPageKey.Summary, height: 1300);
             Save("summary");
             var lookups = services.GetRequiredService<LookupsViewModel>();
+            lookups.SelectedLookupType = lookups.LookupTypes.Single(type => type.LookupType == LookupType.Scale);
             lookups.InitializeAsync().GetAwaiter().GetResult();
-            lookups.SearchText = "Tamiya";
-            lookups.SelectedLookupValue = lookups.LookupValues.First();
-            Show(new LookupsPage(), lookups, NavigationPageKey.Lookups);
+            lookups.SearchText = "24";
+            lookups.SelectedLookupValue = lookups.LookupValues.Single(value => value.Name == "1:24");
+            var lookupPage = new LookupsPage();
+            Show(lookupPage, lookups, NavigationPageKey.Lookups);
+            Assert.Contains(lookupPage.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsEffectivelyVisible && button.IsEnabled && Equals(button.Content, "Merge 1/24 into 1:24"));
             Save("lookups");
             var locations = services.GetRequiredService<WorkshopLookupsViewModel>();
             locations.InitializeAsync().GetAwaiter().GetResult();
@@ -344,7 +349,7 @@ public sealed partial class EditorLifecycleTests
         var kind = db.KitKinds.First(item => item.Name == "Plane");
         var seller = new Seller { Name = "Local hobby shop" };
         var location = new StorageLocation { Name = "Workbench drawer", Description = "Daily-use equipment and supplies", IsActive = true };
-        db.AddRange(seller, location);
+        db.AddRange(seller, location, new Scale { Name = "1:24" });
         db.SaveChanges();
         var names = new[] { "Spitfire Mk.I", "Panzer IV Ausf.H", "P-51D Mustang", "Rally car", "Tiger I", "Hawker Hurricane" };
         for (var i = 0; i < names.Length; i++)

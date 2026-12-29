@@ -21,6 +21,66 @@ public sealed class ScalematesImportTests
     private const string Header = "Scale,Title,Brand,Number,Topic,Type,Price,Bought on,Bought at,Location,Room,Shelf,Box,Link";
     private const string Link = "https://www.scalemates.com/kits/example";
 
+    [Fact]
+    public async Task ScaleMerge_CannotDeleteCachedScaleBetweenImportValidationAndSave()
+    {
+        using var fixture = new Fixture();
+        var service = fixture.Services.GetRequiredService<ILookupManagementService>();
+        var source = (await service.CreateAsync(LookupType.Scale, "1/72")).Lookup!;
+        var target = (await service.CreateAsync(LookupType.Scale, "1:72")).Lookup!;
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Store.BeforeAdd = (_, call) =>
+        {
+            if (call != 2) return Task.CompletedTask;
+            paused.SetResult();
+            return resume.Task;
+        };
+        var import = fixture.ImportAsync(Csv(Row("First"), Row("Second", Link + "-2")));
+        bool merged;
+        try
+        {
+            await paused.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var preview = await service.PreviewScaleMergeAsync(source, target);
+            merged = await service.TryMergeScalesAsync(preview!);
+        }
+        finally
+        {
+            resume.SetResult();
+        }
+
+        Assert.Equal(2, (await import).ImportedRows);
+        Assert.False(merged);
+        var current = await service.PreviewScaleMergeAsync(source, target);
+        Assert.Equal(2, current?.KitCount);
+        Assert.True(await service.TryMergeScalesAsync(current!));
+        using var db = fixture.Factory.CreateDbContext();
+        Assert.All(await db.ModelKits.ToListAsync(), kit => Assert.Equal(target.Id, kit.ScaleId));
+    }
+
+    [Fact]
+    public async Task ScaleMerge_ImportsPreferExactThenEquivalentEvenBeforeAnyMerge()
+    {
+        using var fixture = new Fixture();
+        using var db = fixture.Factory.CreateDbContext();
+        db.Scales.AddRange(new Scale { Name = "1/72" }, new Scale { Name = "1:72" },
+            new Scale { Name = "1:24", IsActive = false });
+        await db.SaveChangesAsync();
+        string ScaleRow(string name) => Row(name, Link + name.Replace('/', '-'), scale: name);
+        var result = await fixture.ImportAsync(Csv(ScaleRow("1/72"), ScaleRow("1:72"),
+            ScaleRow("1/24"), ScaleRow("1/024"), ScaleRow("1/144"), ScaleRow("1:144")));
+        Assert.Equal(6, result.ImportedRows);
+        var assigned = await db.ModelKits.ToDictionaryAsync(kit => kit.Name, kit => kit.ScaleId);
+        var scales = await db.Scales.ToDictionaryAsync(scale => scale.Name);
+        Assert.Equal(5, scales.Count);
+        Assert.Equal(scales["1/72"].Id, assigned["1/72"]);
+        Assert.Equal(scales["1:72"].Id, assigned["1:72"]);
+        Assert.Equal(scales["1:24"].Id, assigned["1/24"]);
+        Assert.False(scales["1:24"].IsActive);
+        Assert.Equal(scales["1/024"].Id, assigned["1/024"]);
+        Assert.Equal(scales["1/144"].Id, assigned["1:144"]);
+    }
+
     [Theory]
     [InlineData("too,few,columns\n")]
     [InlineData("1/72,\"unterminated title,Maker,12,,Full kits,,,,,,,,https://example.com/broken\n")]
@@ -230,8 +290,8 @@ public sealed class ScalematesImportTests
     }
 
     internal static string Csv(params string[] rows) => Header + "\n" + string.Join("\n", rows) + "\n";
-    internal static string Row(string title, string link = Link, string price = "", string brand = "Maker", string topic = "") =>
-        string.Join(",", new[] { "1/72", title, brand, "12", topic, "Full kits", price, "0000-00-00", "", "", "", "", "", link }
+    internal static string Row(string title, string link = Link, string price = "", string brand = "Maker", string topic = "", string scale = "1/72") =>
+        string.Join(",", new[] { scale, title, brand, "12", topic, "Full kits", price, "0000-00-00", "", "", "", "", "", link }
             .Select(value => "\"" + value.Replace("\"", "\"\"") + "\""));
     internal static MemoryStream Stream(string source) => new(Encoding.UTF8.GetBytes(source));
 
@@ -255,6 +315,7 @@ public sealed class ScalematesImportTests
             services.AddApplication();
             services.AddSingleton<IDbContextFactory<StashAndBenchDbContext>>(Factory);
             services.AddSingleton(typeof(ILookupStore<>), typeof(EfLookupStore<>));
+            services.AddSingleton<IScaleMergeStore, EfScaleMergeStore>();
             services.AddSingleton<IModelKitStore>(Store);
             Services = services.BuildServiceProvider();
         }

@@ -121,7 +121,7 @@
                       MaxLength="100"
                       Classes="form-input edit-focus"
                       IsEnabled="{Binding CanEditSelected}" AutomationProperties.Name="Selected value" AutomationProperties.HelpText="{Binding ErrorMessage}" />
-                  <TextBlock Text="{Binding ErrorMessage}" Classes="validation" IsVisible="{Binding HasErrorMessage}" />
+                  <TextBlock Text="{Binding ErrorMessage}" Classes="validation" IsVisible="{Binding HasErrorMessage}" TextWrapping="Wrap" />
                 </StackPanel>
 
               </StackPanel>
@@ -134,6 +134,9 @@
             <Button Content="Clear" Command="{Binding ClearSelectionCommand}" IsEnabled="{Binding HasSelectedLookupValue}" />
             <Button Content="Deactivate" Command="{Binding DeactivateSelectedCommand}" IsVisible="{Binding CanDeactivateSelected}" Margin="8,0,0,0" />
             <Button Content="Reactivate" Command="{Binding ReactivateSelectedCommand}" IsVisible="{Binding CanReactivateSelected}" Margin="8,0,0,0" />
+            <Button Content="{Binding MergeButtonText}" Command="{Binding MergeScalesCommand}"
+                    IsVisible="{Binding HasEquivalentScale}" Margin="8,0,0,0"
+                    ToolTip.Tip="Keep the selected scale and move all kits from its other spelling. Save any rename first." />
           </WrapPanel></Border>
       </Grid>
     </Grid>

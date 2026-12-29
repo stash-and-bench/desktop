@@ -6,6 +6,7 @@ using StashAndBench.Application.Lookups;
 using StashAndBench.Application.ModelKits;
 using StashAndBench.Application.Persistence;
 using StashAndBench.Domain.Enums;
+using StashAndBench.Domain.Scales;
 using StashAndBench.Domain.ValueObjects;
 
 namespace StashAndBench.Application.Import;
@@ -14,6 +15,7 @@ internal sealed class ScalematesCsvImporter
     : IScalematesCsvImporter
 {
     private readonly ILookupManagementService _lookupManagement;
+    private readonly ScaleAssignmentGate _scaleAssignments;
     private readonly IModelKitService _modelKits;
     private readonly IModelKitStore _modelKitStore;
     private readonly CurrencyOptions _currencyOptions;
@@ -21,12 +23,14 @@ internal sealed class ScalematesCsvImporter
 
     public ScalematesCsvImporter(
         ILookupManagementService lookupManagement,
+        ScaleAssignmentGate scaleAssignments,
         IModelKitService modelKits,
         IModelKitStore modelKitStore,
         CurrencyOptions options,
         TimeProvider timeProvider)
     {
         _lookupManagement = lookupManagement;
+        _scaleAssignments = scaleAssignments;
         _modelKits = modelKits;
         _modelKitStore = modelKitStore;
         _currencyOptions = options;
@@ -132,6 +136,7 @@ internal sealed class ScalematesCsvImporter
             headersRead = true;
 
             stage = ScalematesImportErrorKind.Storage;
+            using var assignment = validateOnly ? null : await _scaleAssignments.EnterImportAsync(cancellationToken);
             var existingLinkCounts = await LoadExistingLinkCountsAsync(cancellationToken);
             var sourceLinkCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var lookupCaches = validateOnly ? null : await LoadLookupCachesAsync(cancellationToken);
@@ -320,7 +325,9 @@ internal sealed class ScalematesCsvImporter
         }
 
         var cache = lookupCaches[lookupType];
-        if (cache.TryGetValue(trimmedName, out var existingId))
+        if (cache.TryGetValue(trimmedName, out var existingId)
+            || (lookupType == LookupType.Scale && ModelScaleParser.AlternateName(trimmedName) is { } alternate
+                && cache.TryGetValue(alternate, out existingId)))
         {
             return existingId;
         }
