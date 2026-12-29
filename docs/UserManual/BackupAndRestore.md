@@ -8,9 +8,9 @@ A database backup is the complete restorable catalog. It includes:
 
 - kits and kit reference values;
 - tools, maintenance history, and Workshop categories;
-- consumables, stock values, categories, and lifecycle dates;
-- tool-consumable relationships;
-- processed consumable main photos and thumbnails.
+- materials, stock values, categories, and lifecycle dates;
+- tool-material relationships;
+- processed material main photos and thumbnails.
 
 Desktop preferences are stored separately in `desktop-settings.json`. Use the database backup to restore your catalog, including photos.
 
@@ -90,7 +90,7 @@ The restore source must:
 - be an intact SQLite database;
 - contain a compatible Stash & Bench catalog.
 
-Compatible older catalogs can be accepted, including catalogs created before Workshop or consumable photos were added. Their upgrade is tested and applied on the staged copy before replacing the active catalog. Catalogs from unsupported newer schemas, incomplete schemas, and catalogs with invalid relationships are rejected.
+Compatible older catalogs can be accepted, including catalogs created before Workshop or material photos were added. Their upgrade is tested and applied on the staged copy before replacing the active catalog. Catalogs from unsupported newer schemas, incomplete schemas, and catalogs with invalid relationships are rejected.
 
 ## Move data from the old storage folder
 

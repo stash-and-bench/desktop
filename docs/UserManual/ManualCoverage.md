@@ -6,11 +6,11 @@ This is the maintainer checklist for the [user manual](README.md), updated on 27
 
 | Chapter | Workflows and behavior to keep aligned with the application |
 | --- | --- |
-| [Getting started](GettingStarted.md) | All navigation groups including Workshop Lookups; compact overlay and inventory details; collapsed secondary filters; page-scoped shortcuts; Save/Discard/Stay on navigation, Cancel, Reset, and close. |
+| [Getting started](GettingStarted.md) | Inventory scopes, stock shortcuts, repeated entry and Workshop Lookups; compact overlay and inventory details; collapsed secondary filters; page-scoped shortcuts; Save/Discard/Stay on navigation, Cancel, Reset, and close. |
 | [Managing kits](ManagingKits.md) | Required fields; saved original/local currencies; online conversion and six-hour rate cache; Markdown Write/Preview and shortcuts; filtering, grid/drop-down sorting, selection refresh; trash and Restore to Stash. |
 | [Summary and lookups](SummaryAndLookups.md) | Whole-collection totals outside trash, valuation coverage, currency groups, breakdown drilldowns, inactive/shared lookups, numeric scale order, scale merging including trash, spelling reuse on startup, import and restore, and the flat storage-location manager and editor return. |
 | [Tools and maintenance](ToolsAndMaintenance.md) | Filters and Active Tools preset; editing and permanent deletion; categories; newest-date/ID schedule precedence; disabled/no-schedule states; costs/history; 30-day due list and direct Add Maintenance. |
-| [Consumables](Consumables.md) | Exact, approximate, and untracked modes; strict stock thresholds; low-only versus low-or-out filters; immediate fractional quantity actions and conflict handling; expiration; categories; permanent deletion. |
+| [Materials](Consumables.md) | Exact, approximate, and untracked modes; strict stock thresholds; low-only versus low-or-out filters; immediate fractional quantity actions and conflict handling; expiration; categories; permanent deletion. |
 | [Photos and relationships](PhotosAndRelationships.md) | One processed photo; limits and pending states; read retry and processing cancellation; fit/actual size/zoom/pan controls; backup versus export; both relationship directions, candidate exclusions, duplicate types, and record-return trail. |
 | [Import and export](ImportAndExport.md) | Read-only preflight; missing-link opt-in; per-kit commits and retained partial results; retry accounting; error-report export; CSV versus eight-sheet Excel; atomic local saves, cancellation, and preservation claims. |
 | [Backup and restore](BackupAndRestore.md) | Effective destination and OneDrive preference; full database/photo coverage; external file restore; replacement warning; staged validation/upgrade, safety backup, cancellation, uncertain failure, and blocking restart requirement. |
@@ -26,7 +26,7 @@ Light and Bootstrap Dark themes. The 27 shell views show the Stash Finder icon
 in the sidebar. The product subtitle describes both collection and workshop
 organization. The [branding guide](../BRANDING.md) lists the default paths and generated filenames.
 
-Images are PNGs in [images](images/). They render the application's actual Avalonia controls with synthetic data in an isolated SQLite catalog. They show the client area, without Windows title bars or native file pickers. Captures normally use Light. Settings also illustrates Bootstrap Dark. The fixture generates the sample consumable label. Catalog examples use 24 October 2026. Backup file timestamps reflect the time of capture, and the displayed database and backup paths point to temporary demonstration locations.
+Images are PNGs in [images](images/). They render the application's actual Avalonia controls with synthetic data in an isolated SQLite catalog. They show the client area, without Windows title bars or native file pickers. Captures normally use Light. Settings also illustrates Bootstrap Dark. The fixture generates the sample material label. Catalog examples use 24 October 2026. Backup file timestamps reflect the time of capture, and the displayed database and backup paths point to temporary demonstration locations.
 
 | Images | Used to explain |
 | --- | --- |
@@ -35,11 +35,14 @@ Images are PNGs in [images](images/). They render the application's actual Avalo
 | `memo-write.png`, `memo-preview.png` | Same Markdown source and formatted result. |
 | `summary.png` | Kit counts, costs, breakdowns, and Workshop shortcuts. |
 | `lookups.png`, `storage-locations.png` | Collection and Workshop Lookups, type counts, search/inactive filtering, equivalent scales and merge direction, and flat location management. |
+| `inventory.png`, `compact-inventory.png` | Shared list, type and stock filters, compact layout. |
+| `add-tool.png`, `add-material.png` | Essential fields, tracking choices and repeated entry. |
+| `compact-link.png` | Linking inside compact Inventory. |
 | `tools.png`, `tool-editor.png`, `tool-categories.png` | Tool inventory, editor, and category management. |
 | `tool-details.png`, `tool-relationships.png`, `maintenance-history.png` | Maintenance attention, required-stock warning, grouped links, and active/history records. |
 | `maintenance-due.png`, `maintenance-editor.png` | Due-date states, actions, and schedule fields. |
-| `consumables.png`, `consumable-editor.png` | Consumable inventory and mode-specific fields. |
-| `compact-consumables.png`, `consumable-details.png`, `stock-actions.png` | Compact inventory/details, photo, and immediate stock controls. |
+| `consumables.png`, `consumable-editor.png` | Material inventory and mode-specific fields. |
+| `compact-consumables.png`, `consumable-details.png`, `stock-actions.png` | Compact list, linked tools and immediate stock controls. |
 | `consumable-photo.png`, `photo-preview.png` | Photo choice controls and preview navigation. |
 | `relationship-editor.png` | Origin, type, candidates, and notes. |
 | `import-validation.png`, `import-results.png`, `export.png` | Validation before import, row errors/report action, and export coverage. |
